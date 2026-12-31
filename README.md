@@ -340,7 +340,9 @@ What they cover:
   page, no inline `<style>`, every page loads the shared UI layer, no page-local campaign `<select>`,
   an inline handler never interpolates an unescaped value, `ui.js` exposes the documented API, the
   sidebar offers exactly the five destinations, no `muted` paragraph is longer than 25 words, every
-  `select`/`textarea` has an accessible name, and no state is rendered as `Loading…`.
+  `select`/`textarea` has an accessible name, and no state is rendered as `Loading…`. It also
+  enforces one primary button per screen, the sidebar campaign chip, `PDC.crumb`/`PDC.saveState`,
+  `UI.undoable` on the four registers, and the CNIC / phone input masks.
 
 `.github/workflows/static-checks.yml` runs the same suite on every push.
 `.github/workflows/heartbeat.yml` pings Supabase every 12 hours so the free-tier project is not
