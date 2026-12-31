@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Operational Plan — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
-  <link rel="stylesheet" href="../assets/css/pages/operational-plan.css?v=20261101a"></head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231a">
+  <link rel="stylesheet" href="../assets/css/pages/operational-plan.css?v=20261231a"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -47,17 +47,17 @@
   </div>
 <div class="overlay" id="overlay"><div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 id="pTitle" style="margin:0;"></h2><button class="btn ghost small" onclick="closeEditor()" style="font-weight:700">✕ Close</button></div><div class="crumb" id="pCrumb"></div><div class="tabs" id="tabs"></div><div id="pBody"></div></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261101a"></script>
-<script src="../assets/js/supabaseClient.js?v=20261101a"></script>
-<script src="../assets/js/nav.js?v=20261101a"></script>
-  <script src="../assets/js/ui.js?v=20261101a"></script>
-  <script src="../assets/js/kit.js?v=20261101a"></script>
-  <script src="../assets/js/context.js?v=20261101a"></script>
-<script src="../assets/js/crud.js?v=20261101a"></script>
-<script src="../assets/js/validators.js?v=20261101a"></script>
-<script src="../assets/js/images.js?v=20261101a"></script>
+<script src="../assets/js/config.js?v=20261231a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261231a"></script>
+<script src="../assets/js/nav.js?v=20261231a"></script>
+  <script src="../assets/js/ui.js?v=20261231a"></script>
+  <script src="../assets/js/kit.js?v=20261231a"></script>
+  <script src="../assets/js/context.js?v=20261231a"></script>
+<script src="../assets/js/crud.js?v=20261231a"></script>
+<script src="../assets/js/validators.js?v=20261231a"></script>
+<script src="../assets/js/images.js?v=20261231a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let me = null, camps = [], campaign = null, ucName = "", aics = [], aic = null, teams = [], plans = {}, teamMaps = {}, ed = null, formula = { ...FORMULA_DEFAULTS }, vitYes = false;

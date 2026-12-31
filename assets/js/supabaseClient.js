@@ -1,4 +1,6 @@
 // Shared Supabase client, loaded after config.js and the supabase-js CDN script.
+// supabase-js is served from a CDN; if that request fails (offline, blocked, a bad SRI hash)
+// the client is null and every page must say so instead of throwing a ReferenceError.
 let supabaseClient = null;
 if (typeof window !== "undefined" && typeof supabase !== "undefined") {
   supabaseClient = supabase.createClient(
@@ -6,6 +8,7 @@ if (typeof window !== "undefined" && typeof supabase !== "undefined") {
     window.SUPABASE_CONFIG.anonKey
   );
 }
+const LIB_MISSING_TEXT = "The sign-in library could not be loaded. Check your internet connection and reload this page.";
 
 /** Folder that holds index.html (the login page), also when the site is served from a sub-path such as /Polio-Dashboard/ on GitHub Pages. */
 function appRoot() {
@@ -18,6 +21,11 @@ const loginUrl = () => appRoot() + "index.html";
  *  the session has no matching profiles row yet (required before any
  *  UC-scoped table will return rows under the current RLS policies). */
 async function requireAuth() {
+  if (!supabaseClient) {
+    document.body.insertAdjacentHTML("afterbegin",
+      `<div class="ds-empty ds-empty--bad" style="margin:1rem">${LIB_MISSING_TEXT}</div>`);
+    return null;
+  }
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (!session) {
     window.location.replace(loginUrl());

@@ -610,6 +610,14 @@ These are the places where I cannot pick for you; everything else in the plan is
 - **Empty states that teach** — the last bare rows (`area-summary`, `campaigns` error/snapshot/no-AIC, `logistics`, `maps`, `microplan`) are now `UI.empty({title, text, action})` with the next step as a button.
 - **New tests** (`tests/ui.test.js`, +4 → 37 total): one primary button per screen, sidebar campaign chip + `PDC.crumb`/`PDC.saveState` exported, registers use `UI.undoable`, CNIC/phone masks present.
 
+### Phase 10 — production incident: admin could not log in (2026-12-31) — fixed
+- **Cause.** The overhaul pinned the Supabase CDN script to `cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0` **with an SRI hash**. That URL is the package root: jsDelivr serves a *generated* banner comment in front of the library ("Do NOT use SRI with dynamically generated files"), so the bytes the browser receives never match the `integrity` attribute. The browser blocked the script, `supabase` was undefined, `supabaseClient.js` left `supabaseClient = null`, and the login page's inline script threw a ReferenceError on line 3 — **before** the `submit` handler was attached. The Sign in button therefore did nothing, with no message.
+  The previous pages used the unpinned `@2` URL with no hash, so they were not affected; the incident began with the merge.
+- **Fix.** All 28 tags now point at the real file: `.../supabase-js@2.121.0/dist/umd/supabase.js`. The other four CDN pins (xlsx, html2pdf, jspdf, pdf-lib) were already file paths and their hashes were verified against the npm tarballs — unchanged.
+- **Never silent again.** `supabaseClient.js` keeps `LIB_MISSING_TEXT`; `requireAuth()` shows it when the client is null instead of throwing; the login page shows it up front, catches `signInWithPassword` throwing, and reports a network failure in plain words.
+- **Regression test.** `tests/static.test.js`: a `cdn.jsdelivr.net/npm/...` `<script src>` must end at a file, not a package root. Verified it fails on the old URL.
+- Asset query bumped to `?v=20261231a` so browsers drop the cached broken page.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.
