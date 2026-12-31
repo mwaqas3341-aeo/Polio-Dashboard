@@ -3,93 +3,88 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Microplan — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
-<style>
-  .tag { display:inline-block; padding:.1rem .55rem; border-radius:99px; font-size:.78rem; background:#e8efed; }
-  .tag.ok { background:#dff3e8; color:#14633f; } .tag.warn { background:#fff0d6; color:#8a5a00; } .tag.bad { background:#fde2e1; color:#9b1c1c; }
-  .btn.small { padding:.3rem .8rem; } .btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }
-  .miss { font-size:.82rem; color:#8a5a00; background:#fff7e6; border:1px solid #f0d9a8; border-radius:6px; padding:.3rem .5rem; margin:.4rem 0; }
-  .note { font-size:.8rem; color:#555; margin:.3rem 0; }
-  .figgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:.5rem .8rem; }
-  .figgrid label { font-size:.8rem; } .figgrid input, .figgrid select { width:100%; box-sizing:border-box; }
-  .figgrp { grid-column:1/-1; font-weight:600; border-bottom:1px solid var(--line); margin-top:.5rem; }
-:root { --t-title:18pt; --t-sub:14pt; --t-body:12pt; --t-head:11pt; --t-note:9pt; }
-  .ur { direction:rtl; unicode-bidi:plaintext; font-family:"Jameel Noori Nastaleeq","Noto Nastaliq Urdu","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif; }
-  .scroll { overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:8px; padding:.5rem; margin:.7rem 0; }
-  .sheet { min-width:1050px; }
-  .sheet h1 { font-size:var(--t-title); margin:0; text-align:center; } .sheet h2 { font-size:var(--t-sub); margin:0; text-align:center; }
-  table.of { border-collapse:collapse; width:100%; table-layout:fixed; font-size:var(--t-body); }
-  table.of th, table.of td { border:1.5px solid #111; padding:3px 4px; text-align:center; vertical-align:middle; word-wrap:break-word; overflow-wrap:anywhere; }
-  table.of th { background:#ececec; font-weight:800; font-size:var(--t-head); line-height:1.2; }
-  table.of td.v { font-weight:800; } table.of td.lb { background:#f4f4f4; font-weight:700; }
-  table.of td.l { text-align:right; } table.of tr.tall td { height:11mm; font-weight:700; }
-  table.of td.sm, .sm { font-size:var(--t-note); font-weight:600; }
-  table.of td.heads { height:auto; padding:2px 4px; font-size:var(--t-body); font-weight:800; background:#fafafa; }
-  .hdr { display:flex; justify-content:space-between; align-items:center; gap:.6rem; border:1.5px solid #111; padding:2px 8px; margin-bottom:3px; font-size:var(--t-body); font-weight:700; }
-  .ybox { background:#fff700; border:1.5px solid #111; padding:4px 8px; font-size:var(--t-note); font-weight:600; margin-top:4px; }
-  .legend { display:flex; gap:5px; font-size:var(--t-note); font-weight:600; margin-top:3px; line-height:1.25; } .legend > div { flex:1; border:1.5px solid #111; padding:2px 5px; }
-  .sig { display:flex; justify-content:space-between; gap:12px; margin-top:8px; font-size:var(--t-body); font-weight:700; } .sig div { flex:1; } .sig .ln { border-bottom:1.5px solid #111; height:20px; margin:5px 0; }
-  .wk { margin:0 0 4px; padding:0 0 3px; border-bottom:1px dashed #888; } .wk:last-child { border-bottom:0; margin:0; padding:0; }
-  .wk .nm { font-size:var(--t-body); font-weight:800; line-height:1.3; } .wk .cn { font-size:var(--t-body); font-weight:800; direction:ltr; white-space:nowrap; } .wk .cn small { font-size:var(--t-note); font-weight:700; margin-right:4px; } .wk .rl { font-size:var(--t-note); font-weight:600; }
-  .gb { display:flex; gap:3px; direction:ltr; } .gb span { flex:1; border:1.8px solid #111; padding:3px 0; font-size:var(--t-body); font-weight:800; background:#fff; color:#111; }
-  .gb span.on { background:#111; color:#fff; }
-  .glf { direction:ltr; font-size:var(--t-note); font-weight:800; margin:0 0 5px; white-space:nowrap; } .glf i { display:inline-block; width:12px; height:12px; border:1.5px solid #111; vertical-align:middle; margin:0 3px 0 1px; }
-  .hd { display:flex; justify-content:space-between; align-items:center; gap:10px; } .hd span { font-size:var(--t-body); font-weight:700; } .hd b { font-size:var(--t-sub); font-weight:800; flex:1; text-align:center; }
-  /* AIC Summary MP uses the same standard scale as every other document (no shrunk summary sheet) */
-  .blk { display:inline-block; min-width:2.2em; border-bottom:1px solid #222; }
-  @media print {
-    @page { size: A4 landscape; margin: 6mm; }
-    .sidebar, .noprint, .topbar { display:none !important; }
-    .main { margin:0 !important; padding:0 !important; max-width:none !important; } .app-shell { display:block !important; }
-    .scroll { overflow:visible; border:none; padding:0; margin:0; border-radius:0; }
-    .sheet { min-width:0; width:100%; } .scroll.pb { break-before:page; } .scroll.first { break-before:auto; }
-    table.of tr.tall td { height:10mm; } tr { break-inside:avoid; } .scroll { break-inside:avoid; }
-  }
-</style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/microplan.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
-    <div class="topbar"><h1>Microplan — AIC summary &amp; team plans</h1></div>
-    <p class="muted noprint">Printed in the official “New Polio Microplan format 2026” layout (AIC Summary MP and Operational Plan 5MP), filled automatically from what the Area Incharge has entered. A blank figure stays blank — only a real 0 prints as 0.</p>
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-    <div class="card noprint">
-      <div class="form-grid">
-        <div><label>Campaign</label><select id="campSel"></select></div>
-        <div><label>Area Incharge</label><select id="aicSel"></select></div>
-        <div><label>Team</label><select id="teamSel"><option value="">All teams</option></select></div>
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Microplan</h1>
+        <p class="ds-sub">The official micro plan sheet, ready to print.</p>
       </div>
-      <div style="margin-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap;">
-        <button class="btn small" id="printBtn">Print / Save as PDF</button>
-        <button class="btn small ghost" id="xlsBtn">Download Excel (data)</button>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--secondary" id="xlsBtn"><i class="bi bi-file-earmark-excel"></i> Excel (data)</button>
+        <button class="ds-btn ds-btn--primary" id="printBtn"><i class="bi bi-printer"></i> Print / Save as PDF</button>
       </div>
-      <div class="note">PDF: choose “Save as PDF” in the print window (A4 landscape is set automatically). With one team selected you get that team’s sheet only. The Excel file holds the same figures as plain tables.</div>
-      <div class="error-text" id="err" style="display:none;"></div>
     </div>
 
-    <details class="card noprint" id="figCard"><summary><b>AIC Summary — figures entered by the Area Incharge</b> <span class="muted">(DDM cards, supplies, refusals, zero-dose, …)</span></summary>
-      <p class="muted">These fields of the official AIC Summary MP are not recorded anywhere else. Leave a field blank if it is not known yet; you can save any time. Everything else on the sheet fills itself.</p>
-      <div id="figForm"></div>
-      <div style="margin-top:.6rem;"><button class="btn small" id="figSave">Save figures</button> <span class="note" id="figMsg"></span></div>
-    </details>
-    <div id="board"><div class="card"><div class="empty-state">Select a campaign above.</div></div></div>
-  </main>
-</div>
+    <div class="ds-contextline" id="mcrumb"></div>
+    <div class="ds-toolbar noprint">
+      <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+      <div class="ds-field"><label for="teamSel">Team</label><select id="teamSel" aria-label="Team"><option value="">All teams</option></select></div>
+      <div class="ds-toolbar-right"><span class="ds-muted">A4 landscape is set automatically — choose “Save as PDF” in the print window.</span></div>
+    </div>
+    <div class="error-text noprint" id="err" style="display:none;"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="../assets/js/config.js?v=20261014h"></script>
-<script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-<script src="../assets/js/nav.js?v=20261014h"></script>
-<script src="../assets/js/crud.js?v=20261014h"></script>
+    <div class="ds-tabs noprint" id="mpTabs" role="tablist">
+      <button type="button" role="tab" data-tab="sheet" aria-selected="true">Print sheet</button>
+      <button type="button" role="tab" data-tab="figs" aria-selected="false">AIC summary figures</button>
+    </div>
+
+    <div id="tab-sheet">
+    <div id="board"><div class="card"><div class="empty-state">Select a campaign above.</div></div></div>
+    </div>
+
+    <div id="tab-figs" class="noprint" style="display:none;">
+      <div class="ds-card" id="figCard">
+        <div class="ds-card-head"><h2>AIC summary figures</h2></div>
+        <p class="ds-muted">DDM cards, supplies, refusals, zero-dose and the rest — entered by the Area Incharge for one team.</p>
+        <div id="figForm"></div>
+        <div class="ds-actions" style="margin-top:var(--sp-3);"><button class="ds-btn ds-btn--primary ds-btn--sm" id="figSave">Save figures</button> <span class="ds-muted" id="figMsg"></span></div>
+      </div>
+    </div>
+  
+      </div>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+<script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+<script src="../assets/js/crud.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+function showMpTab(which) {
+  const tabs = $("mpTabs"); if (!tabs) return;
+  [...tabs.children].forEach(b => { const on = b.dataset.tab === which; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+  ["sheet", "figs"].forEach(t => { const el = $("tab-" + t); if (el) el.style.display = (t === which) ? "" : "none"; });
+}
+function wireMpTabs() {
+  $("mpTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) showMpTab(b.dataset.tab); });
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nat = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
 const MANAGER = () => ["admin", "district_coordinator", "ucmo"].includes(me.role);
-const MDAYS = [1, 2, 3], FDAYS = [1, 2, 3, 4, 5], TYPE = { mobile: "Mobile", fixed: "Fixed site", transit: "Transit point" };
-const DAYLBL = ["", "پہلے دن کا کام", "دوسرے دن کا کام", "تیسرے دن کا کام", "چوتھے دن کا کام", "پانچویں دن کا کام"];
+/* Day lists follow the selected campaign (total_days, 1..7). They stay arrays of day numbers, so every
+   `MDAYS.forEach`, `.map`, `.length` below keeps working when a campaign is 4, 5 or 7 days long. */
+let MDAYS = [1, 2, 3], FDAYS = [1, 2, 3, 4, 5];
+function setDays(total) {
+  const n = Math.min(Math.max(parseInt(total) || 3, 1), 7);
+  MDAYS = Array.from({ length: n }, (_, i) => i + 1);
+  FDAYS = MDAYS;
+}
+const TYPE = { mobile: "Mobile", fixed: "Fixed site", transit: "Transit point" };
+const DAYLBL = ["", "پہلے دن کا کام", "دوسرے دن کا کام", "تیسرے دن کا کام", "چوتھے دن کا کام", "پانچویں دن کا کام", "چھٹے دن کا کام", "ساتویں دن کا کام"];
 let me = {}, camps = [], campaign = null, geo = { uc: "", tehsil: "", district: "" }, aics = [], D = null, figTableOk = true;
 
 /* AIC-level fields of the official AIC Summary MP that exist nowhere else */
@@ -119,14 +114,17 @@ const FIG = [
   const session = await requireAuth(); if (!session) return; renderSidebar("microplan.html");
   const { data: p } = await supabaseClient.from("profiles").select("role, staff_id, uc_id").eq("id", session.user.id).single(); me = p || { role: "viewer" };
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name, status, uc_id, start_date, end_date, total_days, campaign_type").order("start_date", { ascending: false }); camps = cs || [];
-  $("campSel").innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("") || `<option value="">No campaign yet</option>`;
-  $("campSel").onchange = loadCampaign; $("aicSel").onchange = load; $("teamSel").onchange = render;
+  $("aicSel").onchange = load; $("teamSel").onchange = render;
+  PDC.onChange(loadCampaign);                                  // the context bar owns the campaign
+  await PDC.ready(); await loadCampaign();
   $("printBtn").onclick = doPrint; $("xlsBtn").onclick = doExcel; $("figSave").onclick = saveFigures;
+  wireMpTabs();
   if (camps.length) await loadCampaign();
 })();
 
 async function loadCampaign() {
-  campaign = camps.find(c => c.id === $("campSel").value); if (!campaign) return;
+  campaign = camps.find(c => c.id === PDC.get().campaignId); if (!campaign) return;
+  setDays(campaign.total_days);
   geo = { uc: "", tehsil: "", district: "" };
   if (campaign.uc_id) { const { data: uc } = await supabaseClient.from("union_councils").select("name, tehsils(name, districts(name))").eq("id", campaign.uc_id).single();
     geo = { uc: uc?.name || "", tehsil: uc?.tehsils?.name || "", district: uc?.tehsils?.districts?.name || "" }; }
@@ -141,9 +139,15 @@ async function loadCampaign() {
 function showErr(e) { const el = $("err"); el.textContent = e ? (e.message || String(e)) : ""; el.style.display = e ? "block" : "none"; }
 
 async function load() {
-  showErr(null); $("board").innerHTML = `<div class="card">Loading…</div>`;
+  { const sel = $("aicSel").value, a = aics.find(x => x.id === sel);
+    if ($("mcrumb")) $("mcrumb").innerHTML = PDC.crumb([
+      { label: campaign?.name || "No campaign", href: `campaigns.html${PDC.query()}` },
+      { label: a ? `AIC ${a.aic_no} — ${a.full_name}` : "All Area Incharges" },
+      { label: $("teamSel").value ? `Team ${$("teamSel").value}` : "All teams" },
+    ]); }
+  showErr(null); $("board").innerHTML = `<div class="card">${UI.skeleton(3)}</div>`;
   const sel = $("aicSel").value, who = sel === "*" ? aics : aics.filter(a => a.id === sel);
-  if (!who.length) { $("board").innerHTML = `<div class="card"><div class="empty-state">No Area Incharge available.</div></div>`; return; }
+  if (!who.length) { $("board").innerHTML = `<div class="ds-card">${UI.empty({ icon: "bi-people", title: "No Area Incharge available", text: "Add an Area Incharge in Staff first.", action: '<a class="ds-btn ds-btn--secondary ds-btn--sm" href="staff.html">Open Staff</a>' })}</div>`; return; }
   const ids = who.map(a => a.id);
   const { data: tm, error: te } = await supabaseClient.from("teams").select("id, team_no, team_type, aic_staff_id, team_members(active, member_no, staff(full_name, cnic))").in("aic_staff_id", ids);
   if (te) { $("board").innerHTML = ""; return showErr(te); }
@@ -171,7 +175,10 @@ async function load() {
 /* ---------- AIC-level figures form ---------- */
 function renderFigForm() {
   const one = D.who.length === 1 ? D.who[0] : null;
-  $("figCard").style.display = one ? "" : "none"; if (!one) return;
+  const figTab = document.querySelector('#mpTabs button[data-tab="figs"]');
+  if (figTab) figTab.style.display = one ? "" : "none";
+  if (!one && $("tab-figs").style.display !== "none") { showMpTab("sheet"); }
+  if (!one) return;
   const f = D.figs.get(one.id) || {};
   $("figForm").innerHTML = (figTableOk ? "" : `<div class="miss">Saving these figures needs migration 0029 (<code>supabase/migrations/0029_aic_microplan_figures.sql</code>) to be run once. Until then the fields can be typed and printed from this page, but not saved.</div>`) +
     `<div class="figgrid">` + FIG.map(x => x.g ? `<div class="figgrp">${x.g}</div>` : `<div><label>${x.l}</label>${
@@ -187,7 +194,7 @@ function readFigs() {
 async function saveFigures() {
   if (D.who.length !== 1) return; const f = readFigs(), m = $("figMsg"); m.textContent = "Saving…";
   const { error } = await supabaseClient.from("aic_microplan_figures").upsert({ campaign_id: campaign.id, aic_staff_id: D.who[0].id, figures: f }, { onConflict: "campaign_id,aic_staff_id" });
-  m.textContent = error ? "" : "Saved ✓ " + new Date().toLocaleTimeString(); if (error) alert(/aic_microplan_figures|schema cache|does not exist/i.test(error.message) ? "Run migration 0029 first (see the notice in this box)." : error.message);
+  m.textContent = error ? "" : "Saved ✓ " + new Date().toLocaleTimeString(); if (error) UI.bad(/aic_microplan_figures|schema cache|does not exist/i.test(error.message) ? "Run migration 0029 first (see the notice in this box)." : error.message);
 }
 
 /* ---------- helpers ---------- */
@@ -350,7 +357,21 @@ function baseName() {
   const id = $("teamSel").value, t = id ? D.teams.find(x => x.id === id) : null, a = D.who.length === 1 ? D.who[0] : null;
   return [safe(campaign.name), safe(geo.uc), a ? "AIC" + a.aic_no : "All_AICs", t ? "Team" + safe(t.team_no) : null, id ? "Operational_Plan" : "Microplan"].filter(Boolean).join("_");
 }
-function doPrint() { if (!D) return; const old = document.title; document.title = baseName(); window.print(); setTimeout(() => document.title = old, 1500); }
+async function doPrint() {
+  if (!D) return;
+  const oldTitle = document.title, one = $("teamSel").value, nd = MDAYS.length;
+  const sheets = one
+    ? [{ label: `Micro plan — Team ${one}`, pages: nd }]
+    : [{ label: "AIC summary micro plan", pages: 1 }, { label: "Team micro plans", pages: Math.max(1, D.teams.length) * nd }];
+  const go = await UI.printPreview({
+    title: "Print preview — micro plan", orientation: "A4 landscape", sheets,
+    note: "Choose “Save as PDF” in the print window; A4 landscape is set automatically.",
+    before: () => { document.title = baseName(); },
+  });
+  if (!go) { document.title = oldTitle; return; }
+  window.print();
+  setTimeout(() => { document.title = oldTitle; }, 1500);
+}
 
 /* ---------- Excel (data tables; blanks stay blank) ---------- */
 const cell = (v) => v === null || v === undefined ? "" : v;

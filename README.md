@@ -26,7 +26,8 @@ INPUTS you actually type in:
   Missed children (pages/missed-children.html)
 
 AUTO-GENERATED (no re-typing, ever):
-  Team day plan (pages/team-plan.html)  ← a SQL VIEW (`team_day_plan`) that
+  Team day plan (pages/team-targets.html → "Reference" panel)
+                                         ← a SQL VIEW (`team_day_plan`) that
                                             joins the four inputs above by
                                             team_no + campaign_day, the same
                                             way "Team Micro Plan Summaries"
@@ -36,7 +37,7 @@ AUTO-GENERATED (no re-typing, ever):
                                             factor found in the source file.
 
 DURING THE CAMPAIGN:
-  Daily reports / 2A form (pages/daily-reports.html) — field actuals,
+  Daily reports / 2A form (pages/reporting.html) — field actuals,
   recorded against the plan above.
 ```
 
@@ -48,44 +49,61 @@ and whether the Google Form and 2A form are both live data-entry channels).
 
 ## Project structure
 
+The app is a static site: one shell (`assets/js/nav.js` + `assets/js/context.js`), one
+design system (`assets/css/app.css` + `assets/js/ui.js` + `assets/js/kit.js`) and one page
+per screen. The menu is **five destinations** — Today · Campaign · Plan · Team · Reports —
+filtered by the signed-in role; the sidebar and the campaign/day context bar are drawn by
+`renderSidebar()`, so every page starts scoped to the same campaign.
+
 ```
 index.html                   Login (CNIC or email + password, Supabase Auth)
-setup-profile.html            First-login profile setup
-dashboard.html                KPI overview + campaign list
+setup-profile.html           First-login profile setup (step 1 of 2)
+dashboard.html               Today — what needs doing now, by role
 pages/
-  campaigns.html               Campaign Details: edit dates/days, live UC → AIC → team structure, saved rosters
-  staff.html                   Staff Management: UCMO → AIC → teams → members, drivers, CNIC pictures/expiry, Team Adjustment + history
-  operational-plan.html        Operational Plan: Mobile teams, Days 1–3, pictures, day maps, MMP list, automatic School List, Excel reports
-  microplan.html               Microplan (auto): prints the official 'New Polio Microplan format 2026' AIC Summary MP + Operational Plan 5MP sheets (Urdu, A4 landscape) for every AIC and team (Mobile, Fixed, Transit), filled from the AIC's entries; AIC-level extra figures form; PDF + Excel data
-  cnic-lists.html              CNIC lists (PDF): Area Incharges, Drivers, Team members by AIC and team; preview + download
-  payments.html                Payment lists (EasyPaisa / JazzCash / IBAN) with Excel download
-  staff-pdf.html               Team staff PDF with CNIC front/back at card size
-  teams.html                   Old staff form (no longer in the menu; superseded by staff.html)
-  schools.html                 School master + campaign team/day assignment; rows are editable (name, head teacher, cell, team, day, children)
-  mmp.html                     MMP/CNIC contact master + campaign assignment
-  households.html               Door-to-door household census
-  missed-children.html         Missed-children carry-forward register
-  team-targets.html            ★ AIC sets the plan target here (households + children per team/day)
-  team-plan.html                Register totals — reference only, not the target
-  logistics.html                 Logistic plan, driven by your targets, not the register totals
-  area-summary.html             Area-level grand totals + missed-children + field performance
-  daily-reports.html            Quick data-entry table for field actuals, no roster/plan context
-  two-a-form.html               ★ the actual 2A form: auto-fills header/roster/plan targets, then save + print
-  supervision.html              Tour plan / field validation / desk review entry
-  ddm-cards.html                 ★ auto-generated DDM cards (placeholder layout — real template pending)
-  audit-log.html                Read-only view of the DB-level audit trail
+  campaigns.html               Campaign list, create/edit, dates and days, status, copy-forward, closed rosters
+  area-summary.html            Area-level grand totals + missed children + field performance
+  formulas.html                Calculation formulas (vaccine doses, Vitamin A capsules) per union council
+  plan-setup.html              Plan questionnaire — the gate that unlocks the registers
+  schools.html                 School register + campaign team/day assignment (table-first, drawer forms)
+  mmp.html                     MMP / CNIC contact register + campaign assignment
+  households.html              Door-to-door household census
+  missed-children.html         Missed-children register + carry-forward
+  team-targets.html            Team targets + the collapsible "register totals" reference panel
+  operational-plan.html        Operational plan: teams, days, pictures, day maps, MMP list
+  fixed-transit-plan.html      Fixed & transit team day plans
+  logistics.html               Logistic plan, driven by the team targets
+  microplan.html               Official "New Polio Microplan format 2026" sheets (Urdu, A4 landscape)
+  maps.html                    UC map, AIC area maps and route maps for printing
+  download-micro-plan.html     Pre-campaign downloads (AIC summary, maps, micro plans)
+  supervision-forms.html       Desk review, field validation, tour plan + supervision visits (4 tabs)
+  uc-forms.html                UC summary and social mobilisation plan
+  reporting.html               Daily reporting (2A)
+  reporting-history.html       Previously prepared 2A forms
+  report-2b.html               UC 2B form, built from the AIC 2A reports
+  staff.html                   Staff, Area Incharges, teams, CNIC pictures
+  accounts.html                Login accounts (create / reset / disable)
+  pdf-downloads.html           PDF downloads (team lists, CNIC lists, 2A packs)
+  audit-log.html               Read-only view of the DB-level audit trail
+  change-password.html         Forced first-login password change (no shell — no session yet)
 assets/
-  css/style.css                 Shared design tokens/styles
-  js/config.js                  Public Supabase URL + anon key
-  js/supabaseClient.js          Client init + auth helpers
-  js/nav.js                     Shared sidebar
-  js/crud.js                    Shared form helpers (campaign dropdowns, UC lookup)
-  js/cnicpdf.js                 CNIC PDF layout (A4, cards at 85.6x54 mm proportion, front/back side by side)
-  js/images.js                  Picture shrinking before upload
-  js/validators.js              CNIC / mobile / IBAN (mod-97) validators, wallet and team-type lists
-  js/export.js                  Shared Excel export (SheetJS) — used by team-plan/logistics/mmp/schools/area-summary
-supabase/migrations/
-  0001_initial_schema.sql       Version-controlled copy of the applied schema
+  css/app.css                  Design tokens + the whole component set (shell, context bar, cards, buttons,
+                               fields, tables, pills, stats, flow ribbon, toast, dialog, drawer, responsive, print)
+  css/pages/<page>.css         The few styles a single page still needs (moved out of inline <style> blocks)
+  css/style.css                Legacy tokens kept so old class names keep working
+  css/forms.css                The printed A4 sheets — do not edit layout (2A / 2B / microplan / UC summary)
+  js/nav.js                    The shell: role-filtered menu, sidebar, context bar mount, plan gate, flow ribbon
+  js/context.js                PDC — remembers the campaign / UC / day (localStorage + ?campaign=&day=)
+  js/ui.js                     UI.toast / confirm / modal / drawer / busy / skeleton / empty / error + error copy
+  js/kit.js                    K.h / field / select / table / card / stat / pill / toolbar / btn (accessible builders)
+  js/config.js                 Public Supabase URL + anon key
+  js/supabaseClient.js         Client init + auth helpers
+  js/validators.js             CNIC / mobile / IBAN (mod-97) validators, wallet and team-type lists
+  js/forms.js                  Shared planning loaders and the official sheet builders
+  js/pdfx.js                   PDF helpers (html2pdf, jsPDF)
+  js/export.js                 Shared Excel export (SheetJS)
+  js/cnicpdf.js                CNIC PDF layout (A4, cards at 85.6x54 mm proportion)
+supabase/migrations/           Schema, applied in order (0001 … 0046)
+tests/                         node --test (glob unquoted — Node 20 cannot expand a quoted --test glob)
 ```
 
 ## Database
@@ -120,12 +138,37 @@ Phase 1 (Campaign Details + Staff Management), applied in order after `0010`:
 - `0023_partial_data_allowed.sql` — partial records allowed (no CNIC pictures needed to save or to join a team); unanswered figures are NULL, not 0
 - `0020_operational_plan.sql` — Operational Plan for Mobile teams (Days 1–3, doses = children × 1.11 kept by trigger), plan pictures, day maps, AIC Area Map, school/MMP totals, and the Missed Children gate before a campaign can be closed
 
-- `0028_school_mmp_move_guard.sql` — **pending, run once**: moving a school/MMP row to another team or day now also respects a submitted plan at the old position
-- `0029_aic_microplan_figures.sql` — **pending, run once (after 0028)**: `aic_microplan_figures` (one row per campaign x AIC) for the AIC Summary MP fields stored nowhere else (DDM cards, supplies, refusals, zero-dose, madaris, ...); RLS: an AIC only sees/edits their own
-- `0035_aic_scoped_reports_and_registers.sql` — **pending, run once**: 2A daily reports, house registrations, DDM cards and supervision visits become AIC-scoped (an AIC reaches only their own teams' rows); other roles unchanged
+- `0024`–`0045` — reporting & planning features (see the feature sections below). In order:
+  `0024_ucmo_area_map`, `0025_fixed_transit_plan_and_mmp_total`,
+  `0026_staff_login_accounts` (CNIC login accounts + `must_change_password`),
+  `0027_profile_login_disabled`, `0028_school_mmp_move_guard`, `0029_aic_microplan_figures`,
+  `0030_campaign_forms`, `0031_campaign_forms_setup_types`, `0032_daily_reports_updated_at`,
+  `0033_daily_reports_official_2a`, `0034_aic_scoped_lists_and_coverage` (AIC sees only their own
+  teams), `0035_aic_scoped_reports_and_registers`, `0036_catchup_total_and_already_vaccinated`,
+  `0037_prepared_forms`, `0038_team_day_maps`, `0039_missed_children_carry_forward`,
+  `0040_campaign_catchup_days`, `0041_calc_formulas`, `0042_auto_targets_and_campaign_carry_over`
+  (a submitted plan fills `team_targets` automatically; a hand-typed target is never overwritten),
+  `0043_households_exclude_mmp`, `0044_plan_pictures_not_required`, `0045_aic_slot_active_only`.
+- `0046_hardening_access_audit_days.sql` — **new**: write policies for
+  `missed_children_confirmations` (the Missed Children Report previously had SELECT only and every
+  save failed with an RLS error), audit triggers on the tables added after 0003 (`team_day_maps`,
+  `operational_day_maps`, `operational_plan_pictures`, `missed_children_confirmations`,
+  `missed_child_events`, `campaign_carry_over_log`, `campaign_roster_snapshots`,
+  `staff_adjustment_history`, `banks`, `profiles`, `campaign_teams`, `districts`, `tehsils`,
+  `union_councils`), the day limits widened from 1–3 / 1–5 to 1–7 so a 4–7 day campaign can store
+  its plans, and the `team_members_guard()` / `operational_plans_biu()` definitions written back
+  into the repo (they had been changed in the dashboard and never committed — see the note in the
+  file; compare `team_members_guard()` against the live function once before relying on it).
 
-Notes: staff, AICs and teams are permanent records that carry over between campaigns. A keep-alive ping runs inside Supabase
-(`pg_cron` every 6 hours calling `public.heartbeat()`); `ops/heartbeat.yml` is an unused GitHub Actions alternative.
+**Apply order:** run every file in `supabase/migrations/` in number order. Migration 0046 ends with
+three read-only checks (audit triggers, the day constraints, the write policies on the plan tables) —
+run them and keep the output with the release notes.
+
+Notes: staff, AICs and teams are permanent records that carry over between campaigns.
+The keep-alive ping is a GitHub Action: `.github/workflows/heartbeat.yml` calls the REST API every
+12 hours so the free-tier project is not paused. (An earlier note said `pg_cron` runs
+`public.heartbeat()` inside Supabase — no such function exists in `supabase/migrations/`, so treat
+the Action as the only keep-alive unless you add the SQL for it.)
 Account-holder name verification is **not** implemented — no verification service is connected, and the screen says so.
 
 Key tables: `districts` → `tehsils` → `union_councils` (geography),
@@ -151,9 +194,11 @@ Every profile has a `role` and a `uc_id` (and, for coordinators, a
 |---|---|
 | `admin` | Everything, every UC |
 | `district_coordinator` | Every UC within their `district_id` |
-| `aic` | Read/write within their own `uc_id` |
+| `ucmo` | Read/write within their own `uc_id`, and can create login accounts for their AICs and team members |
+| `aic` | Read/write within their own `uc_id` — and, since migration 0034, only their own teams' reports and registers |
 | `encoder` | Read + operational-data entry (households, MMP, missed children, daily reports, school assignments) within their own `uc_id` — can't manage staff/teams/campaigns |
 | `viewer` | Read-only within their own `uc_id` |
+| `team_member` | Own login only; no union-council data until a team page is defined for them |
 
 Geography tables (`districts`/`tehsils`/`union_councils`) are readable by
 any signed-in user and open to insert (so a new campaign/school/team can
@@ -180,8 +225,8 @@ now split in two, on request:
   `pages/team-targets.html`, the way it's done by hand when preparing a
   micro-plan. This is what the 2A form, Logistic Plan, and Area Incharge
   Summary use.
-- **`team_day_plan`** (via `pages/team-plan.html`, now labeled "Register
-  totals (reference)") — still computed live from the registers, but only
+- **`team_day_plan`** (via the "Reference: what the registers add up to" panel on
+  `pages/team-targets.html`) — still computed live from the registers, but only
   as a cross-check while you're deciding a target, not the target itself.
 
 `team_plan` is the view that joins the two: your target, plus the register
@@ -210,10 +255,25 @@ you confirm the real rule.
 
 ## Setting up an account
 
-Accounts are created in Supabase Auth (Authentication → Users) — no
-self-service signup yet. The first time that person signs in, the app
-sends them to `setup-profile.html` to pick their role and union council;
-that's what determines what they can see (see "Access model" above). Make
+**Area Incharge and team-member logins** are created in the app by a UCMO or
+an admin (`pages/accounts.html`, Edge Function `supabase/functions/staff-accounts`);
+the Edge Function must be deployed for this to work:
+`supabase functions deploy staff-accounts`.
+
+- **Username = the person's CNIC.** The login page accepts a bare CNIC and
+  maps it to `<cnic>@cnic.polio.local` (`loginEmail()` in
+  `assets/js/password.js`).
+- **First password = the same CNIC**, and `profiles.must_change_password` is
+  set. `requireAuth()` in `assets/js/supabaseClient.js` holds that person on
+  `pages/change-password.html` until they choose their own password (at least
+  8 characters, not their CNIC); the page then clears the flag through
+  `clear_must_change_password()`. A CNIC-only password must never stay in use
+  — it is a public document number.
+
+**Everyone else** (admin, district coordinator, UCMO, viewer) is created in
+Supabase Auth (Authentication → Users). The first time such a person signs in
+the app sends them to `setup-profile.html` to pick their role and union
+council; that determines what they can see (see "Access model" above). Make
 the very first account an `admin` so someone can see everything while the
 rest of the district's users and UCs get set up.
 
@@ -224,7 +284,7 @@ This is a static site — enable GitHub Pages on this repo (Settings → Pages
 
 ## Not built yet (next steps)
 
-- DDM card's *real* layout — `pages/ddm-cards.html` generates and assigns one card per team/day already, but the visual design is a placeholder until you share the actual template
+- DDM card's *real* layout — `pages/pdf-downloads.html` generates and assigns one card per team/day already, but the visual design is a placeholder until you share the actual template
 - The Excel exports (Team Micro Plan, Logistic Plan, CNIC List, School List, Area Incharge Summary) currently use plain generic headers/column order, not the exact sheet layout (merged headers, sheet name, row grouping) from your source files — I don't have those exact formats memorized cell-for-cell, so treat these as "the right numbers, generic layout" until you compare one against the original and tell me what to fix
 - Confirm the Logistic Plan capsule/carrier assumptions above and correct the migration if needed
 - An admin UI for editing other users' profiles/roles (currently only doable directly in Supabase, or by the user themselves on first login)
@@ -232,7 +292,7 @@ This is a static site — enable GitHub Pages on this repo (Settings → Pages
 ## 2026 supervision and UC-level formats (migration 0030 — applied)
 - `pages/supervision-forms.html` — Desk Review (41 indicators x teams, 1/0/N scoring), Field Validation (10 checks x team/day, pass/fail) and Area Incharge Tour Plan; stored in `campaign_forms` (one row per campaign x form x AIC).
 - `pages/uc-forms.html` — UC Summary (totals calculated live from AIC figures, operational plans, teams, missed children; a few typed fields) and the UC Social Mobilization Plan.
-- `pages/uc-package.html` — AIC-wise and whole-UC downloads: all AICs in one file, one file per AIC, one AIC with all teams, one AIC with each team separate, AIC pages only, UC pages only. Real PDF files or browser print; Microplan sheets are pulled from `microplan.html`.
+- `pages/pdf-downloads.html` — AIC-wise and whole-UC downloads: all AICs in one file, one file per AIC, one AIC with all teams, one AIC with each team separate, AIC pages only, UC pages only. Real PDF files or browser print; Microplan sheets are pulled from `microplan.html`.
 - `pages/maps.html` — print pages for UC Map 12MP, AIC Map 8MP and Route Map 7MP (days 1-3).
 - Look and feel follows the AEO Schools Portal (A-I-DB): dark top bar, three module groups (Campaign / Staff / Plan Management), module cards.
 
@@ -255,4 +315,50 @@ This is a static site — enable GitHub Pages on this repo (Settings → Pages
 ## Simplified PDF downloads and 2A history
 - `pages/pdf-downloads.html` — UCMO / admin: (1) all AIC CNICs in one PDF, (2) all teams AIC-wise as a separate PDF per AIC, (3) all AICs with their teams in one PDF. Area Incharge: one PDF with the 2A forms of the days reported plus the team lists (CNIC cards). It shows how many people have no CNIC picture uploaded.
 - `pages/reporting-history.html` — previous 2A forms by campaign and day. Saving a report on `pages/reporting.html` downloads that day's 2A form automatically.
-- The older stand-alone pages (cnic-lists, staff-pdf, ddm-cards, payments, two-a-form) are no longer linked from the menu.
+- The older stand-alone pages (cnic-lists, staff-pdf, ddm-cards, payments, two-a-form, teams, uc-package) were deleted; the menu now points only at the pages below (UI-UX-PLAN.md §3.2).
+
+## Tests and checks
+
+No build step, no dependencies. The checks are plain Node scripts (`node:test`, Node 20+):
+
+```bash
+node --test tests/*.test.js        # or: npm test
+```
+
+What they cover:
+
+- `tests/helpers.test.js` — the calculation/form helpers taken straight out of
+  `assets/js/forms.js`: campaign-day dates (`FS.dayDate`, which used to print the previous day for
+  any timezone east of UTC), the stored-zero vs legacy-column rule (`FS.rv`), the day/catch-up limits.
+- `tests/helpers.unit.test.js` — `validators.js` (CNIC, mobile, IBAN mod-97, `esc`), `password.js`
+  (CNIC login address, password rules), `supabaseClient.js` (`calcFromFormula`).
+- `tests/static.test.js` — every page's inline JavaScript parses; every local asset exists; every
+  third-party `<script>` is pinned to an exact version **with** an SRI hash; the `?v=` query string
+  is the same on every page; and the escaping regressions (unescaped row data in `innerHTML`,
+  unescaped inline `onclick=`) do not come back. It also fails if a redirect stub reappears.
+- `tests/ui.test.js` — the UI rules from `UI-UX-PLAN.md` §5: no `alert()`/`confirm()`/`prompt()` in a
+  page, no inline `<style>`, every page loads the shared UI layer, no page-local campaign `<select>`,
+  an inline handler never interpolates an unescaped value, `ui.js` exposes the documented API, the
+  sidebar offers exactly the five destinations, no `muted` paragraph is longer than 25 words, every
+  `select`/`textarea` has an accessible name, and no state is rendered as `Loading…`. It also
+  enforces one primary button per screen, the sidebar campaign chip, `PDC.crumb`/`PDC.saveState`,
+  `UI.undoable` on the four registers, and the CNIC / phone input masks.
+
+`.github/workflows/static-checks.yml` runs the same suite on every push.
+`.github/workflows/heartbeat.yml` pings Supabase every 12 hours so the free-tier project is not
+paused.
+
+When you change a shared script, bump the `?v=` string in the pages that load it
+(`?v=20261014i` today) — GitHub Pages caches aggressively, and the static check fails if two
+different versions are in use at once.
+
+## Security notes
+
+- All row data goes into the page through an escape helper (`esc()` in
+  `assets/js/validators.js`, loaded on every page that renders database rows). Do not interpolate a
+  database value into `innerHTML` or into an `onclick="..."` string without it.
+- Third-party scripts (supabase-js, SheetJS, jsPDF, html2pdf, pdf-lib, pdf.js) are loaded from
+  jsDelivr at an exact version with a subresource-integrity hash. Keep it that way when upgrading.
+- The Supabase **anon key** is public by design (`assets/js/config.js`); everything it can reach is
+  limited by the RLS policies in `supabase/migrations/`. Anything that runs with the service role
+  (the `staff-accounts` Edge Function) must only ever be called by an admin/UCMO.

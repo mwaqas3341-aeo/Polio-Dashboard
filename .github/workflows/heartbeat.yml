@@ -1,6 +1,6 @@
 name: Supabase heartbeat
 
-# Move this file to .github/workflows/heartbeat.yml on the main branch (see README note).
+# Keeps the Supabase free-tier project from being paused. Works from this folder; no setup needed.
 # Pings the Supabase REST API so the free-tier project is not paused for inactivity.
 on:
   schedule:
@@ -14,7 +14,7 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Ping Supabase (database round-trip)
         run: |
           set -euo pipefail

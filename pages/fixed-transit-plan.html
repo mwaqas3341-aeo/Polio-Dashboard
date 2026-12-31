@@ -3,66 +3,68 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fixed &amp; Transit plan — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
-<style>
-  .grp { margin-top:1.2rem; } .grp > h2 { border-bottom:2px solid #1a7f5a; padding-bottom:.25rem; }
-  .tcard { border:1px solid var(--line); border-radius:8px; padding:.7rem .9rem; margin:.7rem 0; background:#fff; }
-  .tcard h3 { margin:0 0 .4rem; } .tag { display:inline-block; padding:.1rem .5rem; border-radius:99px; background:#e8f3ee; font-size:.8rem; }
-  .dayrow { display:grid; grid-template-columns:5.5rem 1.4fr 1.6fr 8rem 8rem 5.5rem; gap:.4rem; align-items:center; margin:.25rem 0; }
-  .dayrow input { width:100%; box-sizing:border-box; } .dayhead { font-weight:bold; font-size:.85rem; color:#555; }
-  .st { font-size:.8rem; } .st.sub { color:#1a7f5a; font-weight:bold; } .st.dr { color:#a66a00; }
-  .btn.small { padding:.3rem .8rem; } .msg { font-size:.85rem; margin-left:.5rem; }
-  @media (max-width:760px){ .dayrow { grid-template-columns:1fr 1fr; } .dayhead { display:none; } }
-  @page { size: A4 portrait; margin: 8mm; }
-  @media print { .sidebar, .topbar .noprint, .noprint, .btn { display:none !important; } .tcard { break-inside:avoid; } }
-</style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/fixed-transit-plan.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
-    <div class="topbar"><h1>Fixed &amp; Transit team plan</h1></div>
-    <p class="muted">Transit teams: enter the <b>adda / area</b> assigned for each day. Fixed teams: enter the <b>hospital</b>. No maps are needed. Leave a field blank if it is not known yet — blank is saved as "not answered", not as zero. You can save a draft any time.</p>
-    <div class="card noprint">
-      <div class="form-grid">
-        <div><label>Campaign</label><select id="campSel"></select></div>
-        <div><label>Show</label><select id="typeSel"><option value="">Fixed and Transit</option><option value="fixed">Fixed only</option><option value="transit">Transit only</option></select></div>
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Fixed &amp; transit team plan</h1>
+        <p class="ds-sub">One card per team, day figures entered by the Area Incharge.</p>
       </div>
-      <button class="btn small ghost" id="printBtn" style="margin-top:.6rem;">Print</button>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--secondary noprint" id="printBtn"><i class="bi bi-printer"></i> Print</button>
+      </div>
     </div>
-    <div id="board"><div class="card"><div class="empty-state">Select a campaign above.</div></div></div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../assets/js/config.js?v=20261014h"></script>
-<script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-<script src="../assets/js/nav.js?v=20261014h"></script>
-<script src="../assets/js/crud.js?v=20261014h"></script>
+
+    <div class="ds-toolbar noprint">
+      <div class="ds-field"><label for="typeSel">Show</label><select id="typeSel" aria-label="Show team types"><option value="">Fixed and Transit</option><option value="fixed">Fixed only</option><option value="transit">Transit only</option></select></div>
+    </div>
+
+    <div id="board"><div class="ds-card"><div class="empty-state">Select a campaign above.</div></div></div>
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+<script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+<script src="../assets/js/crud.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const DAYS = [1, 2, 3, 4, 5];
+let DAYS = [1, 2, 3, 4, 5];   // follows the selected campaign (total_days, 1..7); set in load()
+function setDays(total) { const n = Math.min(Math.max(parseInt(total) || 3, 1), 7); DAYS = Array.from({ length: n }, (_, i) => i + 1); }
 let S = { campaign: null, teams: [], aics: new Map(), plans: new Map() };   // plans: "teamId|day" -> row
 
 (async () => {
   const session = await requireAuth(); if (!session) return;
   renderSidebar("fixed-transit-plan.html");
-  const list = await populateCampaignSelect($("campSel"));
   const pre = new URLSearchParams(location.search).get("campaign");
-  if (pre) { $("campSel").value = pre; load(); }
-  $("campSel").onchange = load; $("typeSel").onchange = render; $("printBtn").onclick = () => window.print();
+  if (pre) PDC.set({ campaignId: pre });
+  PDC.onChange(load); $("typeSel").onchange = render; $("printBtn").onclick = () => window.print();
+  await PDC.ready(); await load();              // the context bar owns the campaign
 })();
 
 async function load() {
-  const id = $("campSel").value; if (!id) { $("board").innerHTML = `<div class="card"><div class="empty-state">Select a campaign above.</div></div>`; return; }
-  $("board").innerHTML = `<div class="card">Loading…</div>`;
-  const { data: camp, error: ce } = await supabaseClient.from("campaigns").select("id, name, uc_id, status").eq("id", id).single();
-  if (ce) { $("board").innerHTML = `<div class="card error-text">${esc(ce.message)}</div>`; return; }
-  S.campaign = camp;
+  const id = PDC.get().campaignId; if (!id) { $("board").innerHTML = `<div class="ds-card"><div class="empty-state">Select a campaign above.</div></div>`; return; }
+  $("board").innerHTML = `<div class="ds-card">${UI.skeleton(3)}</div>`;
+  const { data: camp, error: ce } = await supabaseClient.from("campaigns").select("id, name, uc_id, status, total_days").eq("id", id).single();
+  if (ce) { $("board").innerHTML = `<div class="ds-card error-text">${esc(ce.message)}</div>`; return; }
+  S.campaign = camp; setDays(camp.total_days);
   let tq = supabaseClient.from("teams").select("id, team_no, team_type, aic_staff_id, uc_id").in("team_type", ["fixed", "transit"]);
   if (camp.uc_id) tq = tq.eq("uc_id", camp.uc_id);
   const [{ data: teams, error: te }, { data: plans, error: pe }] = await Promise.all([tq, supabaseClient.from("fixed_transit_plans").select("*").eq("campaign_id", id)]);
-  if (te || pe) { $("board").innerHTML = `<div class="card error-text">${esc((te || pe).message)}</div>`; return; }
+  if (te || pe) { $("board").innerHTML = `<div class="ds-card error-text">${esc((te || pe).message)}</div>`; return; }
   const aicIds = [...new Set((teams || []).map(t => t.aic_staff_id).filter(Boolean))];
   S.aics = new Map();
   if (aicIds.length) { const { data: a } = await supabaseClient.from("staff").select("id, full_name, aic_no").in("id", aicIds); (a || []).forEach(x => S.aics.set(x.id, x)); }
@@ -116,7 +118,7 @@ async function saveTeam(teamId, submit) {
   if (!rows.length) { msg.textContent = "Nothing to save yet."; return; }
   msg.textContent = "Saving…";
   const { data, error } = await supabaseClient.from("fixed_transit_plans").upsert(rows, { onConflict: "campaign_id,team_id,campaign_day" }).select();
-  if (error) { msg.textContent = ""; alert(error.message); return; }
+  if (error) { msg.textContent = ""; UI.fail(error); return; }
   (data || []).forEach(p => S.plans.set(p.team_id + "|" + p.campaign_day, p));
   render(); const m2 = $("m_" + teamId); if (m2) m2.textContent = (submit ? "Submitted ✓ " : "Draft saved ✓ ") + new Date().toLocaleTimeString();
 }

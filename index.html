@@ -4,27 +4,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign in — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="assets/css/app.css?v=20261101a">
 </head>
 <body>
   <div class="login-wrap">
     <div class="login-card">
       <h1>Polio Campaign Dashboard</h1>
-      <p class="subtitle">Layyah district school education department</p>
+      <p class="subtitle">Sign in to continue</p>
       <form id="loginForm">
         <label for="email">CNIC (13 digits) or email</label>
-        <input type="text" id="email" required autocomplete="username" placeholder="3220212345671 or name@example.com">
+        <input type="text" id="email" required autocomplete="username" placeholder="3220212345671" aria-describedby="emailHint">
+        <p class="ds-help" id="emailHint">Thirteen digits, with or without dashes.</p>
         <label for="password" style="margin-top:0.75rem;">Password</label>
         <input type="password" id="password" required autocomplete="current-password">
         <button type="submit" class="btn">Sign in</button>
         <div class="error-text" id="errorText"></div>
       </form>
+      <p class="ds-help" style="margin-top:var(--sp-3);">Forgot your password? Ask your UCMO or an administrator to reset it to your CNIC.</p>
+      <p class="ds-help" style="margin-top:var(--sp-2);">Layyah district school education department</p>
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/config.js?v=20261014h"></script>
-  <script src="assets/js/supabaseClient.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="assets/js/config.js?v=20261101a"></script>
+  <script src="assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="assets/js/password.js?v=20261101a"></script>
+  <script src="assets/js/ui.js?v=20261101a"></script>
+  <script src="assets/js/context.js?v=20261101a"></script>
   <script>
     (async () => {
       const { data: { session } } = await supabaseClient.auth.getSession();
@@ -33,10 +40,8 @@
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const raw = document.getElementById("email").value.trim();
-      // A CNIC (with or without dashes) is mapped to a synthetic login email.
-      const digits = raw.replace(/-/g, "");
-      const email = /^\d{13}$/.test(digits) ? `${digits}@cnic.polio.local` : raw;
+      // A CNIC (with or without dashes) is mapped to a synthetic login email (see assets/js/password.js).
+      const email = loginEmail(document.getElementById("email").value);
       const password = document.getElementById("password").value;
       const errorText = document.getElementById("errorText");
       errorText.textContent = "";

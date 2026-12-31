@@ -1,0 +1,10 @@
+/* campaigns.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:.6rem; margin:.5rem 0; }
+.kpi { border:1px solid var(--line); border-radius:var(--radius); padding:.6rem .8rem; background:#fff; }
+.kpi b { display:block; font-size:1.5rem; } .kpi span { font-size:.8rem; color:#666; }
+details.uc { border:1px solid var(--line); border-radius:var(--radius); margin:.5rem 0; padding:.5rem .8rem; background:#fff; }
+details.uc summary { cursor:pointer; font-weight:600; }
+.daychips span { display:inline-block; margin:.2rem .3rem .2rem 0; padding:.25rem .6rem; border-radius:6px; background:#eef4f1; font-size:.85rem; }
+.btn.small { padding:.25rem .6rem; font-size:.85rem; }
+.btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }

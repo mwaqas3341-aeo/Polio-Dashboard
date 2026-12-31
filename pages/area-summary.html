@@ -3,40 +3,56 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Area summary — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>Area Incharge summary</h1></div>
-      <p class="muted">Area-level grand totals across every team and day, rolled up from the targets you set on the Team Targets page — the same way the source "AREA INCHARGE SUMMARY" sheet pulled from its team micro-plan totals row.</p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-      <div class="card">
-        <label>Campaign</label>
-        <select id="filterCampaign" style="max-width:320px;"></select>
-        <button class="btn secondary" id="exportBtn" style="margin-left:0.75rem;">Export to Excel</button>
+      <div class="ds-pagehead">
+        <div class="ds-titles">
+          <h1>Area Incharge summary</h1>
+          <p class="ds-sub">Figures for the selected campaign.</p>
+        </div>
+        <div class="ds-actions">
+          <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export to Excel</button>
+        </div>
       </div>
 
-      <div class="card" id="summaryCard" style="display:none;">
-        <h2>Planning totals</h2>
-        <div class="kpi-row" id="planRow"></div>
-        <h2 style="margin-top:1.5rem;">Missed-children register</h2>
-        <div class="kpi-row" id="missedRow"></div>
-        <h2 style="margin-top:1.5rem;">Field performance so far</h2>
-        <div class="kpi-row" id="actualRow"></div>
+      <div id="summaryCard" style="display:none;">
+        <div class="ds-card">
+          <div class="ds-card-head"><h2>Planning totals</h2></div>
+          <div class="kpi-row" id="planRow"></div>
+        </div>
+        <div class="ds-card">
+          <div class="ds-card-head"><h2>Missed-children register</h2></div>
+          <div class="kpi-row" id="missedRow"></div>
+        </div>
+        <div class="ds-card">
+          <div class="ds-card-head"><h2>Field performance so far</h2></div>
+          <div class="kpi-row" id="actualRow"></div>
+        </div>
       </div>
-      <div class="card" id="emptyCard"><div class="empty-state">Select a campaign above.</div></div>
-    </main>
+      <div class="ds-card" id="emptyCard"><div class="empty-state">Select a campaign above.</div></div>
+    
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
-  <script src="../assets/js/crud.js?v=20261014h"></script>
-  <script src="../assets/js/export.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+  <script src="../assets/js/validators.js?v=20261101a"></script>
+  <script src="../assets/js/crud.js?v=20261101a"></script>
+  <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
     let currentSummary = null;
     let currentCampaignName = "";
@@ -45,15 +61,20 @@
       const session = await requireAuth();
       if (!session) return;
       renderSidebar("area-summary.html");
-      await populateCampaignSelect(document.getElementById("filterCampaign"));
+      const s0 = await PDC.ready();
+      if (s0.campaignId) {
+        const c0 = await PDC.campaign(s0.campaignId);
+        currentCampaignName = (c0 && c0.name) || "";
+        await loadSummary(s0.campaignId);
+      }
     })();
 
-    document.getElementById("filterCampaign").addEventListener("change", (e) => {
-      const opt = e.target.selectedOptions[0];
-      currentCampaignName = opt ? opt.textContent : "";
-      loadSummary(e.target.value);
+    PDC.onChange(async (st) => {
+      if (!st.campaignId) return;
+      const c = await PDC.campaign(st.campaignId);
+      currentCampaignName = (c && c.name) || "";
+      await loadSummary(st.campaignId);
     });
-
     document.getElementById("exportBtn").addEventListener("click", () => {
       if (!currentSummary) return;
       const { plan, missed, actuals } = currentSummary;
@@ -112,7 +133,7 @@
         <div class="kpi"><div class="value">${missed.total_recorded}</div><div class="label">Total on register</div></div>
         <div class="kpi ${missed.still_missed > 0 ? 'attention' : ''}"><div class="value">${missed.still_missed}</div><div class="label">Still missed</div></div>
         <div class="kpi"><div class="value">${missed.covered}</div><div class="label">Covered this round</div></div>
-      ` : `<div class="muted">No missed-children entries recorded yet.</div>`;
+      ` : UI.empty({ icon: "bi-person-exclamation", title: "No missed children recorded", text: "Missed children appear here once the field teams enter them." });
 
       const actuals = (reports || []).reduce((acc, r) => {
         acc.visited += r.households_visited || 0;
@@ -129,7 +150,7 @@
         <div class="kpi"><div class="value">${actuals.vaccinated}</div><div class="label">Children vaccinated (1st visit)</div></div>
         <div class="kpi"><div class="value">${actuals.catchup}</div><div class="label">Catch-up covered</div></div>
         <div class="kpi ${actuals.stillMissed > 0 ? 'attention' : ''}"><div class="value">${actuals.stillMissed}</div><div class="label">Still missed (daily reports)</div></div>
-      ` : `<div class="muted">No daily reports submitted yet.</div>`;
+      ` : UI.empty({ icon: "bi-clipboard-data", title: "No daily reports yet", text: "Reports appear here once the Area Incharges submit their 2A for the day." });
     }
   </script>
 </body>

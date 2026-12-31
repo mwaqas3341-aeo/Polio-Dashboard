@@ -16,71 +16,30 @@ async function populateCampaignSelect(selectEl, { includeBlank = true } = {}) {
 
 /** Finds or creates the district → tehsil → union_council chain, returns the UC id. */
 async function ensureUnionCouncil(districtName, tehsilName, ucName) {
-  districtName = districtName.trim();
-  tehsilName = tehsilName.trim();
-  ucName = ucName.trim();
-
-  let { data: district } = await supabaseClient
-    .from("districts").select("id").eq("name", districtName).maybeSingle();
-  if (!district) {
-    const { data, error } = await supabaseClient.from("districts").insert({ name: districtName }).select().single();
-    if (error) throw error;
-    district = data;
-  }
-
-  let { data: tehsil } = await supabaseClient
-    .from("tehsils").select("id").eq("district_id", district.id).eq("name", tehsilName).maybeSingle();
-  if (!tehsil) {
-    const { data, error } = await supabaseClient
-      .from("tehsils").insert({ district_id: district.id, name: tehsilName }).select().single();
-    if (error) throw error;
-    tehsil = data;
-  }
-
-  let { data: uc } = await supabaseClient
-    .from("union_councils").select("id").eq("tehsil_id", tehsil.id).eq("name", ucName).maybeSingle();
-  if (!uc) {
-    const { data, error } = await supabaseClient
-      .from("union_councils").insert({ tehsil_id: tehsil.id, name: ucName }).select().single();
-    if (error) throw error;
-    uc = data;
-  }
-  return uc.id;
+  return (await ensureGeographyIds(districtName, tehsilName, ucName)).uc_id;
 }
 
-/** Like ensureUnionCouncil, but also returns the district and tehsil ids
- *  (needed when setting up a district_coordinator profile). */
+/** Finds or creates district → tehsil → union_council and returns all three ids
+ *  (the district and tehsil ids are needed when setting up a district_coordinator profile). */
 async function ensureGeographyIds(districtName, tehsilName, ucName) {
   districtName = districtName.trim();
   tehsilName = tehsilName.trim();
   ucName = ucName.trim();
 
-  let { data: district } = await supabaseClient
-    .from("districts").select("id").eq("name", districtName).maybeSingle();
-  if (!district) {
-    const { data, error } = await supabaseClient.from("districts").insert({ name: districtName }).select().single();
+  const ids = async (table, filters, row) => {
+    let { data } = await supabaseClient.from(table).select("id").match(filters).maybeSingle();
+    if (data) return data.id;
+    const { data: made, error } = await supabaseClient.from(table).insert(row).select("id").single();
     if (error) throw error;
-    district = data;
-  }
+    return made.id;
+  };
 
-  let { data: tehsil } = await supabaseClient
-    .from("tehsils").select("id").eq("district_id", district.id).eq("name", tehsilName).maybeSingle();
-  if (!tehsil) {
-    const { data, error } = await supabaseClient
-      .from("tehsils").insert({ district_id: district.id, name: tehsilName }).select().single();
-    if (error) throw error;
-    tehsil = data;
-  }
-
-  let { data: uc } = await supabaseClient
-    .from("union_councils").select("id").eq("tehsil_id", tehsil.id).eq("name", ucName).maybeSingle();
-  if (!uc) {
-    const { data, error } = await supabaseClient
-      .from("union_councils").insert({ tehsil_id: tehsil.id, name: ucName }).select().single();
-    if (error) throw error;
-    uc = data;
-  }
-  return { district_id: district.id, tehsil_id: tehsil.id, uc_id: uc.id };
+  // district / tehsil / union council names are unique at their level, so match() finds the same row
+  // that eq().eq().eq() did — one shared path instead of two copies that could drift apart.
+  const district_id = await ids("districts", { name: districtName }, { name: districtName });
+  const tehsil_id = await ids("tehsils", { district_id, name: tehsilName }, { district_id, name: tehsilName });
+  const uc_id = await ids("union_councils", { tehsil_id, name: ucName }, { tehsil_id, name: ucName });
+  return { district_id, tehsil_id, uc_id };
 }
 
 function showFormError(el, error) {

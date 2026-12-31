@@ -1,8 +1,11 @@
 // Shared Supabase client, loaded after config.js and the supabase-js CDN script.
-const supabaseClient = supabase.createClient(
-  window.SUPABASE_CONFIG.url,
-  window.SUPABASE_CONFIG.anonKey
-);
+let supabaseClient = null;
+if (typeof window !== "undefined" && typeof supabase !== "undefined") {
+  supabaseClient = supabase.createClient(
+    window.SUPABASE_CONFIG.url,
+    window.SUPABASE_CONFIG.anonKey
+  );
+}
 
 /** Folder that holds index.html (the login page), also when the site is served from a sub-path such as /Polio-Dashboard/ on GitHub Pages. */
 function appRoot() {
@@ -20,12 +23,18 @@ async function requireAuth() {
     window.location.replace(loginUrl());
     return null;
   }
-  const page = window.location.pathname.split("/").pop();
+  const page = (window.location.pathname.split("/").pop() || "index.html");   // "" on a bare folder URL
   if (page !== "setup-profile.html") {
     const profile = await loadCurrentProfile();
     if (!profile) {
       const inPages = window.location.pathname.includes("/pages/");
       window.location.href = inPages ? "../setup-profile.html" : "setup-profile.html";
+      return null;
+    }
+    // A first password (the person's CNIC) must be replaced before anything else is shown.
+    if (profile.must_change_password && page !== "change-password.html") {
+      const inPages = window.location.pathname.includes("/pages/");
+      window.location.href = inPages ? "change-password.html" : "pages/change-password.html";
       return null;
     }
   }
@@ -39,8 +48,8 @@ async function signOut() {
 }
 
 // Signed out in another tab, or the session expired: go to the login page (not on the login page itself).
-supabaseClient.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_OUT" && !/\/index\.html$|\/$/.test(window.location.pathname)) window.location.replace(loginUrl());
+if (supabaseClient) supabaseClient.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT" && !/\/index\.html$|\/$|\/change-password\.html$/.test(window.location.pathname)) window.location.replace(loginUrl());
 });
 
 /** Fills in the shared top bar with the signed-in user's name/role once profiles is available. */
@@ -49,7 +58,7 @@ async function loadCurrentProfile() {
   if (!user) return null;
   const { data, error } = await supabaseClient
     .from("profiles")
-    .select("full_name, role, must_change_password")
+    .select("full_name, role, uc_id, staff_id, must_change_password")
     .eq("id", user.id)
     .maybeSingle();
   if (error) {
@@ -72,3 +81,6 @@ function calcFromFormula(f, c) {
   const base = (b) => b === "under_1" ? u1 : b === "age_1_5" ? hh + school + mmp : total, up = (v) => Math.ceil(Math.round(v * 1e6) / 1e6);
   return { total, doses: Math.round(total * f.doses_per_child * 100) / 100, blue: up(base(f.blue_base) * f.blue_per_child), red: up(base(f.red_base) * f.red_per_child) };
 }
+
+// Node (tests): the pure helpers can be checked without a browser.
+if (typeof module !== "undefined") module.exports = { FORMULA_DEFAULTS, calcFromFormula, loginUrl, appRoot };

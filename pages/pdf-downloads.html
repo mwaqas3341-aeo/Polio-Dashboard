@@ -3,52 +3,70 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Staff PDF Downloads — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h"><link rel="stylesheet" href="../assets/css/forms.css?v=20261014h">
-<style> .big { padding:.8rem 1.4rem; font-size:1rem; } .prog { height:10px; background:var(--s2); border-radius:99px; overflow:hidden; margin-top:10px; display:none; } .prog i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--brand),var(--ok)); transition:width .2s; }
-  details.miss summary { cursor:pointer; font-weight:700; } details.miss ul { margin:.4rem 0 0 1rem; font-size:.85rem; } </style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a"><link rel="stylesheet" href="../assets/css/forms.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/pdf-downloads.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
-    <div class="topbar"><h1>Staff PDF Downloads</h1><span class="who" id="who"></span></div>
-    <div class="dl-panel">
-      <div class="dl-row">
-        <div><label>Campaign</label><select id="campSel"></select></div>
-        <div id="optWrap"><label>What do you want to download?</label><select id="opt"></select></div>
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Staff PDF downloads</h1>
+        <p class="ds-sub">CNIC lists, DDM cards and the other staff sheets.</p>
       </div>
-      <div id="aicWrap" style="display:none;margin-top:10px"><label>Area Incharge to preview</label><select id="aicPick"></select></div>
-      <div style="margin-top:12px;display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn big secondary" id="prevBtn"><i class="bi bi-eye"></i> Preview</button><button class="btn big" id="dlBtn"><i class="bi bi-download"></i> <span id="dlTxt">Download PDF</span></button></div>
+      <div class="ds-actions"><span class="ds-muted" id="who"></span></div>
+    </div>
+    <div class="dl-panel">
+      <div id="optWrap">
+        <div class="ds-field" style="max-width:320px;"><label for="opt">What do you want to download?</label><select id="opt" aria-label="What to download"></select></div>
+        <div class="ds-radios" id="optCards" role="radiogroup" aria-label="What to download"></div>
+      </div>
+      <div id="aicWrap" style="display:none;margin-top:10px"><label for="aicPick">Area Incharge to preview</label><select id="aicPick" aria-label="Area Incharge"></select></div>
+      <div class="ds-actions" style="margin-top:var(--sp-4);"><button class="ds-btn ds-btn--secondary" id="prevBtn"><i class="bi bi-eye"></i> Preview</button><button class="ds-btn ds-btn--primary" id="dlBtn"><i class="bi bi-download"></i> <span id="dlTxt">Download PDF</span></button></div>
       <div class="prog" id="prog"><i id="progBar"></i></div><div id="msg" class="muted" style="margin-top:8px"></div>
     </div>
-    <div class="card" id="info"></div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="../assets/js/config.js?v=20261014h"></script><script src="../assets/js/supabaseClient.js?v=20261014h"></script><script src="../assets/js/nav.js?v=20261014h"></script><script src="../assets/js/forms.js?v=20261014h"></script><script src="../assets/js/pdfx.js?v=20261014h"></script><script src="../assets/js/cnicpdf.js?v=20261014h"></script>
+    <div class="ds-card" id="info"></div>
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script><script src="../assets/js/supabaseClient.js?v=20261101a"></script><script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script><script src="../assets/js/forms.js?v=20261101a"></script><script src="../assets/js/pdfx.js?v=20261101a"></script><script src="../assets/js/cnicpdf.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = FS.esc, natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 const COLS = "id, full_name, cnic, phone, designation, status, aic_no, cnic_pic_front_path, cnic_pic_back_path";
 let me = null, camps = [], isAic = false, D = null;
-const OPTS = [["all_aic", "1. All Area Incharges' CNICs — one PDF"], ["aic_teams", "2. All teams, AIC-wise — a separate PDF for each Area Incharge"], ["all_with_teams", "3. All Area Incharges with their teams — one PDF"]];
+const OPTS = [["all_aic", "1. All Area Incharges' CNICs — one PDF", "Every Area Incharge's CNIC pictures and details in one file."], ["aic_teams", "2. All teams, AIC-wise — a separate PDF for each Area Incharge", "One PDF per Area Incharge, holding that AIC and their team members."], ["all_with_teams", "3. All Area Incharges with their teams — one PDF", "The whole roster in a single file."]];
 (async () => {
   const session = await requireAuth(); if (!session) return; renderSidebar("pdf-downloads.html");
   { const { data: pr } = await supabaseClient.from("profiles").select("role, staff_id, uc_id, full_name").eq("id", session.user.id).single(); me = pr || { role: "viewer" }; }
   isAic = me.role === "aic"; $("who").textContent = me.full_name || "";
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name, status, uc_id").order("start_date", { ascending: false }); camps = cs || [];
-  $("campSel").innerHTML = camps.map(c => `<option value="${c.id}">${E(c.name)}${c.status === "closed" ? " (closed)" : ""}</option>`).join("") || `<option value="">No campaign yet</option>`; const act = camps.find(c => c.status !== "closed"); if (act) $("campSel").value = act.id;
-  if (isAic) { $("optWrap").style.display = "none"; $("dlTxt").textContent = "Download my PDF (2A forms + team lists)"; } else { $("opt").innerHTML = OPTS.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(""); }
-  $("campSel").onchange = async () => { await loadInfo(); syncPick(); }; $("opt").onchange = syncPick; $("dlBtn").onclick = go; $("prevBtn").onclick = preview; await loadInfo(); syncPick();
+  if (isAic) { $("optWrap").style.display = "none"; $("dlTxt").textContent = "Download my PDF"; } else { $("opt").innerHTML = OPTS.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(""); }
+  PDC.onChange(async () => { await loadInfo(); syncPick(); });   // the context bar owns the campaign
+  $("opt").onchange = () => { syncPick(); paintOptCards(); }; $("dlBtn").onclick = go; $("prevBtn").onclick = preview;
+  paintOptCards();
+  $("optCards").addEventListener("change", (e) => {
+    const v = e.target.value; if (!v) return;
+    $("opt").value = v; syncPick(); paintOptCards();
+  });
+  await PDC.ready(); await loadInfo(); syncPick();
 })();
 const say = (t, err) => { $("msg").innerHTML = err ? `<span class="error-text">${E(t)}</span>` : E(t); }, tick = (d, n) => { $("prog").style.display = "block"; $("progBar").style.width = Math.round(100 * d / Math.max(1, n)) + "%"; };
 const person = (s) => ({ name: s.full_name || "", cnic: s.cnic, cell: s.phone, frontPath: s.cnic_pic_front_path, backPath: s.cnic_pic_back_path, _s: s });
 
 /* ---- people of the union council: AICs, and the members of their teams ---- */
 async function loadData() {
-  const camp = camps.find(c => c.id === $("campSel").value), uc = camp?.uc_id || me.uc_id; if (!uc) throw new Error("No union council for this campaign");
+  const camp = camps.find(c => c.id === PDC.get().campaignId), uc = camp?.uc_id || me.uc_id; if (!uc) throw new Error("No union council for this campaign");
   let q = supabaseClient.from("staff").select(COLS).eq("uc_id", uc).eq("designation", "aic").eq("status", "active"); if (isAic && me.staff_id) q = q.eq("id", me.staff_id);
   const [{ data: aics, error: e1 }, { data: teams, error: e2 }] = await Promise.all([q, supabaseClient.from("teams").select(`id, team_no, team_type, aic_staff_id, team_members(active, member_no, member_role, staff(${COLS}))`).eq("uc_id", uc)]);
   if (e1 || e2) throw (e1 || e2);
@@ -110,6 +128,16 @@ async function jobs() {
   if (kind === "aic_teams") { if (!D.aics.length) throw new NoData("No Area Incharge found in this union council."); return D.aics.map(a => ({ id: a.id, title: `Team CNICs — AIC ${a.aic_no} ${a.full_name}`, filename: `${base}_AIC${a.aic_no}_${a.full_name}_teams.pdf`, makeBytes: () => cnicBytes(groupsFor(D, kind, a), `Team CNICs — AIC ${a.aic_no} ${a.full_name}`) })); }
   const t = kind === "all_aic" ? "CNICs — Area Incharges" : "CNICs — Area Incharges and their teams";
   return [{ title: t, filename: `${base}_${kind === "all_aic" ? "AIC_CNICs" : "AICs_with_teams"}.pdf`, makeBytes: () => cnicBytes(groupsFor(D, kind), t) }];
+}
+function paintOptCards() {
+  const wrap = $("optCards"); if (!wrap) return;
+  const cur = $("opt").value;
+  wrap.innerHTML = OPTS.map(([v, title, desc]) => {
+    const id = "opt-" + v, on = v === cur;
+    return `<label class="ds-radio-card ${on ? "is-on" : ""}" for="${id}">
+      <input type="radio" id="${id}" name="optPick" value="${v}" ${on ? "checked" : ""}>
+      <span><b>${E(title)}</b><span class="ds-help">${E(desc)}</span></span></label>`;
+  }).join("");
 }
 function syncPick() { const show = !isAic && $("opt").value === "aic_teams" && D && D.aics.length > 0; $("aicWrap").style.display = show ? "block" : "none"; if (show) { const cur = $("aicPick").value; $("aicPick").innerHTML = D.aics.map(a => `<option value="${a.id}">AIC ${a.aic_no} — ${E(a.full_name)}</option>`).join(""); if (D.aics.some(a => a.id === cur)) $("aicPick").value = cur; } $("dlTxt").textContent = isAic ? "Download my PDF (2A forms + team lists)" : $("opt").value === "aic_teams" ? "Download all (one PDF per Area Incharge)" : "Download PDF"; }
 const busy = (b) => { $("dlBtn").disabled = $("prevBtn").disabled = b; if (!b) $("prog").style.display = "none"; };

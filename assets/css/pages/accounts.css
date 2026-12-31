@@ -1,0 +1,7 @@
+/* accounts.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.btn.small { padding:.3rem .8rem; } .btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }
+.badge2 { display:inline-block; padding:.05rem .5rem; border-radius:99px; font-size:.78rem; background:#eee; }
+.badge2.ok { background:#dff3e8; color:#14633f; } .badge2.warn { background:#fff1d6; color:#8a5a00; } .badge2.off { background:#fde0e0; color:#9b1c1c; }
+.bar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.6rem 0; }
+#results .ok { color:#14633f; } #results .bad { color:#9b1c1c; } #results div { margin:.15rem 0; font-size:.9rem; }

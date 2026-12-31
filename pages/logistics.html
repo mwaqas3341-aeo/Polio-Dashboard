@@ -3,33 +3,33 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Logistic plan — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>Logistic plan</h1></div>
-      <p class="muted">
-        Driven by your Team Targets (not the auto-computed register totals), using standard EPI conventions
-        while your Vitamin&nbsp;A capsule rule and carrier/DDM-card ratios are
-        pending confirmation (see the requirement map): <strong>blue capsule
-        → children under 12 months</strong>, <strong>red capsule → children
-        12–59 months</strong>, 1 vaccine carrier + 4 ice packs per team/day,
-        1 DDM card + 1 tally sheet per team/day. Change the assumption once
-        confirmed and every row recalculates — nothing here is hand-entered.
-      </p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-      <div class="card">
-        <label>Campaign</label>
-        <select id="filterCampaign" style="max-width:320px;"></select>
-        <button class="btn secondary" id="exportBtn" style="margin-left:0.75rem;">Export to Excel</button>
-        <div class="kpi-row" id="totalsRow" style="margin-top:1rem;"></div>
+      <div class="ds-pagehead">
+        <div class="ds-titles">
+          <h1>Logistic plan</h1>
+          <p class="ds-sub">Supplies per team and day, from the plan figures.</p>
+        </div>
+        <div class="ds-actions">
+          <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export to Excel</button>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="table-wrap">
-          <table id="table">
+      <div class="ds-card">
+        <div class="ds-card-head"><h2>Totals</h2></div>
+        <div class="kpi-row" id="totalsRow"></div>
+      </div>
+
+      <div class="ds-card ds-card--flush">
+        <div class="ds-table-wrap">
+          <table class="ds-table ds-table--cards" id="table">
             <thead>
               <tr>
                 <th>Team</th><th>Day</th><th>Houses</th><th>Total children</th>
@@ -41,16 +41,22 @@
           </table>
         </div>
       </div>
-    </main>
+    
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
-  <script src="../assets/js/crud.js?v=20261014h"></script>
-  <script src="../assets/js/export.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+  <script src="../assets/js/validators.js?v=20261101a"></script>
+  <script src="../assets/js/crud.js?v=20261101a"></script>
+  <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
     let currentLogisticsRows = [];
     let currentCampaignName = "";
@@ -59,15 +65,20 @@
       const session = await requireAuth();
       if (!session) return;
       renderSidebar("logistics.html");
-      await populateCampaignSelect(document.getElementById("filterCampaign"));
+      const s0 = await PDC.ready();
+      if (s0.campaignId) {
+        const c0 = await PDC.campaign(s0.campaignId);
+        currentCampaignName = (c0 && c0.name) || "";
+        await loadTable(s0.campaignId);
+      }
     })();
 
-    document.getElementById("filterCampaign").addEventListener("change", (e) => {
-      const opt = e.target.selectedOptions[0];
-      currentCampaignName = opt ? opt.textContent : "";
-      loadTable(e.target.value);
+    PDC.onChange(async (st) => {
+      if (!st.campaignId) return;
+      const c = await PDC.campaign(st.campaignId);
+      currentCampaignName = (c && c.name) || "";
+      await loadTable(st.campaignId);
     });
-
     document.getElementById("exportBtn").addEventListener("click", () => {
       if (!currentLogisticsRows.length) return;
       const headers = ["SR NO.", "TEAM NO.", "DAY", "TOTAL HOUSES", "TOTAL CHILDREN", "VACCINE NEEDED",
@@ -94,11 +105,11 @@
         .eq("campaign_id", campaignId)
         .order("team_no").order("campaign_day");
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="11" class="empty-state">${error.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11">${UI.empty({ icon: "bi-exclamation-triangle", title: "Could not compute", text: error.message })}</td></tr>`;
         return;
       }
       if (!data.length) {
-        tbody.innerHTML = `<tr><td colspan="11" class="empty-state">Nothing to compute yet — add planning inputs for this campaign first.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11">${UI.empty({ icon: "bi-box-seam", title: "Nothing to compute yet", text: "Add planning inputs for this campaign first.", action: '<a class="ds-btn ds-btn--secondary ds-btn--sm" href="schools.html">Open the registers</a>' })}</td></tr>`;
         totalsRow.innerHTML = "";
         currentLogisticsRows = [];
         return;
@@ -106,11 +117,11 @@
       currentLogisticsRows = data;
       tbody.innerHTML = data.map(r => `
         <tr>
-          <td>${r.team_no}</td><td>${r.campaign_day}</td><td>${r.target_households}</td>
-          <td>${r.target_children}</td><td>${r.vaccine_needed}</td>
-          <td>${r.blue_capsules_needed}</td><td>${r.red_capsules_needed}</td>
-          <td>${r.vaccine_carriers_needed}</td><td>${r.ice_packs_needed}</td>
-          <td>${r.ddm_cards_needed}</td><td>${r.tally_sheets_needed}</td>
+          <td data-label="Team">${r.team_no}</td><td data-label="Day">${r.campaign_day}</td><td data-label="Houses">${r.target_households}</td>
+          <td data-label="Total children">${r.target_children}</td><td data-label="Vaccine doses">${r.vaccine_needed}</td>
+          <td data-label="Blue capsules">${r.blue_capsules_needed}</td><td data-label="Red capsules">${r.red_capsules_needed}</td>
+          <td data-label="Carriers">${r.vaccine_carriers_needed}</td><td data-label="Ice packs">${r.ice_packs_needed}</td>
+          <td data-label="DDM cards">${r.ddm_cards_needed}</td><td data-label="Tally sheets">${r.tally_sheets_needed}</td>
         </tr>
       `).join("");
 

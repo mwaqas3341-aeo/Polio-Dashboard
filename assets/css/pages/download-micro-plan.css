@@ -1,0 +1,19 @@
+/* download-micro-plan.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.dl-panel { background:#fff; border:1px solid #cfd6dd; border-radius:10px; padding:16px; max-width:860px; }
+.dl-panel label { display:block; font-weight:700; margin:12px 0 4px; font-size:.85rem; }
+.dl-panel select { width:100%; }
+.opt { display:flex; gap:10px; align-items:flex-start; border:2px solid #cfd6dd; border-radius:10px; padding:12px; margin:8px 0; cursor:pointer; }
+.opt.on { border-color:var(--brand); background:var(--brand-light); } .opt input { margin-top:4px; width:auto; } .opt b { display:block; } .opt span { font-size:.82rem; color:var(--t3); }
+.prog { height:10px; background:#e5eaee; border-radius:6px; overflow:hidden; margin-top:12px; display:none; } .prog > div { height:100%; width:0; background:var(--brand); transition:width .2s; }
+#msg { margin-top:10px; font-size:.9rem; } #msg.err { color:var(--bad); } #msg.ok { color:var(--ok); }
+.aic-list { margin-top:12px; } .aic-row { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; border:1px solid #cfd6dd; border-radius:10px; padding:10px 12px; margin:8px 0; }
+.aic-row b { display:block; } .aic-row small { color:var(--t3); }
+.st { font-size:.78rem; font-weight:700; padding:3px 9px; border-radius:12px; white-space:nowrap; } .st.ok { background:#dff3e4; color:#17692e; } .st.no { background:#fde7e7; color:#a12a2a; }
+.aic-row .btn[disabled] { opacity:.45; cursor:not-allowed; }
+.pv { position:fixed; inset:0; background:rgba(20,28,36,.6); z-index:9999; display:none; } .pv.on { display:block; }
+.pv-in { position:absolute; inset:2vh 2vw; background:#eef1f4; border-radius:10px; display:flex; flex-direction:column; overflow:hidden; }
+.pv-top { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; background:#fff; border-bottom:1px solid #cfd6dd; }
+.pv-body { overflow:auto; padding:14px; flex:1; } .pv-pg { background:#fff; border:1px solid #cfd6dd; border-radius:6px; padding:8px; margin:0 auto 14px; max-width:1300px; overflow:auto; }
+.pv-pg img { display:block; max-width:100%; margin:6px auto 0; } .pv-cap { font-weight:700; font-size:.9rem; } .pv-miss { text-align:center; padding:60px 10px; color:#a12a2a; font-weight:700; }
+.dlbtn { margin-top:14px; width:100%; font-size:1.02rem; padding:.8rem 1rem; }

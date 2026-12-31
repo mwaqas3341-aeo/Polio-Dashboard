@@ -3,114 +3,220 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>House registration — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>House registration</h1></div>
-      <p class="muted">Door-to-door household census, matching the "House Registration Detail" register. This is the main input that drives the auto-generated Team Day Plan.</p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-      <div class="card">
-        <h2>Add a household</h2>
-        <form id="houseForm">
-          <div class="form-grid">
-            <div><label>Campaign</label><select id="h_campaign" required></select></div>
-            <div><label>Team no.</label><input type="number" id="h_team" required></div>
-            <div><label>Campaign day</label><input type="number" id="h_day" min="1" required></div>
-            <div><label>House no.</label><input type="number" id="h_house" required></div>
-            <div><label>Head of family</label><input id="h_head" required></div>
-            <div><label>Phone</label><input id="h_phone"></div>
-            <div><label>Street / Muhalla</label><input id="h_street"></div>
-            <div><label>Children &lt;12 months</label><input type="number" id="h_u1" min="0" value="0"></div>
-            <div><label>Children 12–59 months</label><input type="number" id="h_1_5" min="0" value="0"></div>
-          </div>
-          <div class="error-text" id="houseError" style="display:none;"></div>
-          <button class="btn" style="margin-top:1rem;">Add household</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Households for a campaign</h2>
-        <label>Show campaign</label>
-        <select id="filterCampaign" style="max-width:320px;"></select>
-        <div class="table-wrap" style="margin-top:0.75rem;">
-          <table id="table">
-            <thead><tr><th>Team</th><th>Day</th><th>House #</th><th>Head of family</th><th>Street</th><th>&lt;12m</th><th>12–59m</th></tr></thead>
-            <tbody><tr><td colspan="7" class="empty-state">Select a campaign above.</td></tr></tbody>
-          </table>
+      <div class="ds-pagehead">
+        <div class="ds-titles"><h1>House registration</h1></div>
+        <div class="ds-actions">
+          <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export</button>
+          <button class="ds-btn ds-btn--primary" id="addBtn"><i class="bi bi-plus-lg"></i> Add household</button>
         </div>
       </div>
-    </main>
+
+      <div class="ds-toolbar">
+        <label class="ds-search" for="filterTeam"><i class="bi bi-search"></i>
+          <input id="search" type="search" placeholder="Search head of family, street, house…" aria-label="Search households">
+        </label>
+        <select id="filterTeam" aria-label="Filter by team"><option value="">All teams</option></select>
+        <select id="filterDay" aria-label="Filter by day"><option value="">All days</option></select>
+      </div>
+
+      <div class="ds-bulkbar" id="bulkBar" hidden>
+        <span class="ds-bulkbar__n"><b id="bulkN">0</b> selected</span>
+        <div class="ds-field"><label for="bulkTeam">Team</label><select id="bulkTeam" aria-label="Team"></select></div>
+        <div class="ds-field"><label for="bulkDay">Day</label><select id="bulkDay" aria-label="Day"></select></div>
+        <button class="ds-btn ds-btn--sm" id="bulkAssign"><i class="bi bi-arrow-repeat"></i> Move selected</button>
+        <button class="ds-btn ds-btn--secondary ds-btn--sm" id="bulkRemove"><i class="bi bi-trash"></i> Remove selected</button>
+        <button class="ds-btn ds-btn--ghost ds-btn--sm" id="bulkClear">Clear</button>
+      </div>
+
+      <div class="ds-card ds-card--flush"><div id="houseTable"></div></div>
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
-  <script src="../assets/js/crud.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+  <script src="../assets/js/validators.js?v=20261101a"></script>
+  <script src="../assets/js/crud.js?v=20261101a"></script>
+  <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
+    let ROWS = [], SEL = new Set();
     (async () => {
       const session = await requireAuth();
       if (!session) return;
       renderSidebar("households.html");
-      await Promise.all([
-        populateCampaignSelect(document.getElementById("h_campaign"), { includeBlank: false }),
-        populateCampaignSelect(document.getElementById("filterCampaign")),
-      ]);
+      document.getElementById("addBtn").addEventListener("click", addDrawer);
+      document.getElementById("exportBtn").addEventListener("click", exportXls);
+      ["search", "filterTeam", "filterDay"].forEach(id => document.getElementById(id).addEventListener("input", draw));
+      wireBulk();
+      document.addEventListener("keydown", (e) => {
+        const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+        if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); }
+        else if ((e.key === "n" || e.key === "N") && !typing) { e.preventDefault(); addDrawer(); }
+        else if (e.key === "Escape" && !typing && SEL.size) { SEL.clear(); draw(); }
+      });
+      const s0 = await PDC.ready();
+      if (s0.campaignId) await load();
+      PDC.onChange((st) => { if (st.campaignId) load(); });
     })();
 
-    document.getElementById("houseForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const err = document.getElementById("houseError");
-      clearFormError(err);
-      const campaignId = document.getElementById("h_campaign").value;
-      const { error } = await supabaseClient.from("households").insert({
-        campaign_id: campaignId,
-        team_no: Number(document.getElementById("h_team").value),
-        campaign_day: Number(document.getElementById("h_day").value),
-        house_no: Number(document.getElementById("h_house").value),
-        head_of_family: document.getElementById("h_head").value.trim(),
-        phone: document.getElementById("h_phone").value.trim() || null,
-        street_muhalla: document.getElementById("h_street").value.trim() || null,
-        children_under_12m: Number(document.getElementById("h_u1").value),
-        children_12_59m: Number(document.getElementById("h_1_5").value),
+    function num(label, id, attrs = {}) {
+      const el = K.h("input", { id, type: "number", ...attrs });
+      return { el, wrap: K.field({ label, control: el, required: attrs.required }) };
+    }
+    function txt(label, id, attrs = {}) {
+      const el = K.h("input", { id, type: "text", ...attrs });
+      return { el, wrap: K.field({ label, control: el, required: attrs.required }) };
+    }
+
+    async function load() {
+      const cid = PDC.get().campaignId;
+      const host = document.getElementById("houseTable");
+      if (!cid) { host.innerHTML = UI.empty({ icon: "bi-house", title: "Select a campaign above" }); return; }
+      const { data, error } = await supabaseClient.from("households")
+        .select("id, team_no, campaign_day, house_no, head_of_family, phone, street_muhalla, children_under_12m, children_12_59m")
+        .eq("campaign_id", cid).order("team_no").order("campaign_day").order("house_no").limit(500);
+      if (error) { host.innerHTML = ""; host.appendChild(UI.loadFailed(error.message, () => load())); return; }
+      ROWS = data || [];
+      const fill = (id, vals, label) => {
+        const el = document.getElementById(id), cur = el.value;
+        el.innerHTML = `<option value="">All ${label}</option>` + vals.map(v => `<option value="${v}">${label.replace(/s$/, "")} ${v}</option>`).join("");
+        el.value = cur;
+      };
+      fill("filterTeam", [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b), "teams");
+      fill("filterDay", [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b), "days");
+      draw();
+    }
+
+    function visible() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const t = document.getElementById("filterTeam").value, d = document.getElementById("filterDay").value;
+      return ROWS.filter(r => (!t || String(r.team_no) === t) && (!d || String(r.campaign_day) === d)
+        && (!q || [r.head_of_family, r.street_muhalla, r.house_no, r.phone].some(v => String(v ?? "").toLowerCase().includes(q))));
+    }
+
+    function draw() {
+      const host = document.getElementById("houseTable");
+      if (!ROWS.length) { host.innerHTML = UI.empty({ icon: "bi-house", title: "No households registered for this campaign yet", text: "Use “Add household” above." }); return; }
+      const rows = visible();
+      host.innerHTML = "";
+      host.appendChild(K.table({
+        selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
+        columns: [
+          { key: "team_no", label: "Team", num: true }, { key: "campaign_day", label: "Day", num: true },
+          { key: "house_no", label: "House #", num: true }, { key: "head_of_family", label: "Head of family" },
+          { key: "street_muhalla", label: "Street", render: r => r.street_muhalla || "—" },
+          { key: "children_under_12m", label: "<12m", num: true }, { key: "children_12_59m", label: "12–59m", num: true },
+        ],
+        rows,
+        empty: UI.empty({ icon: "bi-search", title: "Nothing matches that search" }),
+      }));
+      host.appendChild(K.h("div", { class: "ds-foot" }, K.h("b", null, "Households: "), String(rows.length),
+        K.h("span", { class: "muted" }, ` — ${rows.length} of ${ROWS.length} shown`)));
+    }
+
+    /* ---------- bulk selection ---------- */
+    function syncBulk() {
+      const bar = document.getElementById("bulkBar");
+      bar.hidden = SEL.size === 0;
+      document.getElementById("bulkN").textContent = String(SEL.size);
+      const tSel = document.getElementById("bulkTeam"), dSel = document.getElementById("bulkDay");
+      if (document.activeElement !== tSel) tSel.innerHTML = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b).map(v => `<option value="${v}">Team ${v}</option>`).join("");
+      if (document.activeElement !== dSel) dSel.innerHTML = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b).map(v => `<option value="${v}">Day ${v}</option>`).join("");
+    }
+    function wireBulk() {
+      document.getElementById("bulkClear").onclick = () => { SEL.clear(); draw(); };
+      document.getElementById("bulkAssign").onclick = async () => {
+        if (!SEL.size) return;
+        const team = Number(document.getElementById("bulkTeam").value), day = Number(document.getElementById("bulkDay").value);
+        if (!(team >= 1) || !(day >= 1)) return UI.bad("Pick a team and a day.");
+        if (!await UI.confirm({ title: `Move ${SEL.size} household(s)?`, body: `They will all be set to Team ${team}, Day ${day}.`, confirmLabel: "Move" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("households").update({ team_no: team, campaign_day: day }).in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} household(s) moved.`); SEL.clear(); await load();
+      };
+      document.getElementById("bulkRemove").onclick = () => {
+        if (!SEL.size) return;
+        const ids = [...SEL];
+        const gone = ROWS.filter(r => ids.includes(r.id));
+        ROWS = ROWS.filter(r => !ids.includes(r.id)); SEL.clear(); draw();
+        UI.undoable({
+          message: `Removed ${ids.length} household(s).`,
+          onUndo: () => { ROWS = ROWS.concat(gone); draw(); },
+          onExpire: async () => {
+            const { error } = await supabaseClient.from("households").delete().in("id", ids);
+            if (error) { UI.fail(error); await load(); } else UI.ok(`${ids.length} removed.`);
+          },
+        });
+      };
+    }
+
+    async function addDrawer() {
+      const cid = PDC.get().campaignId;
+      if (!cid) return UI.bad("Choose a campaign in the bar first.");
+      const f = {
+        team: num("Team no.", "h_team", { min: 1, required: true }),
+        day: num("Campaign day", "h_day", { min: 1, required: true }),
+        house: num("House no.", "h_house", { min: 1, required: true }),
+        head: txt("Head of family", "h_head", { required: true }),
+        phone: txt("Phone", "h_phone", { inputMode: "tel" }),
+        street: txt("Street / Muhalla", "h_street"),
+        u1: num("Children <12 months", "h_u1", { min: 0, value: 0 }),
+        u2: num("Children 12–59 months", "h_1_5", { min: 0, value: 0 }),
+      };
+      const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
+      const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      if (typeof maskMobile === "function") maskMobile(f.phone.el);
+      async function addOne() {
+        if (!f.head.el.value.trim()) { note.textContent = "The head of family is required."; note.hidden = false; return false; }
+        K.formBusy(box, true);
+        const { error } = await supabaseClient.from("households").insert({
+          campaign_id: cid, team_no: Number(f.team.el.value), campaign_day: Number(f.day.el.value),
+          house_no: Number(f.house.el.value), head_of_family: f.head.el.value.trim(),
+          phone: f.phone.el.value.trim() || null, street_muhalla: f.street.el.value.trim() || null,
+          children_under_12m: Number(f.u1.el.value) || 0, children_12_59m: Number(f.u2.el.value) || 0,
+        });
+        K.formBusy(box, false);
+        if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+        UI.ok("Household added.");
+        /* next house number, everything else kept */
+        const nextNo = (Number(f.house.el.value) || 0) + 1;
+        f.house.el.value = nextNo; f.head.el.value = ""; f.phone.el.value = "";
+        f.u1.el.value = 0; f.u2.el.value = 0; f.head.el.focus();
+        await load();
+        return true;
+      }
+      await UI.drawer({
+        title: "Add a household",
+        body: box,
+        actions: [
+          { label: "Cancel", value: false, variant: "secondary" },
+          { label: "Add & add another", value: "again", variant: "secondary", onClick: async () => { const r = await addOne(); return r ? "again" : false; } },
+          { label: "Add household", value: true, onClick: addOne },
+        ],
       });
-      if (error) return showFormError(err, error);
-      ["h_house","h_head","h_phone","h_street"].forEach(id => document.getElementById(id).value = "");
-      document.getElementById("h_u1").value = 0;
-      document.getElementById("h_1_5").value = 0;
-      if (document.getElementById("filterCampaign").value === campaignId) await loadTable(campaignId);
-    });
+    }
 
-    document.getElementById("filterCampaign").addEventListener("change", (e) => loadTable(e.target.value));
-
-    async function loadTable(campaignId) {
-      const tbody = document.querySelector("#table tbody");
-      if (!campaignId) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Select a campaign above.</td></tr>`;
-        return;
-      }
-      const { data, error } = await supabaseClient
-        .from("households")
-        .select("team_no, campaign_day, house_no, head_of_family, street_muhalla, children_under_12m, children_12_59m")
-        .eq("campaign_id", campaignId)
-        .order("team_no").order("campaign_day").order("house_no")
-        .limit(500);
-      if (error) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${error.message}</td></tr>`;
-        return;
-      }
-      if (!data.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No households registered for this campaign yet.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = data.map(r => `
-        <tr><td>${r.team_no}</td><td>${r.campaign_day}</td><td>${r.house_no}</td>
-        <td>${r.head_of_family}</td><td>${r.street_muhalla ?? "—"}</td>
-        <td>${r.children_under_12m}</td><td>${r.children_12_59m}</td></tr>
-      `).join("");
+    function exportXls() {
+      const rows = visible();
+      if (!rows.length) return UI.bad("Nothing to export.");
+      exportSheetToExcel("House_Registration.xlsx", "House Registration",
+        ["TEAM", "DAY", "HOUSE #", "HEAD OF FAMILY", "PHONE", "STREET", "<12M", "12-59M"],
+        rows.map(r => [r.team_no, r.campaign_day, r.house_no, r.head_of_family, r.phone ?? "", r.street_muhalla ?? "", r.children_under_12m, r.children_12_59m]));
     }
   </script>
 </body>

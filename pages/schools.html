@@ -3,227 +3,379 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>School list — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>School list</h1></div>
-      <p class="muted">Master school registration, and which team/day each school is assigned to for a campaign — matches the "School Registration Form" register.</p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-      <div class="card">
-        <h2>Add a school</h2>
-        <form id="schoolForm">
-          <div class="form-grid">
-            <div><label>School name</label><input id="sc_name" required></div>
-            <div><label>EMIS code (optional)</label><input id="sc_emis" inputmode="numeric"></div>
-            <div><label>Head teacher name</label><input id="sc_head"></div>
-            <div><label>Head teacher phone</label><input id="sc_phone"></div>
-            <div><label>District</label><input id="sc_district" value="Layyah" required></div>
-            <div><label>Tehsil</label><input id="sc_tehsil" value="Karor" required></div>
-            <div><label>Union council</label><input id="sc_uc" value="Fateh Pur Urban" required></div>
-          </div>
-          <div class="error-text" id="schoolError" style="display:none;"></div>
-          <button class="btn" style="margin-top:1rem;">Add school</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Assign a school to a campaign</h2>
-        <form id="assignForm">
-          <div class="form-grid">
-            <div><label>Campaign</label><select id="as_campaign" required></select></div>
-            <div><label>School</label><select id="as_school" required></select></div>
-            <div><label>Team no.</label><input type="number" id="as_team" required></div>
-            <div><label>Campaign day</label><input type="number" id="as_day" min="1" required></div>
-            <div><label>Target children (&lt;5 yrs)</label><input type="number" id="as_target" min="0" required></div>
-          </div>
-          <div class="error-text" id="assignError" style="display:none;"></div>
-          <button class="btn" style="margin-top:1rem;">Save assignment</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Assignments for a campaign</h2>
-        <p class="muted">Tap <b>Edit</b> on any row to change the school name, head teacher, cell, team, day or children. A school's name / head teacher / cell is shared by every campaign; team, day and children belong to this campaign only. A submitted Operational Plan stays locked until the UCMO reopens it.</p>
-        <label>Show campaign</label>
-        <select id="filterCampaign" style="max-width:320px;"></select>
-        <button class="btn secondary" id="exportBtn" style="margin-left:0.75rem;">Export to Excel</button>
-        <div class="table-wrap" style="margin-top:0.75rem;">
-          <table id="table">
-            <thead><tr><th>Team</th><th>Day</th><th>School</th><th>Head teacher</th><th>Cell</th><th>Target children</th><th></th></tr></thead>
-            <tbody><tr><td colspan="7" class="empty-state">Select a campaign above.</td></tr></tbody>
-          </table>
+      <div class="ds-pagehead">
+        <div class="ds-titles">
+          <h1>School list</h1>
+        </div>
+        <div class="ds-actions">
+          <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export</button>
+          <button class="ds-btn" id="addSchoolBtn"><i class="bi bi-plus-lg"></i> Add school</button>
         </div>
       </div>
-    </main>
+
+      <div class="ds-toolbar">
+        <label class="ds-search" for="filterTeam"><i class="bi bi-search"></i>
+          <input id="search" type="search" placeholder="Search school, head teacher, cell…" aria-label="Search schools">
+        </label>
+        <select id="filterTeam" aria-label="Filter by team"><option value="">All teams</option></select>
+        <select id="filterDay" aria-label="Filter by day"><option value="">All days</option></select>
+        <button class="ds-btn ds-btn--secondary" id="addAssignBtn"><i class="bi bi-link-45deg"></i> Assign to campaign</button>
+      </div>
+
+      <div class="ds-bulkbar" id="bulkBar" hidden>
+        <span class="ds-bulkbar__n"><b id="bulkN">0</b> selected</span>
+        <div class="ds-field"><label for="bulkTeam">Team</label><select id="bulkTeam" aria-label="Team"></select></div>
+        <div class="ds-field"><label for="bulkDay">Day</label><select id="bulkDay" aria-label="Day"></select></div>
+        <button class="ds-btn ds-btn--sm" id="bulkAssign"><i class="bi bi-arrow-repeat"></i> Move selected</button>
+        <button class="ds-btn ds-btn--secondary ds-btn--sm" id="bulkRemove"><i class="bi bi-trash"></i> Remove selected</button>
+        <button class="ds-btn ds-btn--ghost ds-btn--sm" id="bulkClear">Clear</button>
+      </div>
+
+      <div class="ds-card ds-card--flush">
+        <div id="schoolTable"></div>
+      </div>
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
-  <script src="../assets/js/crud.js?v=20261014h"></script>
-  <script src="../assets/js/export.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+  <script src="../assets/js/validators.js?v=20261101a"></script>
+  <script src="../assets/js/crud.js?v=20261101a"></script>
+  <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
-    let currentSchoolRows = [];
-    let currentCampaignName = "";
+    let ROWS = [], CAMP = null, schoolMaster = [], SEL = new Set();
 
     (async () => {
       const session = await requireAuth();
       if (!session) return;
       renderSidebar("schools.html");
-      await Promise.all([
-        populateCampaignSelect(document.getElementById("as_campaign"), { includeBlank: false }),
-        populateCampaignSelect(document.getElementById("filterCampaign")),
-        populateSchoolSelect(),
-      ]);
+      document.getElementById("addSchoolBtn").addEventListener("click", () => schoolDrawer());
+      document.getElementById("addAssignBtn").addEventListener("click", () => assignDrawer());
+      document.getElementById("exportBtn").addEventListener("click", exportXls);
+      ["search", "filterTeam", "filterDay"].forEach(id => document.getElementById(id).addEventListener("input", draw));
+      document.getElementById("search").addEventListener("input", draw);
+      wireBulk();
+      /* keyboard: / focuses search, n opens Add school, Esc clears the selection */
+      document.addEventListener("keydown", (e) => {
+        const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+        if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); }
+        else if ((e.key === "n" || e.key === "N") && !typing) { e.preventDefault(); schoolDrawer(); }
+        else if (e.key === "Escape" && !typing && SEL.size) { clearSel(); }
+      });
+      const s0 = await PDC.ready();
+      CAMP = s0.campaignId ? await PDC.campaign(s0.campaignId) : null;
+      if (s0.campaignId) await load();
+      PDC.onChange(async (st) => {
+        CAMP = st.campaignId ? await PDC.campaign(st.campaignId) : null;
+        await load();
+      });
     })();
 
-    async function populateSchoolSelect() {
-      const { data } = await supabaseClient.from("schools").select("id, name").order("name");
-      document.getElementById("as_school").innerHTML = (data || []).map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+    function emptyTable(msg) {
+      const host = document.getElementById("schoolTable");
+      host.innerHTML = UI.empty({ icon: "bi-mortarboard", title: msg, text: "Assign a school with the button above." });
     }
 
-    document.getElementById("schoolForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const err = document.getElementById("schoolError");
-      clearFormError(err);
-      try {
-        const uc_id = await ensureUnionCouncil(
-          document.getElementById("sc_district").value,
-          document.getElementById("sc_tehsil").value,
-          document.getElementById("sc_uc").value
-        );
-        const { error } = await supabaseClient.from("schools").insert({
-          name: document.getElementById("sc_name").value.trim(),
-          emis_code: document.getElementById("sc_emis").value.trim() || null,
-          head_teacher_name: document.getElementById("sc_head").value.trim() || null,
-          head_teacher_phone: document.getElementById("sc_phone").value.trim() || null,
-          uc_id,
-        });
-        if (error) throw error;
-        document.getElementById("schoolForm").reset();
-        document.getElementById("sc_district").value = "Layyah";
-        document.getElementById("sc_tehsil").value = "Karor";
-        document.getElementById("sc_uc").value = "Fateh Pur Urban";
-        await populateSchoolSelect();
-      } catch (error) {
-        showFormError(err, error);
-      }
-    });
-
-    document.getElementById("assignForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const err = document.getElementById("assignError");
-      clearFormError(err);
-      const { error } = await supabaseClient.from("school_assignments").upsert({
-        campaign_id: document.getElementById("as_campaign").value,
-        school_id: document.getElementById("as_school").value,
-        team_no: Number(document.getElementById("as_team").value),
-        campaign_day: Number(document.getElementById("as_day").value),
-        target_children: Number(document.getElementById("as_target").value),
-      }, { onConflict: "campaign_id,school_id" });
-      if (error) return showFormError(err, error);
-      document.getElementById("assignForm").reset();
-      if (document.getElementById("filterCampaign").value === document.getElementById("as_campaign").value) {
-        await loadTable(document.getElementById("as_campaign").value);
-      }
-    });
-
-    document.getElementById("filterCampaign").addEventListener("change", (e) => {
-      const opt = e.target.selectedOptions[0];
-      currentCampaignName = opt ? opt.textContent : "";
-      loadTable(e.target.value);
-    });
-
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      if (!currentSchoolRows.length) return;
-      const headers = ["SR NO.", "TEAM NO.", "DAY", "SCHOOL NAME", "HEAD TEACHER", "HEAD TEACHER CELL", "TARGET CHILDREN"];
-      const rows = currentSchoolRows.map((r, i) => [
-        i + 1, r.team_no, r.campaign_day, r.schools.name, r.schools.head_teacher_name ?? "", r.schools.head_teacher_phone ?? "", r.target_children,
-      ]);
-      exportSheetToExcel(`School_List_${currentCampaignName.replace(/\s+/g, "_")}.xlsx`, "School List", headers, rows);
-    });
-
-    const escH = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const COLS = 7;
-
-    async function loadTable(campaignId) {
-      const tbody = document.querySelector("#table tbody");
-      if (!campaignId) {
-        tbody.innerHTML = `<tr><td colspan="${COLS}" class="empty-state">Select a campaign above.</td></tr>`;
-        return;
-      }
+    async function load() {
+      const cid = PDC.get().campaignId;
+      if (!cid) return emptyTable("Select a campaign above");
       const { data, error } = await supabaseClient
         .from("school_assignments")
         .select("id, school_id, team_no, campaign_day, target_children, schools(id, name, emis_code, head_teacher_name, head_teacher_phone, uc_id)")
-        .eq("campaign_id", campaignId)
+        .eq("campaign_id", cid)
         .order("team_no").order("campaign_day");
-      if (error) {
-        tbody.innerHTML = `<tr><td colspan="${COLS}" class="empty-state">${escH(error.message)}</td></tr>`;
-        return;
+      if (error) { const h = document.getElementById("schoolTable"); h.innerHTML = ""; h.appendChild(UI.loadFailed(error.message, () => load())); return; }
+      ROWS = data || [];
+      const teams = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b);
+      const days = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b);
+      const fill = (id, vals, label) => {
+        const el = document.getElementById(id), cur = el.value;
+        el.innerHTML = `<option value="">All ${label}</option>` + vals.map(v => `<option value="${v}">${label.replace(/s$/, "")} ${v}</option>`).join("");
+        el.value = cur;
+      };
+      fill("filterTeam", teams, "teams"); fill("filterDay", days, "days");
+      draw();
+    }
+
+    function visible() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const t = document.getElementById("filterTeam").value, d = document.getElementById("filterDay").value;
+      return ROWS.filter(r => {
+        if (t && String(r.team_no) !== t) return false;
+        if (d && String(r.campaign_day) !== d) return false;
+        if (!q) return true;
+        return [r.schools.name, r.schools.emis_code, r.schools.head_teacher_name, r.schools.head_teacher_phone]
+          .some(v => String(v ?? "").toLowerCase().includes(q));
+      });
+    }
+
+    function draw() {
+      const rows = visible();
+      const host = document.getElementById("schoolTable");
+      if (!ROWS.length) return emptyTable("No schools are assigned to this campaign yet");
+      const total = rows.reduce((n, r) => n + (r.target_children || 0), 0);
+      const t = K.table({
+        selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
+        columns: [
+          { key: "team_no", label: "Team", num: true },
+          { key: "campaign_day", label: "Day", num: true },
+          { key: "school", label: "School", render: r => K.h("span", null, r.schools.name,
+              r.schools.emis_code ? K.h("span", { class: "muted" }, " · EMIS " + r.schools.emis_code) : null) },
+          { key: "head", label: "Head teacher", render: r => r.schools.head_teacher_name || "—" },
+          { key: "cell", label: "Cell", render: r => r.schools.head_teacher_phone || "—" },
+          { key: "target_children", label: "Target children", num: true },
+          { key: "actions", label: "", render: r => K.h("span", { class: "ds-row-actions" },
+              K.btn("Edit", { variant: "secondary", small: true, onClick: () => editRow(r) }),
+              K.btn("Remove", { variant: "ghost", small: true, onClick: () => delRow(r) })) },
+        ],
+        rows,
+        empty: UI.empty({ icon: "bi-search", title: "Nothing matches that search" }),
+      });
+      host.innerHTML = "";
+      host.appendChild(t);
+      const sum = K.h("div", { class: "ds-foot" }, K.h("b", null, "Total children: "), String(total),
+        K.h("span", { class: "muted" }, ` — ${rows.length} of ${ROWS.length} school(s) shown`));
+      host.appendChild(sum);
+    }
+
+    /* ---------- drawers ---------- */
+    function fieldEl(label, id, attrs = {}) {
+      const el = K.h("input", { id, type: attrs.type || "text", ...attrs });
+      return { el, wrap: K.field({ label, control: el, required: attrs.required }) };
+    }
+
+    async function schoolDrawer() {
+      const f = {
+        name: fieldEl("School name", "sc_name", { required: true }),
+        emis: fieldEl("EMIS code", "sc_emis", { inputMode: "numeric" }),
+        head: fieldEl("Head teacher name", "sc_head"),
+        phone: fieldEl("Head teacher phone", "sc_phone"),
+        district: fieldEl("District", "sc_district", { required: true, value: "Layyah" }),
+        tehsil: fieldEl("Tehsil", "sc_tehsil", { required: true, value: "Karor" }),
+        uc: fieldEl("Union council", "sc_uc", { required: true, value: "Fateh Pur Urban" }),
+      };
+      const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
+      const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      if (typeof maskMobile === "function") maskMobile(f.phone.el);
+      /** returns true when saved (so "Save & add another" can keep the drawer open) */
+      async function saveSchool() {
+        const name = f.name.el.value.trim();
+        if (!name) { note.textContent = "A school name is required."; note.hidden = false; return false; }
+        K.formBusy(box, true);
+        try {
+          const uc_id = await ensureUnionCouncil(f.district.el.value, f.tehsil.el.value, f.uc.el.value);
+          const { error } = await supabaseClient.from("schools").insert({
+            name, emis_code: f.emis.el.value.trim() || null,
+            head_teacher_name: f.head.el.value.trim() || null,
+            head_teacher_phone: f.phone.el.value.trim() || null, uc_id,
+          });
+          if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+          UI.ok(`School "${name}" added.`);
+          /* clear the fields for the next entry, keeping the geography */
+          f.name.el.value = ""; f.emis.el.value = ""; f.head.el.value = ""; f.phone.el.value = "";
+          f.name.el.focus();
+          await load();
+          return true;
+        } catch (err) { note.textContent = UI.error(err).title; note.hidden = false; return false; }
+        finally { K.formBusy(box, false); }
       }
-      currentSchoolRows = data || [];
-      if (!currentSchoolRows.length) {
-        tbody.innerHTML = `<tr><td colspan="${COLS}" class="empty-state">No schools assigned to this campaign yet.</td></tr>`;
-        return;
+      await UI.drawer({
+        title: "Add a school",
+        body: box,
+        actions: [
+          { label: "Cancel", value: false, variant: "secondary" },
+          { label: "Save & add another", value: "again", variant: "secondary", onClick: async () => { const r = await saveSchool(); return r ? "again" : false; } },
+          { label: "Save school", value: true, onClick: saveSchool },
+        ],
+      });
+    }
+
+    async function assignDrawer(existing) {
+      const cid = PDC.get().campaignId;
+      if (!cid) return UI.bad("Choose a campaign in the bar first.");
+      const { data } = await supabaseClient.from("schools").select("id, name, uc_id").order("name");
+      schoolMaster = data || [];
+      const school = K.select({ id: "as_school", options: schoolMaster.map(s => [s.id, s.name]), value: existing && existing.school_id });
+      const f = {
+        school: K.field({ label: "School", control: school, required: true }),
+        team: fieldEl("Team no.", "as_team", { type: "number", min: 1, required: true }),
+        day: fieldEl("Campaign day", "as_day", { type: "number", min: 1, required: true }),
+        kids: fieldEl("Target children (<5 yrs)", "as_target", { type: "number", min: 0, required: true }),
+      };
+      const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
+      const box = K.h("form", { class: "form-grid" },
+        [f.school, f.team.wrap, f.day.wrap, f.kids.wrap], note);
+      await UI.drawer({
+        title: "Assign a school to this campaign",
+        body: box,
+        actions: [
+          { label: "Cancel", value: false, variant: "secondary" },
+          { label: "Save assignment", value: true, onClick: async () => {
+            const team = Number(f.team.el.value), day = Number(f.day.el.value), kids = Number(f.kids.el.value);
+            if (!(team >= 1) || !(day >= 1)) { note.textContent = "Team and day must be 1 or more."; note.hidden = false; return false; }
+            if (!(kids >= 0)) { note.textContent = "Children cannot be negative."; note.hidden = false; return false; }
+            K.formBusy(box, true);
+            const { error } = await supabaseClient.from("school_assignments").upsert({
+              campaign_id: cid, school_id: school.value, team_no: team, campaign_day: day, target_children: kids,
+            }, { onConflict: "campaign_id,school_id" });
+            K.formBusy(box, false);
+            if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+            UI.ok("School assigned.");
+            await load();
+            return true;
+          } },
+        ],
+      });
+    }
+
+    /* ---------- bulk selection ---------- */
+    function syncBulk() {
+      const bar = document.getElementById("bulkBar");
+      const inView = visible().filter(r => SEL.has(r.id)).length;
+      bar.hidden = SEL.size === 0;
+      document.getElementById("bulkN").textContent = String(SEL.size);
+      const tSel = document.getElementById("bulkTeam"), dSel = document.getElementById("bulkDay");
+      if (document.activeElement !== tSel) {
+        const teams = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b);
+        tSel.innerHTML = teams.map(v => `<option value="${v}">Team ${v}</option>`).join("");
       }
-      tbody.innerHTML = currentSchoolRows.map(viewRow).join("") +
-        `<tr><td colspan="5"><b>Total children</b></td><td><b>${currentSchoolRows.reduce((n, r) => n + (r.target_children || 0), 0)}</b></td><td></td></tr>`;
-    }
-
-    function viewRow(r) {
-      return `<tr id="r_${r.id}"><td>${r.team_no}</td><td>${r.campaign_day}</td><td>${escH(r.schools.name)}${r.schools.emis_code ? `<div class="muted">EMIS ${escH(r.schools.emis_code)}</div>` : ""}</td>
-        <td>${escH(r.schools.head_teacher_name) || "—"}</td><td>${escH(r.schools.head_teacher_phone) || "—"}</td><td>${r.target_children}</td>
-        <td style="white-space:nowrap;"><button class="btn secondary" style="padding:.2rem .6rem;" onclick="editRow('${r.id}')">Edit</button>
-        <button class="btn secondary" style="padding:.2rem .6rem;" onclick="delRow('${r.id}')">Remove</button></td></tr>`;
-    }
-
-    function editRow(id) {
-      const r = currentSchoolRows.find(x => x.id === id); if (!r) return;
-      document.getElementById("r_" + id).innerHTML = `
-        <td><input type="number" min="1" id="e_team" value="${r.team_no}" style="width:4.5rem;"></td>
-        <td><input type="number" min="1" id="e_day" value="${r.campaign_day}" style="width:4rem;"></td>
-        <td><input id="e_name" value="${escH(r.schools.name)}"><input id="e_emis" placeholder="EMIS code" value="${escH(r.schools.emis_code)}" style="margin-top:4px;"></td>
-        <td><input id="e_head" value="${escH(r.schools.head_teacher_name)}"></td>
-        <td><input id="e_phone" value="${escH(r.schools.head_teacher_phone)}" style="width:8rem;"></td>
-        <td><input type="number" min="0" id="e_kids" value="${r.target_children}" style="width:5rem;"></td>
-        <td style="white-space:nowrap;"><button class="btn" style="padding:.2rem .6rem;" onclick="saveRow('${id}')">Save</button>
-        <button class="btn secondary" style="padding:.2rem .6rem;" onclick="loadTable(document.getElementById('filterCampaign').value)">Cancel</button>
-        <div class="error-text" id="e_err" style="display:none;"></div></td>`;
-    }
-
-    async function saveRow(id) {
-      const r = currentSchoolRows.find(x => x.id === id), err = document.getElementById("e_err");
-      const show = (m) => { err.textContent = m; err.style.display = "block"; };
-      const name = document.getElementById("e_name").value.trim().replace(/\s+/g, " ");
-      const team = parseInt(document.getElementById("e_team").value, 10), day = parseInt(document.getElementById("e_day").value, 10);
-      const kidsRaw = document.getElementById("e_kids").value.trim(), kids = kidsRaw === "" ? 0 : parseInt(kidsRaw, 10);
-      if (!name) return show("School name is required.");
-      if (!(team >= 1) || !(day >= 1)) return show("Team and day must be 1 or more.");
-      if (!(kids >= 0)) return show("Children cannot be negative.");
-      // same name in the same UC would create a duplicate school
-      if (name.toLowerCase() !== r.schools.name.trim().toLowerCase()) {
-        const { data: dup } = await supabaseClient.from("schools").select("id").eq("uc_id", r.schools.uc_id).ilike("name", name.replace(/[%_]/g, m => "\\" + m)).neq("id", r.school_id).limit(1);
-        if (dup && dup.length) return show("Another school with this name already exists in this union council.");
+      if (document.activeElement !== dSel) {
+        const days = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b);
+        dSel.innerHTML = days.map(v => `<option value="${v}">Day ${v}</option>`).join("");
       }
-      const si = { name, emis_code: document.getElementById("e_emis").value.trim() || null, head_teacher_name: document.getElementById("e_head").value.trim() || null, head_teacher_phone: document.getElementById("e_phone").value.trim() || null };
-      const changedInfo = si.name !== r.schools.name || si.emis_code !== (r.schools.emis_code || null) || si.head_teacher_name !== (r.schools.head_teacher_name || null) || si.head_teacher_phone !== (r.schools.head_teacher_phone || null);
-      if (changedInfo) { const { error } = await supabaseClient.from("schools").update(si).eq("id", r.school_id); if (error) return show(error.message); }
-      const { error: e2 } = await supabaseClient.from("school_assignments").update({ team_no: team, campaign_day: day, target_children: kids }).eq("id", id);
-      if (e2) return show(e2.message);
-      await loadTable(document.getElementById("filterCampaign").value); await populateSchoolSelect();
+      if (inView && inView !== SEL.size) document.getElementById("bulkN").textContent = `${SEL.size} (${inView} shown)`;
+    }
+    function clearSel() { SEL.clear(); draw(); }
+    function wireBulk() {
+      document.getElementById("bulkClear").onclick = clearSel;
+      document.getElementById("bulkAssign").onclick = async () => {
+        if (!SEL.size) return;
+        const team = Number(document.getElementById("bulkTeam").value), day = Number(document.getElementById("bulkDay").value);
+        if (!(team >= 1) || !(day >= 1)) return UI.bad("Pick a team and a day.");
+        if (!await UI.confirm({ title: `Move ${SEL.size} school(s)?`, body: `They will all be set to Team ${team}, Day ${day}.`, confirmLabel: "Move" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("school_assignments").update({ team_no: team, campaign_day: day }).in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} school(s) moved.`); clearSel(); await load();
+      };
+      document.getElementById("bulkRemove").onclick = () => {
+        if (!SEL.size) return;
+        const ids = [...SEL];
+        const gone = ROWS.filter(r => ids.includes(r.id));
+        ROWS = ROWS.filter(r => !ids.includes(r.id)); SEL.clear(); draw();
+        UI.undoable({
+          message: `Removed ${ids.length} school(s) from this campaign.`,
+          onUndo: () => { ROWS = ROWS.concat(gone); draw(); },
+          onExpire: async () => {
+            const { error } = await supabaseClient.from("school_assignments").delete().in("id", ids);
+            if (error) { UI.fail(error); await load(); } else UI.ok(`${ids.length} removed.`);
+          },
+        });
+      };
     }
 
-    async function delRow(id) {
-      const r = currentSchoolRows.find(x => x.id === id); if (!r) return;
-      if (!confirm(`Remove "${r.schools.name}" from Team ${r.team_no} Day ${r.campaign_day}? The school itself stays in the master list.`)) return;
-      const { error } = await supabaseClient.from("school_assignments").delete().eq("id", id);
-      if (error) return alert(error.message);
-      await loadTable(document.getElementById("filterCampaign").value);
+    async function editRow(r) {
+      const school = K.select({ id: "e_school",
+        options: schoolMaster.length ? schoolMaster.map(s => [s.id, s.name]) : [[r.school_id, r.schools.name]],
+        value: r.school_id });
+      if (!schoolMaster.length) {
+        const { data } = await supabaseClient.from("schools").select("id, name, uc_id").order("name");
+        schoolMaster = data || [];
+        school.innerHTML = schoolMaster.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+        school.value = r.school_id;
+      }
+      const f = {
+        school: K.field({ label: "School", control: school }),
+        team: fieldEl("Team no.", "e_team", { type: "number", min: 1, value: r.team_no }),
+        day: fieldEl("Campaign day", "e_day", { type: "number", min: 1, value: r.campaign_day }),
+        kids: fieldEl("Target children", "e_kids", { type: "number", min: 0, value: r.target_children }),
+        name: fieldEl("School name (shared by all campaigns)", "e_name", { value: r.schools.name }),
+        emis: fieldEl("EMIS code", "e_emis", { value: r.schools.emis_code ?? "" }),
+        head: fieldEl("Head teacher", "e_head", { value: r.schools.head_teacher_name ?? "" }),
+        phone: fieldEl("Cell", "e_phone", { value: r.schools.head_teacher_phone ?? "" }),
+      };
+      const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
+      const box = K.h("form", { class: "form-grid" },
+        [f.school, f.team.wrap, f.day.wrap, f.kids.wrap, f.name.wrap, f.emis.wrap, f.head.wrap, f.phone.wrap], note);
+      await UI.drawer({
+        title: "Edit school assignment",
+        body: box,
+        actions: [
+          { label: "Cancel", value: false, variant: "secondary" },
+          { label: "Save", value: true, onClick: async () => {
+            const name = f.name.el.value.trim().replace(/\s+/g, " ");
+            const team = parseInt(f.team.el.value, 10), day = parseInt(f.day.el.value, 10);
+            const kids = parseInt(f.kids.el.value || "0", 10);
+            if (!name) { note.textContent = "School name is required."; note.hidden = false; return false; }
+            if (!(team >= 1) || !(day >= 1)) { note.textContent = "Team and day must be 1 or more."; note.hidden = false; return false; }
+            if (!(kids >= 0)) { note.textContent = "Children cannot be negative."; note.hidden = false; return false; }
+            K.formBusy(box, true);
+            const schoolId = school.value || r.school_id;
+            if (schoolId !== r.school_id) {
+              const { error: es } = await supabaseClient.from("school_assignments").update({ school_id: schoolId }).eq("id", r.id);
+              if (es) { K.formBusy(box, false); note.textContent = UI.error(es).title; note.hidden = false; return false; }
+            }
+            if (name.toLowerCase() !== r.schools.name.trim().toLowerCase()) {
+              const { data: dup } = await supabaseClient.from("schools").select("id").eq("uc_id", r.schools.uc_id)
+                .ilike("name", name.replace(/[%_]/g, m => "\\" + m)).neq("id", schoolId).limit(1);
+              if (dup && dup.length) { K.formBusy(box, false); note.textContent = "Another school with this name already exists in this union council."; note.hidden = false; return false; }
+            }
+            const info = { name, emis_code: f.emis.el.value.trim() || null, head_teacher_name: f.head.el.value.trim() || null, head_teacher_phone: f.phone.el.value.trim() || null };
+            const changed = info.name !== r.schools.name || info.emis_code !== (r.schools.emis_code || null)
+              || info.head_teacher_name !== (r.schools.head_teacher_name || null) || info.head_teacher_phone !== (r.schools.head_teacher_phone || null);
+            if (changed) {
+              const { error } = await supabaseClient.from("schools").update(info).eq("id", schoolId);
+              if (error) { K.formBusy(box, false); note.textContent = UI.error(error).title; note.hidden = false; return false; }
+            }
+            const { error: e2 } = await supabaseClient.from("school_assignments")
+              .update({ team_no: team, campaign_day: day, target_children: kids }).eq("id", r.id);
+            K.formBusy(box, false);
+            if (e2) { note.textContent = UI.error(e2).title; note.hidden = false; return false; }
+            UI.ok("Saved.");
+            await load();
+            return true;
+          } },
+        ],
+      });
+    }
+
+    async function delRow(r) {
+      /* undo instead of a confirm: the row goes off the screen at once, the delete commits when the
+         toast expires unless the user presses Undo (UI-UX-PLAN.md §4.5) */
+      const snapshot = { ...r };
+      ROWS = ROWS.filter(x => x.id !== r.id); SEL.delete(r.id); draw();
+      UI.undoable({
+        message: `Removed "${r.schools.name}" from Team ${r.team_no} Day ${r.campaign_day}.`,
+        onUndo: () => { ROWS.push(snapshot); draw(); },
+        onExpire: async () => {
+          const { error } = await supabaseClient.from("school_assignments").delete().eq("id", snapshot.id);
+          if (error) { UI.fail(error); await load(); } else UI.ok("Removed.");
+        },
+      });
+    }
+
+    function exportXls() {
+      const rows = visible();
+      if (!rows.length) return UI.bad("Nothing to export.");
+      exportSheetToExcel(`School_List_${(CAMP && CAMP.name || "").replace(/\s+/g, "_")}.xlsx`, "School List",
+        ["SR NO.", "TEAM NO.", "DAY", "SCHOOL NAME", "HEAD TEACHER", "HEAD TEACHER CELL", "TARGET CHILDREN"],
+        rows.map((r, i) => [i + 1, r.team_no, r.campaign_day, r.schools.name, r.schools.head_teacher_name ?? "", r.schools.head_teacher_phone ?? "", r.target_children]));
     }
   </script>
 </body>

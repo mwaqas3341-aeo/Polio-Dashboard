@@ -1,57 +1,105 @@
-// Shared top bar. Same three groups as the dashboard cards.
-const NAV_GROUPS = [
-  { key: "campaign", icon: "bi-flag-fill", label: "Campaign Management", links: [
-    { href: "pages/campaigns.html", icon: "bi-calendar-event", label: "Campaign Details" },
-    { href: "pages/formulas.html", icon: "bi-calculator", label: "Calculation formulas" },
-    { href: "pages/daily-reports.html", icon: "bi-clipboard-data", label: "Daily reports (quick entry)" },
-    { href: "pages/reporting.html", icon: "bi-clipboard2-pulse", label: "Reporting — active campaign (2A)" },
-    { href: "pages/reporting-history.html", icon: "bi-clock-history", label: "Previous reporting (2A history)" },
-    { href: "pages/report-2b.html", icon: "bi-file-earmark-bar-graph", label: "2B form (UCMO — automatic)" },
-    { href: "pages/audit-log.html", icon: "bi-shield-check", label: "Audit log" },
-  ]},
-  { key: "staff", icon: "bi-people-fill", label: "Staff Management", links: [
-    { href: "pages/staff.html", icon: "bi-person-badge", label: "Staff Management" },
-    { href: "pages/accounts.html", icon: "bi-key", label: "Login accounts" },
-    { href: "pages/pdf-downloads.html", icon: "bi-file-earmark-pdf", label: "Staff PDF downloads (CNIC lists)" },
-  ]},
-  { key: "plan", icon: "bi-diagram-3-fill", label: "Plan Management", links: [
-    { href: "pages/plan-setup.html", icon: "bi-question-circle", label: "1. Plan questionnaire (answer first)", nogate: true },
-    { href: "pages/operational-plan.html", icon: "bi-signpost-split", label: "Operational Plan", gate: true },
-    { href: "pages/fixed-transit-plan.html", icon: "bi-geo-alt", label: "Fixed & Transit plan", gate: true },
-    { href: "pages/microplan.html", icon: "bi-journal-richtext", label: "Microplan (auto)", gate: true },
-    { href: "pages/maps.html", icon: "bi-map", label: "Maps (UC / AIC / day) — print", gate: true },
-    { href: "pages/supervision-forms.html", icon: "bi-ui-checks", label: "Supervisory plan, desk review, validation", gate: true },
-    { href: "pages/uc-forms.html", icon: "bi-building", label: "UC summary & social mobilization", gate: true },
-    { href: "pages/schools.html", icon: "bi-mortarboard", label: "School list", gate: true },
-    { href: "pages/mmp.html", icon: "bi-telephone", label: "MMP / CNIC list", gate: true },
-    { href: "pages/households.html", icon: "bi-house", label: "House registration", gate: true },
-    { href: "pages/missed-children.html", icon: "bi-person-exclamation", label: "Missed children", gate: true },
-    { href: "pages/team-targets.html", icon: "bi-bullseye", label: "Team targets (set by AIC)", gate: true },
-    { href: "pages/team-plan.html", icon: "bi-table", label: "Register totals (reference)", gate: true },
-    { href: "pages/logistics.html", icon: "bi-truck", label: "Logistic plan (from targets)", gate: true },
-    { href: "pages/area-summary.html", icon: "bi-bar-chart", label: "Area Incharge summary", gate: true },
-    { href: "pages/supervision.html", icon: "bi-eye", label: "Supervision visits", gate: true },
-  ]},
-];
-const PDF_LINK = { href: "pages/download-micro-plan.html", icon: "bi-file-earmark-pdf", label: "Download Micro Plan", gate: true };
-const NAV_LINKS = [{ href: "dashboard.html", label: "Dashboard" }].concat(NAV_GROUPS.flatMap(g => g.links), [PDF_LINK]);
+// ============================================================
+// nav.js — the app shell (UI-UX-PLAN.md §3 and §4.2)
+//
+// Six destinations instead of the old 27-link dropdown menu, filtered by role.
+// The plan questionnaire gate and the "Login accounts" rule are now data, not code.
+//
+// Public API kept from the old file (pages depend on it):
+//   renderSidebar(activeHref)   renders the sidebar + context bar into #sidebar-mount
+//   PS.teamDone / PS.capsDone / PS.gate   the plan-questionnaire gate
+//   applyPlanGate(root)         marks links with [data-gate] as locked while the gate is closed
+//   navHref(href)               resolves a root-relative page path for the current folder
+// ============================================================
 
+const NAV = [
+  {
+    key: "today", href: "dashboard.html", icon: "bi-house-door", label: "Today", mobile: 1,
+    sub: [],
+  },
+  {
+    key: "campaign", icon: "bi-flag", label: "Campaign",
+    roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder", "viewer"],
+    sub: [
+      { href: "pages/campaigns.html", icon: "bi-calendar3", label: "Campaigns", roles: ["admin", "district_coordinator", "ucmo"] },
+      { href: "pages/area-summary.html", icon: "bi-bar-chart", label: "Area summary" },
+      { href: "pages/formulas.html", icon: "bi-sliders", label: "Calculation formulas", roles: ["admin", "district_coordinator", "ucmo"] },
+    ],
+  },
+  {
+    key: "plan", icon: "bi-clipboard-check", label: "Plan", mobile: 3,
+    roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder", "viewer"],
+    sub: [
+      { href: "pages/plan-setup.html", icon: "bi-ui-checks-grid", label: "Questionnaire" },
+      { href: "pages/schools.html", icon: "bi-mortarboard", label: "Schools", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder"] },
+      { href: "pages/mmp.html", icon: "bi-telephone", label: "MMP / CNIC list", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder"] },
+      { href: "pages/households.html", icon: "bi-house", label: "Households", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder"] },
+      { href: "pages/missed-children.html", icon: "bi-person-exclamation", label: "Missed children", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder"] },
+      { href: "pages/team-targets.html", icon: "bi-bullseye", label: "Team targets", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic"] },
+      { href: "pages/operational-plan.html", icon: "bi-map", label: "Operational plan", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic"] },
+      { href: "pages/fixed-transit-plan.html", icon: "bi-geo-alt", label: "Fixed & transit plan", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic"] },
+      { href: "pages/logistics.html", icon: "bi-box-seam", label: "Logistic plan", gate: true },
+      { href: "pages/microplan.html", icon: "bi-file-earmark-text", label: "Microplan", gate: true },
+      { href: "pages/maps.html", icon: "bi-image", label: "Maps", gate: true },
+      { href: "pages/download-micro-plan.html", icon: "bi-download", label: "Plan downloads", gate: true },
+      { href: "pages/supervision-forms.html", icon: "bi-ui-checks", label: "Desk review & validation", gate: true },
+      { href: "pages/uc-forms.html", icon: "bi-building", label: "UC summary & mobilization", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic"] },
+    ],
+  },
+  {
+    key: "team", icon: "bi-people", label: "Team", mobile: 4,
+    roles: ["admin", "district_coordinator", "ucmo"],
+    sub: [
+      { href: "pages/staff.html", icon: "bi-person-badge", label: "Staff", roles: ["admin", "district_coordinator", "ucmo"] },
+      { href: "pages/accounts.html", icon: "bi-key", label: "Login accounts", roles: ["admin", "ucmo"] },
+      { href: "pages/pdf-downloads.html", icon: "bi-file-earmark-pdf", label: "PDF downloads", roles: ["admin", "district_coordinator", "ucmo", "aic"] },
+    ],
+  },
+  {
+    key: "reports", icon: "bi-clipboard-data", label: "Reports", mobile: 2,
+    roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder", "viewer"],
+    sub: [
+      { href: "pages/reporting.html", icon: "bi-pencil-square", label: "Daily reporting (2A)", roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder"] },
+      { href: "pages/reporting-history.html", icon: "bi-clock-history", label: "Previous reports" },
+      { href: "pages/report-2b.html", icon: "bi-file-earmark-bar-graph", label: "2B form (UC)", roles: ["admin", "district_coordinator", "ucmo", "viewer"] },
+      { href: "pages/audit-log.html", icon: "bi-shield-check", label: "Audit log", roles: ["admin", "district_coordinator"] },
+    ],
+  },
+];
+
+/* Flat list kept for the dashboard module grid and for anything that still walks it. */
+const NAV_GROUPS = NAV.map(g => ({ key: g.key, icon: g.icon, label: g.label, links: (g.sub || []).map(l => ({ ...l })) })).filter(g => g.links.length);
+const NAV_LINKS = NAV.flatMap(g => (g.href ? [{ href: g.href, label: g.label }] : [])).concat(NAV_GROUPS.flatMap(g => g.links));
+
+let NAV_ME = null;          // the signed-in profile, cached for this page
+async function navProfile() {
+  if (NAV_ME !== null) return NAV_ME;
+  try { NAV_ME = (typeof loadCurrentProfile === "function") ? await loadCurrentProfile() : null; } catch (e) { NAV_ME = null; }
+  return NAV_ME;
+}
+const navRole = async () => { const p = await navProfile(); return p && p.role ? p.role : null; };
+const roleAllows = (roles, role) => !roles || !role || roles.includes(role);
+
+/** Resolves a root-relative page path ("pages/x.html" or "dashboard.html") for the current folder. */
 function navHref(h) {
   const inPages = window.location.pathname.includes("/pages/");
-  return inPages ? (h.startsWith("pages/") ? h.replace("pages/", "") : "../" + h) : h;
+  if (!h) return h;
+  if (inPages) return h.startsWith("pages/") ? h.replace("pages/", "") : "../" + h;
+  return h;
 }
+/** The page filename of a nav entry ("pages/schools.html" -> "schools.html"). */
+const navFile = (h) => String(h || "").split("/").pop();
 
-/* Plan questionnaire gate: Plan Management pages unlock once the capsule question and every team's questions are answered. */
+/* ---------------- the plan-questionnaire gate (unchanged logic) ---------------- */
 const PS = {
   yn: (v) => v === "yes" || v === "no", num: (v) => v !== undefined && v !== null && v !== "" && Number(v) >= 0,
   teamDone(a) { a = a || {}; return this.yn(a.mmp) && this.yn(a.schools) && a.confirmed === true; },
-  capsDone(c) { c = c || {}; return c.vit_a_needed === "no" || c.vit_a_needed === "yes"; },   // quantities are no longer typed: they come from the Calculation formulas
+  capsDone(c) { c = c || {}; return c.vit_a_needed === "no" || c.vit_a_needed === "yes"; },   // quantities come from the Calculation formulas
   async gate() {
     if (this._g) return this._g;
     return this._g = (async () => { try {
       const db = (typeof supabaseClient !== "undefined") ? supabaseClient : null; if (!db) return { open: true };
-      // Admin, UCMO and district coordinators are never locked out: they review plans AIC by AIC, so one unfinished AIC must not block the rest.
-      try { const p = typeof loadCurrentProfile === "function" ? await loadCurrentProfile() : null; if (p && ["admin", "ucmo", "district_coordinator"].includes(p.role)) return { open: true, privileged: true }; } catch (e) {}
+      // Admin, UCMO and district coordinators are never locked out: they review plans AIC by AIC.
+      const p = await navProfile(); if (p && ["admin", "ucmo", "district_coordinator"].includes(p.role)) return { open: true, privileged: true };
       const { data: cs } = await db.from("campaigns").select("id, uc_id").order("start_date", { ascending: false }).limit(1); const c = (cs || [])[0]; if (!c) return { open: true, none: true };
       const [f, t] = await Promise.all([db.from("campaign_forms").select("aic_staff_id, form_type, data").eq("campaign_id", c.id).in("form_type", ["campaign_setup", "plan_setup"]),
         db.from("teams").select("team_no, aic_staff_id").eq("uc_id", c.uc_id).not("aic_staff_id", "is", null)]);
@@ -63,43 +111,174 @@ const PS = {
     } catch (e) { return { open: true }; } })();
   },
 };
+
+/** Marks links with [data-gate] as locked while the questionnaire is incomplete. */
 async function applyPlanGate(root) {
   const g = await PS.gate(); if (g.open) return g;
-  (root || document).querySelectorAll("a[data-gate]").forEach(a => { a.classList.add("locked"); a.title = "Answer the plan questionnaire first"; if (!a.querySelector(".lk")) a.insertAdjacentHTML("beforeend", ' <i class="bi bi-lock-fill lk" style="margin-left:auto;font-size:.75rem"></i>');
-    a.addEventListener("click", (e) => { e.preventDefault(); location.href = navHref("pages/plan-setup.html"); }); });
+  (root || document).querySelectorAll("[data-gate]").forEach(a => {
+    a.classList.add("is-locked", "locked"); a.title = "Answer the plan questionnaire first";
+    if (!a.querySelector(".lk")) a.insertAdjacentHTML("beforeend", ' <i class="bi bi-lock-fill lk" style="margin-left:auto;font-size:.75rem"></i>');
+    a.addEventListener("click", (e) => { e.preventDefault(); location.href = navHref("pages/plan-setup.html"); });
+  });
   return g;
 }
 
-function renderSidebar(activeHref) {
+/* ---------------- sidebar ---------------- */
+const NAV_COLLAPSE_KEY = "pdc.nav.collapsed";
+
+function navLink(l, here, role, gated) {
+  const href = navHref(l.href);
+  const active = navFile(l.href) === here;
+  const locked = l.gate && gated && !gated.open;
+  return `<a href="${href}"${l.gate ? ' data-gate="1"' : ""} class="${active ? "is-active" : locked ? "is-locked" : ""}"${active ? ' aria-current="page"' : ""}>
+    <i class="bi ${l.icon}"></i><span class="ds-lbl">${adminEscape(l.label)}</span>${locked ? '<i class="bi bi-lock-fill" style="margin-left:auto;font-size:.7rem"></i>' : ""}</a>`;
+}
+
+function adminEscape(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+async function renderSidebar(activeHref) {
   const mount = document.getElementById("sidebar-mount");
   if (!mount) return;
-  if (new URLSearchParams(location.search).get("embed") === "1" || window.self !== window.top) { document.body.classList.add("embed"); mount.innerHTML = ""; return; }
-  const here = activeHref || window.location.pathname.split("/").pop();
-  const groups = NAV_GROUPS.map(g => {
-    const isActive = g.links.some(l => l.href.split("/").pop() === here);
-    return `<div class="nav-group ${isActive ? "active" : ""}"><button class="nav-gbtn" type="button"><i class="bi ${g.icon}"></i> ${g.label} <i class="bi bi-chevron-down" style="font-size:.7rem"></i></button>
-      <div class="nav-menu">${g.links.map(l => `<a href="${navHref(l.href)}" ${l.gate ? 'data-gate="1"' : ""} class="${l.href.split("/").pop() === here ? "active" : ""}"><i class="bi ${l.icon}"></i>${l.label}</a>`).join("")}</div></div>`;
+  const embedded = new URLSearchParams(location.search).get("embed") === "1" || window.self !== window.top;
+  if (embedded) {
+    document.body.classList.add("embed");
+    mount.innerHTML = "";
+    // PRINT-SAFE: only unwraps layout wrappers created by the shell, never the page's own structure
+    const shell = document.querySelector(".app-shell"), body = document.querySelector(".ds-main-body");
+    if (shell) { shell.classList.remove("ds-shell"); shell.classList.add("is-embed"); }
+    if (body) body.classList.remove("ds-main-body");
+    return;
+  }
+
+  const here = activeHref || window.location.pathname.split("/").pop() || "dashboard.html";
+  const me = await navProfile();
+  const role = me && me.role ? me.role : null;
+  const gated = await PS.gate();
+  const collapsed = (() => { try { return new Set(JSON.parse(localStorage.getItem(NAV_COLLAPSE_KEY) || "[]")); } catch (e) { return new Set(); } })();
+
+  const top = NAV.filter(g => roleAllows(g.roles, role));
+  const groupsHtml = top.map(g => {
+    if (g.href) {
+      const active = navFile(g.href) === here;
+      return `<a href="${navHref(g.href)}" class="${active ? "is-active" : ""}"${active ? ' aria-current="page"' : ""}><i class="bi ${g.icon}"></i><span class="ds-lbl">${adminEscape(g.label)}</span></a>`;
+    }
+    const sub = (g.sub || []).filter(l => roleAllows(l.roles, role));
+    if (!sub.length) return "";
+    const open = !collapsed.has(g.key) || sub.some(l => navFile(l.href) === here);
+    const counts = sub.map(l => (l.gate ? 1 : 0)).reduce((a, b) => a + b, 0);
+    return `<button type="button" class="ds-navbtn" data-group="${g.key}" aria-expanded="${open}"${g.mobile ? ` data-mobile="${g.mobile}"` : ""}>
+        <i class="bi ${g.icon}"></i><span class="ds-lbl">${adminEscape(g.label)}</span>
+        <i class="bi bi-chevron-${open ? "down" : "right"}" style="margin-left:auto;font-size:.65rem"></i></button>
+      <div class="ds-sub" data-sub="${g.key}" ${open ? "" : "hidden"}>${sub.map(l => navLink(l, here, role, gated)).join("")}</div>`;
   }).join("");
+
+  const initials = String((me && me.full_name) || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+  mount.className = "ds-side";
   mount.innerHTML = `
-    <div class="brand"><a href="${navHref("dashboard.html")}"><i class="bi bi-shield-plus"></i><span>Polio Dashboard<small>Layyah district — UC Fateh Pur Urban</small></span></a></div>
-    <button class="nav-burger" id="navBurger" type="button" aria-label="Menu"><i class="bi bi-list"></i></button>
-    <nav class="nav-groups">${groups}<a class="nav-gbtn nav-pdf ${here === "download-micro-plan.html" ? "on" : ""}" ${PDF_LINK.gate ? 'data-gate="1"' : ""} href="${navHref(PDF_LINK.href)}"><i class="bi ${PDF_LINK.icon}"></i> ${PDF_LINK.label}</a></nav>
-    <div class="signout"><button id="signOutBtn"><i class="bi bi-box-arrow-right"></i> Sign out</button></div>`;
-  document.getElementById("signOutBtn").addEventListener("click", signOut);
-  document.getElementById("navBurger").addEventListener("click", () => mount.classList.toggle("nav-open"));
-  mount.querySelectorAll(".nav-gbtn").forEach(b => b.addEventListener("click", (e) => {
-    e.stopPropagation(); const g = b.parentElement, was = g.classList.contains("open");
-    mount.querySelectorAll(".nav-group.open").forEach(x => x.classList.remove("open")); if (!was) g.classList.add("open");
+    <a class="ds-brand" href="${navHref("dashboard.html")}"><i class="bi bi-shield-plus"></i>
+      <span>Polio Dashboard<small>Layyah district</small></span></a>
+    <div class="ds-side-camp" id="sideCamp" aria-live="polite"></div>
+    <nav class="ds-nav" aria-label="Main">${groupsHtml}</nav>
+    <div class="ds-side-foot">
+      <div class="ds-user"><span class="ds-avatar" aria-hidden="true">${adminEscape(initials)}</span>
+        <span class="ds-user-txt"><b>${adminEscape((me && me.full_name) || "Signed in")}</b><small>${adminEscape(adminRoleLabel(role))}</small></span></div>
+    </div>`;
+
+  // group open/close, remembered
+  /* the phone bottom bar: priority items first, and the two hubs that matter in the field
+     (2A reporting, the registers) open their first page directly (UI-UX-PLAN.md §5.3) */
+  mount.querySelectorAll(".ds-navbtn[data-mobile]").forEach(btn => {
+    const key = btn.dataset.group;
+    const direct = { reports: "pages/reporting.html", plan: "pages/schools.html", campaign: "pages/campaigns.html", team: "pages/staff.html" }[key];
+    if (direct) btn.dataset.mobileHref = navHref(direct);
+  });
+
+  mount.querySelectorAll(".ds-navbtn").forEach(btn => btn.addEventListener("click", (e) => {
+    if (window.matchMedia && window.matchMedia("(max-width: 720px)").matches && btn.dataset.mobileHref) {
+      e.stopPropagation();
+      window.location.href = btn.dataset.mobileHref;
+      return;
+    }
+    const key = btn.dataset.group, sub = mount.querySelector(`[data-sub="${key}"]`);
+    if (!sub) return;
+    const open = sub.hasAttribute("hidden");
+    if (open) sub.removeAttribute("hidden"); else sub.setAttribute("hidden", "");
+    btn.setAttribute("aria-expanded", String(open));
+    const chev = btn.querySelector("i:last-child"); if (chev) chev.className = `bi bi-chevron-${open ? "down" : "right"}`;
+    if (open) collapsed.delete(key); else collapsed.add(key);
+    try { localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify([...collapsed])); } catch (e) {}
   }));
-  document.addEventListener("click", () => mount.querySelectorAll(".nav-group.open").forEach(x => x.classList.remove("open")));
-  applyPlanGate(mount);
-  applyRoleGate(mount);
+
+  // plan flow ribbon on the dashboard (UI-UX-PLAN.md §4.2)
+  if (here === "dashboard.html") renderFlowOnDashboard(gated);
+
+  // context bar (campaign / day / phase)
+  if (typeof PDC !== "undefined") {
+    const shell = document.querySelector(".ds-shell");
+    const main = document.querySelector(".ds-main");
+    if (shell && main && !document.querySelector(".ds-context")) {
+      const bar = document.createElement("div");
+      bar.className = "ds-context";
+      bar.setAttribute("role", "region");
+      bar.setAttribute("aria-label", "Current campaign and day");
+      main.insertBefore(bar, main.firstChild);
+      bar.id = "pdcBar";
+      await PDC.buildBar(bar);
+    }
+  }
+  await applyPlanGate(mount);
 }
-/* Login accounts are for administrators and UCMOs only. This hides the menu item; the staff-accounts function and the
-   database refuse everybody else on the server side, so a direct link or hand-made request cannot get around it. */
-async function applyRoleGate(mount) {
-  try {
-    const p = typeof loadCurrentProfile === "function" ? await loadCurrentProfile() : null; if (!p || !p.role) return;
-    if (!["admin", "ucmo"].includes(p.role)) mount.querySelectorAll('a[href$="accounts.html"]').forEach(a => a.remove());
-  } catch (e) { /* the menu stays as it is; the server still enforces the rule */ }
+
+function adminRoleLabel(role) {
+  return ({ admin: "Administrator", district_coordinator: "District coordinator", ucmo: "UCMO", aic: "Area Incharge", encoder: "Data entry", viewer: "Viewer", team_member: "Team member" })[role] || role || "Signed in";
+}
+
+/* The role gate for Login accounts is now part of the NAV table (roles: [...]).
+   Kept for compatibility with any page that called it. */
+async function applyRoleGate() { /* no-op: handled by the role-filtered NAV */ }
+
+/* ---------------- plan flow ribbon ---------------- */
+/* Shows the five planning steps with what is done and what is left, from data the gate already
+   fetched (PS.gate()) plus the two register counts. Nothing here blocks a page: it is guidance. */
+async function renderFlowOnDashboard(gated) {
+  const mount = document.getElementById("flowMount");
+  if (!mount) return;
+  const steps = [
+    { n: 1, label: "Questionnaire", href: "pages/plan-setup.html", state: "todo" },
+    { n: 2, label: "Registers", href: "pages/schools.html", state: "todo" },
+    { n: 3, label: "Targets", href: "pages/team-targets.html", state: "todo" },
+    { n: 4, label: "Operational plan", href: "pages/operational-plan.html", state: "todo" },
+    { n: 5, label: "Print & report", href: "pages/download-micro-plan.html", state: "todo" },
+  ];
+  const gate = gated || await PS.gate();
+  const campId = (typeof PDC !== "undefined" && PDC.get().campaignId) || (gate && gate.campaign) || null;
+  let regs = null, targets = { n: 0, total: 0 };
+  if (campId && typeof supabaseClient !== "undefined") {
+    const [{ count: nSchools }, { count: nMmp }, { count: nHouse }, { count: nMiss }] = await Promise.all([
+      supabaseClient.from("school_assignments").select("*", { count: "exact", head: true }).eq("campaign_id", campId),
+      supabaseClient.from("mmp_assignments").select("*", { count: "exact", head: true }).eq("campaign_id", campId),
+      supabaseClient.from("households").select("*", { count: "exact", head: true }).eq("campaign_id", campId),
+      supabaseClient.from("missed_children").select("*", { count: "exact", head: true }).eq("campaign_id", campId),
+    ]);
+    regs = { schools: nSchools || 0, mmp: nMmp || 0, households: nHouse || 0, missed: nMiss || 0 };
+    const { data: t } = await supabaseClient.from("team_targets").select("team_no, campaign_day").eq("campaign_id", campId);
+    targets.n = (t || []).length;
+  }
+  if (gate && gate.total) steps[0] = { ...steps[0], state: gate.open ? "done" : "current", sub: gate.open ? "confirmed" : `${gate.done} of ${gate.total} teams` };
+
+  const regCount = regs ? (regs.schools ? 1 : 0) + (regs.households ? 1 : 0) + (regs.mmp ? 1 : 0) : 0;
+  steps[1] = { ...steps[1], state: regCount >= 3 ? "done" : gate && gate.open ? "current" : "locked",
+    sub: regs ? `${regCount} of 3 registers` : "—" };
+  steps[2] = { ...steps[2], state: targets.n ? "done" : steps[1].state === "done" ? "current" : "locked",
+    sub: targets.n ? `${targets.n} set` : "not set" };
+
+  mount.innerHTML = `<div class="ds-flow" role="list" aria-label="Planning steps">` + steps.map(s => {
+    const cls = s.state === "done" ? "is-done" : s.state === "current" ? "is-current" : s.state === "locked" ? "is-locked" : "";
+    const icon = s.state === "done" ? '<i class="bi bi-check2"></i>' : s.n;
+    const inner = `<span class="ds-step-n">${icon}</span><span>${adminEscape(s.label)}${s.sub ? `<span class="ds-step-sub">${adminEscape(s.sub)}</span>` : ""}</span>`;
+    return s.state === "locked"
+      ? `<a class="${cls}" href="${navHref(s.href)}" data-gate="1" role="listitem">${inner}</a>`
+      : `<a class="${cls}" href="${navHref(s.href)}" role="listitem">${inner}</a>`;
+  }).join("") + `</div>`;
+  await applyPlanGate(mount);
 }

@@ -3,165 +3,277 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MMP / CNIC list — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>MMP / CNIC list</h1></div>
-      <p class="muted">Mobile / migratory population contacts and CNICs, and which team/day they're assigned to — the source register for the campaign's CNIC list.</p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-      <div class="card">
-        <h2>Add a contact</h2>
-        <form id="contactForm">
-          <div class="form-grid">
-            <div><label>Full name</label><input id="c_name" required></div>
-            <div><label>CNIC</label><input id="c_cnic" placeholder="32202-XXXXXXX-X" required></div>
-            <div><label>Phone</label><input id="c_phone"></div>
-            <div><label>Location</label><input id="c_location"></div>
-            <div><label>Area of origin</label><input id="c_origin"></div>
-          </div>
-          <div class="error-text" id="contactError" style="display:none;"></div>
-          <button class="btn" style="margin-top:1rem;">Add contact</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Assign to a campaign</h2>
-        <form id="assignForm">
-          <div class="form-grid">
-            <div><label>Campaign</label><select id="a_campaign" required></select></div>
-            <div><label>Contact</label><select id="a_contact" required></select></div>
-            <div><label>Team no.</label><input type="number" id="a_team" required></div>
-            <div><label>Campaign day</label><input type="number" id="a_day" min="1" required></div>
-            <div><label>House count</label><input type="number" id="a_houses" min="0" value="0"></div>
-            <div><label>Child count</label><input type="number" id="a_children" min="0" value="0"></div>
-          </div>
-          <div class="error-text" id="assignError" style="display:none;"></div>
-          <button class="btn" style="margin-top:1rem;">Save assignment</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>CNIC list for a campaign</h2>
-        <label>Show campaign</label>
-        <select id="filterCampaign" style="max-width:320px;"></select>
-        <button class="btn secondary" id="exportBtn" style="margin-left:0.75rem;">Export to Excel</button>
-        <div class="table-wrap" style="margin-top:0.75rem;">
-          <table id="table">
-            <thead><tr><th>Team</th><th>Day</th><th>Name</th><th>CNIC</th><th>Phone</th><th>Houses</th><th>Children</th></tr></thead>
-            <tbody><tr><td colspan="7" class="empty-state">Select a campaign above.</td></tr></tbody>
-          </table>
+      <div class="ds-pagehead">
+        <div class="ds-titles"><h1>MMP / CNIC list</h1></div>
+        <div class="ds-actions">
+          <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export</button>
+          <button class="ds-btn ds-btn--secondary" id="addContactBtn"><i class="bi bi-person-plus"></i> Add contact</button>
+          <button class="ds-btn ds-btn--primary" id="addAssignBtn"><i class="bi bi-plus-lg"></i> Assign to campaign</button>
         </div>
       </div>
-    </main>
+
+      <div class="ds-toolbar">
+        <label class="ds-search" for="filterTeam"><i class="bi bi-search"></i>
+          <input id="search" type="search" placeholder="Search name, CNIC, phone…" aria-label="Search contacts">
+        </label>
+        <select id="filterTeam" aria-label="Filter by team"><option value="">All teams</option></select>
+        <select id="filterDay" aria-label="Filter by day"><option value="">All days</option></select>
+      </div>
+
+      <div class="ds-bulkbar" id="bulkBar" hidden>
+        <span class="ds-bulkbar__n"><b id="bulkN">0</b> selected</span>
+        <div class="ds-field"><label for="bulkTeam">Team</label><select id="bulkTeam" aria-label="Team"></select></div>
+        <div class="ds-field"><label for="bulkDay">Day</label><select id="bulkDay" aria-label="Day"></select></div>
+        <button class="ds-btn ds-btn--sm" id="bulkAssign"><i class="bi bi-arrow-repeat"></i> Move selected</button>
+        <button class="ds-btn ds-btn--secondary ds-btn--sm" id="bulkRemove"><i class="bi bi-trash"></i> Remove selected</button>
+        <button class="ds-btn ds-btn--ghost ds-btn--sm" id="bulkClear">Clear</button>
+      </div>
+
+      <div class="ds-card ds-card--flush"><div id="mmpTable"></div></div>
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
-  <script src="../assets/js/crud.js?v=20261014h"></script>
-  <script src="../assets/js/export.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+  <script src="../assets/js/validators.js?v=20261101a"></script>
+  <script src="../assets/js/crud.js?v=20261101a"></script>
+  <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
-    let currentCnicRows = [];
-    let currentCampaignName = "";
+    let ROWS = [], CAMP = null, CONTACTS = [], SEL = new Set();
 
     (async () => {
       const session = await requireAuth();
       if (!session) return;
       renderSidebar("mmp.html");
-      await Promise.all([
-        populateCampaignSelect(document.getElementById("a_campaign"), { includeBlank: false }),
-        populateCampaignSelect(document.getElementById("filterCampaign")),
-        populateContactSelect(),
-      ]);
+      document.getElementById("addContactBtn").addEventListener("click", addContactDrawer);
+      document.getElementById("addAssignBtn").addEventListener("click", assignDrawer);
+      document.getElementById("exportBtn").addEventListener("click", exportXls);
+      ["search", "filterTeam", "filterDay"].forEach(id => document.getElementById(id).addEventListener("input", draw));
+      wireBulk();
+      document.addEventListener("keydown", (e) => {
+        const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+        if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); }
+        else if ((e.key === "n" || e.key === "N") && !typing) { e.preventDefault(); addContactDrawer(); }
+        else if (e.key === "Escape" && !typing && SEL.size) { SEL.clear(); draw(); }
+      });
+      await loadContacts();
+      const s0 = await PDC.ready();
+      CAMP = s0.campaignId ? await PDC.campaign(s0.campaignId) : null;
+      if (s0.campaignId) await load();
+      PDC.onChange(async (st) => { CAMP = st.campaignId ? await PDC.campaign(st.campaignId) : null; await load(); });
     })();
 
-    async function populateContactSelect() {
-      const { data } = await supabaseClient.from("mmp_contacts").select("id, full_name, cnic").order("full_name");
-      document.getElementById("a_contact").innerHTML = (data || []).map(c => `<option value="${c.id}">${c.full_name} (${c.cnic})</option>`).join("");
+    let MY_UC;
+    async function myUc() {
+      if (MY_UC !== undefined) return MY_UC;
+      const p = await loadCurrentProfile();
+      MY_UC = p?.uc_id || null;
+      return MY_UC;
     }
 
-    document.getElementById("contactForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const err = document.getElementById("contactError");
-      clearFormError(err);
-      const { error } = await supabaseClient.from("mmp_contacts").insert({
-        full_name: document.getElementById("c_name").value.trim(),
-        cnic: document.getElementById("c_cnic").value.trim(),
-        phone: document.getElementById("c_phone").value.trim() || null,
-        location: document.getElementById("c_location").value.trim() || null,
-        area_of_origin: document.getElementById("c_origin").value.trim() || null,
+    async function loadContacts() {
+      const uc = await myUc();
+      let q = supabaseClient.from("mmp_contacts").select("id, full_name, cnic, phone").order("full_name");
+      if (uc) q = q.eq("uc_id", uc);
+      const { data } = await q;
+      CONTACTS = data || [];
+      return CONTACTS;
+    }
+
+    const fld = (label, id, attrs = {}) => {
+      const el = K.h("input", { id, type: attrs.type || "text", ...attrs });
+      return { el, wrap: K.field({ label, control: el, required: attrs.required }) };
+    };
+
+    async function load() {
+      const cid = PDC.get().campaignId;
+      const host = document.getElementById("mmpTable");
+      if (!cid) { host.innerHTML = UI.empty({ icon: "bi-telephone", title: "Select a campaign above" }); return; }
+      const { data, error } = await supabaseClient.from("mmp_assignments")
+        .select("id, team_no, campaign_day, house_count, child_count, mmp_contacts(full_name, cnic, phone)")
+        .eq("campaign_id", cid).order("team_no").order("campaign_day");
+      if (error) { host.innerHTML = ""; host.appendChild(UI.loadFailed(error.message, () => load())); return; }
+      ROWS = data || [];
+      const fill = (id, vals, label) => {
+        const el = document.getElementById(id), cur = el.value;
+        el.innerHTML = `<option value="">All ${label}</option>` + vals.map(v => `<option value="${v}">${label.replace(/s$/, "")} ${v}</option>`).join("");
+        el.value = cur;
+      };
+      fill("filterTeam", [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b), "teams");
+      fill("filterDay", [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b), "days");
+      draw();
+    }
+
+    function visible() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const t = document.getElementById("filterTeam").value, d = document.getElementById("filterDay").value;
+      return ROWS.filter(r => (!t || String(r.team_no) === t) && (!d || String(r.campaign_day) === d)
+        && (!q || [r.mmp_contacts.full_name, r.mmp_contacts.cnic, r.mmp_contacts.phone].some(v => String(v ?? "").toLowerCase().includes(q))));
+    }
+
+    function draw() {
+      const host = document.getElementById("mmpTable");
+      if (!ROWS.length) { host.innerHTML = UI.empty({ icon: "bi-telephone", title: "No contacts are assigned to this campaign yet", text: "Use “Assign to campaign” above." }); return; }
+      const rows = visible();
+      host.innerHTML = "";
+      host.appendChild(K.table({
+        selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
+        columns: [
+          { key: "team_no", label: "Team", num: true }, { key: "campaign_day", label: "Day", num: true },
+          { key: "name", label: "Name", render: r => r.mmp_contacts.full_name },
+          { key: "cnic", label: "CNIC", render: r => r.mmp_contacts.cnic || "—" },
+          { key: "phone", label: "Phone", render: r => r.mmp_contacts.phone || "—" },
+          { key: "house_count", label: "Houses", num: true }, { key: "child_count", label: "Children", num: true },
+        ],
+        rows,
+        empty: UI.empty({ icon: "bi-search", title: "Nothing matches that search" }),
+      }));
+      host.appendChild(K.h("div", { class: "ds-foot" }, K.h("b", null, "Contacts: "), String(rows.length),
+        K.h("span", { class: "muted" }, ` — ${rows.length} of ${ROWS.length} shown`)));
+    }
+
+    /* ---------- bulk selection ---------- */
+    function syncBulk() {
+      const bar = document.getElementById("bulkBar");
+      bar.hidden = SEL.size === 0;
+      document.getElementById("bulkN").textContent = String(SEL.size);
+      const tSel = document.getElementById("bulkTeam"), dSel = document.getElementById("bulkDay");
+      const teams = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b);
+      const days = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b);
+      if (document.activeElement !== tSel) tSel.innerHTML = teams.map(v => `<option value="${v}">Team ${v}</option>`).join("");
+      if (document.activeElement !== dSel) dSel.innerHTML = days.map(v => `<option value="${v}">Day ${v}</option>`).join("");
+    }
+    function wireBulk() {
+      document.getElementById("bulkClear").onclick = () => { SEL.clear(); draw(); };
+      document.getElementById("bulkAssign").onclick = async () => {
+        if (!SEL.size) return;
+        const team = Number(document.getElementById("bulkTeam").value), day = Number(document.getElementById("bulkDay").value);
+        if (!(team >= 1) || !(day >= 1)) return UI.bad("Pick a team and a day.");
+        if (!await UI.confirm({ title: `Move ${SEL.size} contact(s)?`, body: `They will all be set to Team ${team}, Day ${day}.`, confirmLabel: "Move" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("mmp_assignments").update({ team_no: team, campaign_day: day }).in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} contact(s) moved.`); SEL.clear(); await load();
+      };
+      document.getElementById("bulkRemove").onclick = () => {
+        if (!SEL.size) return;
+        const ids = [...SEL];
+        const gone = ROWS.filter(r => ids.includes(r.id));
+        ROWS = ROWS.filter(r => !ids.includes(r.id)); SEL.clear(); draw();
+        UI.undoable({
+          message: `Removed ${ids.length} contact(s) from this campaign.`,
+          onUndo: () => { ROWS = ROWS.concat(gone); draw(); },
+          onExpire: async () => {
+            const { error } = await supabaseClient.from("mmp_assignments").delete().in("id", ids);
+            if (error) { UI.fail(error); await load(); } else UI.ok(`${ids.length} removed.`);
+          },
+        });
+      };
+    }
+
+    async function addContactDrawer() {
+      const f = {
+        name: fld("Full name", "c_name", { required: true }),
+        cnic: fld("CNIC", "c_cnic", { required: true, placeholder: "32202-1234567-1" }),
+        phone: fld("Phone", "c_phone", { inputMode: "tel" }),
+        location: fld("Location", "c_location"),
+        origin: fld("Area of origin", "c_origin"),
+      };
+      const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
+      const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      maskCnic(f.cnic.el);
+      if (typeof maskMobile === "function") maskMobile(f.phone.el);
+      async function addOne() {
+        const uc_id = await myUc();
+        if (!uc_id) { note.textContent = "Your profile has no union council. Ask an administrator to set it."; note.hidden = false; return false; }
+        if (!f.name.el.value.trim() || !f.cnic.el.value.trim()) { note.textContent = "Name and CNIC are required."; note.hidden = false; return false; }
+        K.formBusy(box, true);
+        const { error } = await supabaseClient.from("mmp_contacts").insert({
+          full_name: f.name.el.value.trim(), cnic: f.cnic.el.value.trim(),
+          phone: f.phone.el.value.trim() || null, location: f.location.el.value.trim() || null,
+          area_of_origin: f.origin.el.value.trim() || null, uc_id,
+        });
+        K.formBusy(box, false);
+        if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+        UI.ok(`Contact ${f.name.el.value.trim()} added.`);
+        Object.values(f).forEach(x => { x.el.value = ""; });
+        f.name.el.focus();
+        await loadContacts();
+        return true;
+      }
+      await UI.drawer({
+        title: "Add an MMP contact",
+        body: box,
+        actions: [
+          { label: "Cancel", value: false, variant: "secondary" },
+          { label: "Add & add another", value: "again", variant: "secondary", onClick: async () => { const r = await addOne(); return r ? "again" : false; } },
+          { label: "Add contact", value: true, onClick: addOne },
+        ],
       });
-      if (error) return showFormError(err, error);
-      document.getElementById("contactForm").reset();
-      await populateContactSelect();
-    });
+    }
 
-    document.getElementById("assignForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const err = document.getElementById("assignError");
-      clearFormError(err);
-      const { error } = await supabaseClient.from("mmp_assignments").upsert({
-        campaign_id: document.getElementById("a_campaign").value,
-        mmp_contact_id: document.getElementById("a_contact").value,
-        team_no: Number(document.getElementById("a_team").value),
-        campaign_day: Number(document.getElementById("a_day").value),
-        house_count: Number(document.getElementById("a_houses").value),
-        child_count: Number(document.getElementById("a_children").value),
-      }, { onConflict: "campaign_id,mmp_contact_id" });
-      if (error) return showFormError(err, error);
-      document.getElementById("assignForm").reset();
-      if (document.getElementById("filterCampaign").value === document.getElementById("a_campaign").value) {
-        await loadTable(document.getElementById("a_campaign").value);
-      }
-    });
+    async function assignDrawer() {
+      const cid = PDC.get().campaignId;
+      if (!cid) return UI.bad("Choose a campaign in the bar first.");
+      if (!CONTACTS.length) await loadContacts();
+      const contact = K.select({ id: "a_contact", options: CONTACTS.map(c => [c.id, `${c.full_name} (${c.cnic})`]) });
+      const f = {
+        contact: K.field({ label: "Contact", control: contact, required: true }),
+        team: fld("Team no.", "a_team", { type: "number", min: 1, required: true }),
+        day: fld("Campaign day", "a_day", { type: "number", min: 1, required: true }),
+        houses: fld("House count", "a_houses", { type: "number", min: 0, value: 0 }),
+        kids: fld("Child count", "a_children", { type: "number", min: 0, value: 0 }),
+      };
+      const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
+      const box = K.h("form", { class: "form-grid" },
+        [f.contact, f.team.wrap, f.day.wrap, f.houses.wrap, f.kids.wrap], note);
+      await UI.drawer({
+        title: "Assign a contact to this campaign",
+        body: box,
+        actions: [
+          { label: "Cancel", value: false, variant: "secondary" },
+          { label: "Save assignment", value: true, onClick: async () => {
+            if (!(Number(f.team.el.value) >= 1) || !(Number(f.day.el.value) >= 1)) {
+              note.textContent = "Team and day must be 1 or more."; note.hidden = false; return false;
+            }
+            K.formBusy(box, true);
+            const { error } = await supabaseClient.from("mmp_assignments").upsert({
+              campaign_id: cid, mmp_contact_id: contact.value,
+              team_no: Number(f.team.el.value), campaign_day: Number(f.day.el.value),
+              house_count: Number(f.houses.el.value) || 0, child_count: Number(f.kids.el.value) || 0,
+            }, { onConflict: "campaign_id,mmp_contact_id" });
+            K.formBusy(box, false);
+            if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+            UI.ok("Assigned.");
+            await load();
+            return true;
+          } },
+        ],
+      });
+    }
 
-    document.getElementById("filterCampaign").addEventListener("change", (e) => {
-      const opt = e.target.selectedOptions[0];
-      currentCampaignName = opt ? opt.textContent : "";
-      loadTable(e.target.value);
-    });
-
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      if (!currentCnicRows.length) return;
-      const headers = ["SR NO.", "TEAM NO.", "DAY", "NAME", "CNIC", "PHONE", "HOUSES", "CHILDREN"];
-      const rows = currentCnicRows.map((r, i) => [
-        i + 1, r.team_no, r.campaign_day, r.mmp_contacts.full_name, r.mmp_contacts.cnic ?? "",
-        r.mmp_contacts.phone ?? "", r.house_count, r.child_count,
-      ]);
-      exportSheetToExcel(`CNIC_List_${currentCampaignName.replace(/\s+/g, "_")}.xlsx`, "CNIC List", headers, rows);
-    });
-
-    async function loadTable(campaignId) {
-      const tbody = document.querySelector("#table tbody");
-      if (!campaignId) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Select a campaign above.</td></tr>`;
-        return;
-      }
-      const { data, error } = await supabaseClient
-        .from("mmp_assignments")
-        .select("team_no, campaign_day, house_count, child_count, mmp_contacts(full_name, cnic, phone)")
-        .eq("campaign_id", campaignId)
-        .order("team_no").order("campaign_day");
-      if (error) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${error.message}</td></tr>`;
-        return;
-      }
-      if (!data.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No contacts assigned to this campaign yet.</td></tr>`;
-        currentCnicRows = [];
-        return;
-      }
-      currentCnicRows = data;
-      tbody.innerHTML = data.map(r => `
-        <tr><td>${r.team_no}</td><td>${r.campaign_day}</td><td>${r.mmp_contacts.full_name}</td>
-        <td>${r.mmp_contacts.cnic ?? "—"}</td><td>${r.mmp_contacts.phone ?? "—"}</td>
-        <td>${r.house_count}</td><td>${r.child_count}</td></tr>
-      `).join("");
+    function exportXls() {
+      const rows = visible();
+      if (!rows.length) return UI.bad("Nothing to export.");
+      exportSheetToExcel(`CNIC_List_${(CAMP && CAMP.name || "").replace(/\s+/g, "_")}.xlsx`, "CNIC List",
+        ["SR NO.", "TEAM NO.", "DAY", "NAME", "CNIC", "PHONE", "HOUSES", "CHILDREN"],
+        rows.map((r, i) => [i + 1, r.team_no, r.campaign_day, r.mmp_contacts.full_name, r.mmp_contacts.cnic ?? "", r.mmp_contacts.phone ?? "", r.house_count, r.child_count]));
     }
   </script>
 </body>

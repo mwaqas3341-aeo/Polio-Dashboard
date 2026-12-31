@@ -3,55 +3,68 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Calculation formulas — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
-<style>
-  .frow { display:grid; grid-template-columns:repeat(auto-fit,minmax(14rem,1fr)); gap:.8rem; margin:.6rem 0; }
-  .fcard { border:1px solid #cfd6dd; border-radius:10px; padding:.8rem; margin:.8rem 0; }
-  .fcard h3 { margin:.1rem 0 .3rem; } .blue h3 { color:#1d5fbf; } .red h3 { color:#b3261e; }
-  .res { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.6rem; margin-top:.6rem; } .res div { background:#f3f6f9; border-radius:8px; padding:.6rem; text-align:center; } .res b { display:block; font-size:1.4rem; }
-</style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/formulas.css?v=20261101a"></head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>Calculation formulas</h1></div>
-      <p class="muted">These formulas decide how many vaccine doses and how many Blue and Red Vitamin A capsules each team needs. Every team's Operational Plan uses them automatically. Only an administrator or the UCMO can change them.</p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-      <div class="card">
-        <div class="form-grid"><div><label>Union council</label><select id="ucSel"></select></div></div>
-        <div id="roleNote" class="muted" style="margin-top:.4rem"></div>
+      <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Calculation settings</h1>
+        <p class="ds-sub">Vaccine doses and Vitamin A capsules for this union council.</p>
+      </div>
+    </div>
+      
+      <div class="ds-toolbar">
+        <div class="ds-field"><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
+      </div>
+      <div id="roleNote" class="ds-muted" style="margin-bottom:var(--sp-3);"></div>
 
-        <div class="fcard"><h3>Polio vaccine</h3>
-          <div class="frow"><div><label>Doses needed per child</label><input type="number" step="0.001" min="0.001" max="10" id="f_dose"></div></div>
-          <p class="muted">Vaccine doses required = total children × this number (1.11 includes the usual wastage).</p></div>
-
-        <div class="fcard blue"><h3>Blue capsules</h3>
-          <div class="frow"><div><label>Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_bluen"></div>
-          <div><label>Counted for</label><select id="f_blueb"></select></div></div></div>
-
-        <div class="fcard red"><h3>Red capsules</h3>
-          <div class="frow"><div><label>Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_redn"></div>
-          <div><label>Counted for</label><select id="f_redb"></select></div></div></div>
-
-        <p class="muted">Capsules are worked out only for campaigns where Vitamin A capsules are marked <b>Yes</b>. A fraction is always rounded up. “Children 1–5 years” means household children aged 1 to 5 plus school and MMP children; “under 1 year” is the household under-1 figure of the plan.</p>
-        <div class="error-text" id="fErr" style="display:none"></div>
-        <button class="btn" id="saveF">Save formulas</button> <span id="fOk" class="muted"></span>
+      <div class="ds-card">
+        <div class="ds-card-head"><h2>Polio vaccine</h2></div>
+        <div class="frow"><div><label for="f_dose">Doses needed per child</label><input type="number" step="0.001" min="0.001" max="10" id="f_dose"></div></div>
+        <p class="ds-muted">The UC's vaccine and Vitamin A rule.</p>
       </div>
 
-      <div class="card"><h2>Try it</h2>
-        <p class="muted">Type example numbers to see what the formulas above give (nothing is saved).</p>
-        <div class="frow"><div><label>Children under 1 year</label><input type="number" min="0" id="t_u1" value="20"></div><div><label>Household children 1–5 years</label><input type="number" min="0" id="t_hh" value="150"></div>
-          <div><label>School children</label><input type="number" min="0" id="t_sc" value="30"></div><div><label>MMP children</label><input type="number" min="0" id="t_mmp" value="10"></div></div>
+      <div class="ds-card">
+        <div class="ds-card-head"><h2>Blue capsules</h2></div>
+        <div class="frow"><div><label for="f_bluen">Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_bluen"></div>
+        <div><label for="f_blueb">Counted for</label><select id="f_blueb" aria-label="Blue capsule formula"></select></div></div>
+      </div>
+
+      <div class="ds-card">
+        <div class="ds-card-head"><h2>Red capsules</h2></div>
+        <div class="frow"><div><label for="f_redn">Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_redn"></div>
+        <div><label for="f_redb">Counted for</label><select id="f_redb" aria-label="Red capsule formula"></select></div></div>
+      </div>
+
+      <div class="error-text" id="fErr" style="display:none"></div>
+      <div class="ds-actions" style="margin:var(--sp-3) 0 var(--sp-5);">
+        <button class="ds-btn ds-btn--primary" id="saveF">Save formulas</button> <span id="fOk" class="ds-muted"></span>
+      </div>
+
+      <div class="ds-card">
+        <div class="ds-card-head"><h2>Try it</h2></div>
+        <div class="frow"><div><label for="t_u1">Children under 1 year</label><input type="number" min="0" id="t_u1" value="20"></div><div><label for="t_hh">Household children 1–5 years</label><input type="number" min="0" id="t_hh" value="150"></div>
+          <div><label for="t_sc">School children</label><input type="number" min="0" id="t_sc" value="30"></div><div><label for="t_mmp">MMP children</label><input type="number" min="0" id="t_mmp" value="10"></div></div>
         <div class="res"><div><b id="r_total">0</b>Total children</div><div><b id="r_dose">0</b>Vaccine doses</div><div><b id="r_blue" style="color:#1d5fbf">0</b>Blue capsules</div><div><b id="r_red" style="color:#b3261e">0</b>Red capsules</div></div>
       </div>
-    </main>
+    
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const BASES = { under_1: "Children under 1 year", age_1_5: "Children 1–5 years (household + school + MMP)", all_children: "All children" };
@@ -85,7 +98,7 @@
       if (!v.uc_id) return fail("Choose a union council.");
       if (!(v.doses_per_child > 0 && v.doses_per_child <= 10)) return fail("Doses per child must be more than 0 and at most 10.");
       if (!(v.blue_per_child >= 0 && v.blue_per_child <= 10) || !(v.red_per_child >= 0 && v.red_per_child <= 10)) return fail("Capsules per child must be between 0 and 10.");
-      if (!confirm("Save these formulas? Open campaigns of this union council will be recalculated (closed campaigns are not changed).")) return;
+      if (!await UI.confirm("Save these formulas? Open campaigns of this union council will be recalculated (closed campaigns are not changed).")) return;
       $("saveF").disabled = true;
       const { error } = await supabaseClient.from("calc_formulas").upsert({ ...v, updated_at: new Date().toISOString() }, { onConflict: "uc_id" });
       $("saveF").disabled = false; if (error) return fail(error.message); $("fOk").textContent = "Saved ✓ — plans recalculated.";

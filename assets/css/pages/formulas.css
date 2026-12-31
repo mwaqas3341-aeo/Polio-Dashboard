@@ -1,0 +1,6 @@
+/* formulas.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.frow { display:grid; grid-template-columns:repeat(auto-fit,minmax(14rem,1fr)); gap:.8rem; margin:.6rem 0; }
+.fcard { border:1px solid #cfd6dd; border-radius:10px; padding:.8rem; margin:.8rem 0; }
+.fcard h3 { margin:.1rem 0 .3rem; } .blue h3 { color:#1d5fbf; } .red h3 { color:#b3261e; }
+.res { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.6rem; margin-top:.6rem; } .res div { background:#f3f6f9; border-radius:8px; padding:.6rem; text-align:center; } .res b { display:block; font-size:1.4rem; }

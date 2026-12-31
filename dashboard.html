@@ -3,106 +3,207 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dashboard — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261014h">
+<title>Today — Polio Campaign Dashboard</title>
+<link rel="stylesheet" href="assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar">
-        <h1>Dashboard</h1>
-        <div class="who" id="whoText"></div>
-      </div>
-
-      <div class="kpi-row" id="kpiRow">
-        <div class="kpi"><div class="value">—</div><div class="label">Active campaigns</div></div>
-        <div class="kpi"><div class="value">—</div><div class="label">Teams</div></div>
-        <div class="kpi"><div class="value">—</div><div class="label">Households registered</div></div>
-        <div class="kpi attention"><div class="value">—</div><div class="label">Missed children (uncovered)</div></div>
-      </div>
-
-
-      <div class="section-title"><i class="bi bi-grid-3x3-gap-fill"></i> Modules <div class="title-line"></div></div>
-      <div class="mod-grid" id="modGrid"></div>
-
-      <div class="section-title"><i class="bi bi-flag-fill"></i> Campaigns <div class="title-line"></div></div>
-      <div class="card">
-        <div class="table-wrap">
-          <table id="campaignsTable">
-            <thead><tr><th>Name</th><th>Type</th><th>Dates</th><th>Status</th><th></th></tr></thead>
-            <tbody><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
-          </table>
+    <div class="ds-main">
+      <div class="ds-main-body">
+        <div class="ds-pagehead">
+          <div class="ds-titles">
+            <h1 id="helloTitle">Today</h1>
+            <p id="subTitle">What needs doing for the current campaign.</p>
+          </div>
+          <div class="ds-actions">
+            <button class="ds-btn ds-btn--primary" id="startBtn"><i class="bi bi-play-fill"></i> <span id="startTxt">Start today's work</span></button>
+            <a class="ds-btn ds-btn--ghost ds-btn--sm" href="pages/change-password.html">Change password</a>
+          </div>
         </div>
+
+        <div id="flowMount"></div>
+
+        <div class="ds-section">What needs doing <span class="ds-section-sub" id="todoSub"></span></div>
+        <div class="ds-stats" id="todoCards"></div>
+
+        <div class="ds-section">Campaigns</div>
+        <section class="ds-card ds-card--flush">
+          <div class="ds-table-wrap ds-table-wrap--flush" id="campaignsWrap"></div>
+        </section>
       </div>
-    </main>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/config.js?v=20261014h"></script>
-  <script src="assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="assets/js/nav.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="assets/js/config.js?v=20261101a"></script>
+  <script src="assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="assets/js/password.js?v=20261101a"></script>
+  <script src="assets/js/nav.js?v=20261101a"></script>
+  <script src="assets/js/ui.js?v=20261101a"></script>
+  <script src="assets/js/kit.js?v=20261101a"></script>
+  <script src="assets/js/context.js?v=20261101a"></script>
+  <script src="assets/js/validators.js?v=20261101a"></script>
   <script>
+    const E = UI.esc;
+    let ME = null, CAMP = null;
+
     (async () => {
       const session = await requireAuth();
       if (!session) return;
       renderSidebar("dashboard.html");
-      const DESC = { campaign: "Campaign details, dates, days and daily operations", staff: "UCMOs, Area Incharges, teams, drivers, CNICs and staff documents", plan: "Microplans, operational plans, maps, school lists, targets and supervision" };
-      document.getElementById("modGrid").innerHTML = NAV_GROUPS.map(g => `<div class="module-card m-${g.key}"><i class="bi ${g.icon} mc-icon"></i><div class="mc-title">${g.label}</div><div class="mc-desc">${DESC[g.key]}</div>
-        <div class="mc-links">${g.links.map(l => `<a href="${l.href}" ${l.gate ? 'data-gate="1"' : ""}><i class="bi ${l.icon}"></i>${l.label}</a>`).join("")}</div></div>`).join("") +
-        `<div class="module-card m-micro"><i class="bi bi-file-earmark-pdf mc-icon"></i><div class="mc-title">Download Micro Plan</div><div class="mc-desc">AIC summaries, area maps, team micro plans and route maps (full-page landscape) — all AICs in one PDF, or one AIC at a time</div>
-          <div class="mc-links"><a href="pages/download-micro-plan.html" data-gate="1"><i class="bi bi-download"></i>Download Micro Plan</a></div></div>`;
-      applyPlanGate(document.getElementById("modGrid")).then(g => { if (g && !g.open) document.getElementById("modGrid").insertAdjacentHTML("beforebegin", `<div class="card" style="border-left:5px solid var(--warn)"><b>Plan Management is locked until the plan questionnaire is answered.</b> <span class="muted">${g.capsOk ? "Capsule question done." : "Capsule question not answered."} Teams answered: ${g.done} of ${g.total}.</span> <a class="btn small" href="pages/plan-setup.html">Open the questionnaire</a></div>`); });
-
       const profile = await loadCurrentProfile();
-      if (!profile) {
-        window.location.href = "setup-profile.html";
-        return;
-      }
-      document.getElementById("whoText").textContent = `${profile.full_name} · ${profile.role}`;
+      if (!profile) { window.location.href = "setup-profile.html"; return; }
+      ME = profile;
 
-      await loadKpis();
-      await loadCampaigns();
+      const ctx = PDC.init();
+      const rows = await PDC.campaigns(true);
+      CAMP = rows.find(c => c.id === ctx.campaignId) || null;
+
+      const first = String(profile.full_name || "").trim().split(/\s+/)[0] || "";
+      document.getElementById("helloTitle").textContent = first ? `Hello, ${first}` : "Today";
+      paintSub();
+      PDC.onChange(async (s) => {
+        CAMP = rows.find(c => c.id === s.campaignId) || null;
+        paintSub();
+        await loadTodo();
+        await loadCampaigns();
+      });
+      await Promise.all([loadTodo(), loadCampaigns()]);
     })();
 
-    async function loadKpis() {
-      const [{ count: campaignCount }, { count: teamCount }, { count: houseCount }, { count: missedCount }] = await Promise.all([
-        supabaseClient.from("campaigns").select("*", { count: "exact", head: true }).eq("status", "active"),
-        supabaseClient.from("teams").select("*", { count: "exact", head: true }),
-        supabaseClient.from("households").select("*", { count: "exact", head: true }),
-        supabaseClient.from("missed_children").select("*", { count: "exact", head: true }).eq("covered_this_round", false),
-      ]);
-      const values = document.querySelectorAll("#kpiRow .value");
-      values[0].textContent = campaignCount ?? 0;
-      values[1].textContent = teamCount ?? 0;
-      values[2].textContent = houseCount ?? 0;
-      values[3].textContent = missedCount ?? 0;
+    function paintSub() {
+      const el = document.getElementById("subTitle");
+      if (!CAMP) { el.textContent = "No campaign yet — create one in Campaigns to get started."; delete el.dataset.base; return; }
+      const nDays = Math.min(Math.max(parseInt(CAMP.total_days) || 3, 1), 7);
+      const day = PDC.get().day || 1;
+      const phase = CAMP.status === "closed" ? "closed" : CAMP.status === "planning" ? "planning" : `campaign day ${Math.min(day, nDays)} of ${nDays}`;
+      el.dataset.base = `${CAMP.name} — ${phase}` + (CAMP.start_date ? ` · starts ${CAMP.start_date}` : "");
+      el.textContent = el.dataset.base;
+    }
+
+    async function loadTodo() {
+      const host = document.getElementById("todoCards");
+      if (!CAMP) { host.innerHTML = ""; document.getElementById("todoSub").textContent = ""; return; }
+      host.innerHTML = `<div class="ds-stat ds-stat--muted ds-stat--loading">${UI.skeleton(2)}</div>`;
+      try {
+        const db = supabaseClient;
+        const day = PDC.get().day || 1;
+        const isAic = ME.role === "aic";
+
+        // teams (AIC: only their own area)
+        let teamsQ = db.from("teams").select("id, team_no, aic_staff_id").eq("uc_id", CAMP.uc_id || ME.uc_id);
+        if (isAic && ME.staff_id) teamsQ = teamsQ.eq("aic_staff_id", ME.staff_id);
+        const [{ data: teams }, { data: reports }, { data: plans }, { count: missedOpen }, gate] = await Promise.all([
+          teamsQ,
+          db.from("daily_reports").select("team_no, campaign_day, is_catchup").eq("campaign_id", CAMP.id).eq("campaign_day", day).eq("is_catchup", false),
+          db.from("operational_plans").select("team_id, campaign_day, status").eq("campaign_id", CAMP.id),
+          db.from("missed_children").select("*", { count: "exact", head: true }).eq("campaign_id", CAMP.id).eq("status", "missed"),
+          PS.gate(),
+        ]);
+        const teamCount = (teams || []).length;
+        const reported = new Set((reports || []).map(r => r.team_no)).size;
+        const drafts = (plans || []).filter(p => p.status !== "submitted").length;
+        const submitted = (plans || []).filter(p => p.status === "submitted").length;
+
+        const cards = [];
+
+        if (CAMP.status === "planning") {
+          if (gate && gate.total)
+            cards.push(K.stat({ label: "Questionnaire", value: `${gate.done} / ${gate.total}`, note: gate.open ? "All teams confirmed" : "Teams still to confirm", tone: gate.open ? "ok" : "warn", href: PDC.href("pages/plan-setup.html") }));
+          cards.push(K.stat({ label: "Operational plans", value: `${submitted} / ${teamCount * Math.max(1, Math.min(parseInt(CAMP.total_days) || 3, 7))}`, note: drafts ? `${drafts} still draft` : "team-days submitted", tone: drafts ? "warn" : "ok", href: PDC.href("pages/operational-plan.html") }));
+          cards.push(K.stat({ label: "Team targets", value: "→", note: "Set or review targets", href: PDC.href("pages/team-targets.html") }));
+        } else {
+          cards.push(K.stat({
+            label: `Reports for day ${day}`,
+            value: teamCount ? `${reported} / ${teamCount}` : "—",
+            note: reported >= teamCount && teamCount ? "Every team reported" : `${teamCount - reported} team(s) still to report`,
+            tone: reported >= teamCount && teamCount ? "ok" : "warn",
+            href: PDC.href("pages/reporting.html", { day }),
+          }));
+          cards.push(K.stat({ label: "Missed children open", value: missedOpen ?? 0, note: "Still to be covered", tone: (missedOpen || 0) > 0 ? "warn" : "ok", href: PDC.href("pages/missed-children.html") }));
+          cards.push(K.stat({ label: "2B form", value: "→", note: "What the UCMO sees", href: PDC.href("pages/report-2b.html") }));
+        }
+        if (isAic && teamCount === 0)
+          cards.push(K.stat({ label: "Your teams", value: "0", note: "Ask your UCMO to add your teams in Staff", tone: "bad", href: PDC.href("pages/staff.html") }));
+
+        host.innerHTML = "";
+        cards.forEach(c => host.appendChild(c));
+        setStartAction({ CAMP, gate, reported, teamCount, day, missedOpen, submitted, isAic });
+        document.getElementById("todoSub").textContent = `${CAMP.name} · day ${Math.min(day, Math.max(parseInt(CAMP.total_days) || 3, 1))}`;
+      } catch (err) {
+        host.innerHTML = UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load what is outstanding", text: (UI.error(err).title || "") + " — refresh to try again." });
+      }
+    }
+
+    /** The single next thing to do, so nobody has to work out where to click (UI-UX-PLAN.md §4.1). */
+    function setStartAction(x) {
+      const btn = document.getElementById("startBtn"), txt = document.getElementById("startTxt");
+      if (!btn) return;
+      if (!x.CAMP) { txt.textContent = "Create the first campaign"; btn.onclick = () => location.href = "pages/campaigns.html"; return; }
+      const nDays = Math.max(1, Math.min(parseInt(x.CAMP.total_days) || 3, 7));
+      let label, href, why;
+      if (x.CAMP.status === "closed") {
+        label = "Review the closed campaign"; href = PDC.href("pages/area-summary.html"); why = "Nothing left to enter.";
+      } else if (x.CAMP.status === "planning") {
+        if (x.gate && x.gate.total && !x.gate.open) {
+          label = "Finish the plan questionnaire"; href = PDC.href("pages/plan-setup.html");
+          why = `${x.gate.total - x.gate.done} team(s) still to confirm.`;
+        } else if (x.submitted < x.teamCount * nDays) {
+          label = "Fill the operational plans"; href = PDC.href("pages/operational-plan.html");
+          why = `${x.teamCount * nDays - x.submitted} team-day(s) still in draft.`;
+        } else {
+          label = "Check the team targets"; href = PDC.href("pages/team-targets.html"); why = "Everything else in planning is done.";
+        }
+      } else {
+        if (x.teamCount && x.reported < x.teamCount) {
+          label = `Enter day ${x.day} reports`; href = PDC.href("pages/reporting.html", { day: x.day });
+          why = `${x.teamCount - x.reported} of ${x.teamCount} teams still to report.`;
+        } else if ((x.missedOpen || 0) > 0) {
+          label = "Cover the missed children"; href = PDC.href("pages/missed-children.html");
+          why = `${x.missedOpen} child(ren) still missed.`;
+        } else if (x.teamCount && x.reported >= x.teamCount) {
+          label = "Send the 2B form"; href = PDC.href("pages/report-2b.html"); why = "Every team has reported.";
+        } else {
+          label = "Open reporting"; href = PDC.href("pages/reporting.html", { day: x.day }); why = "";
+        }
+      }
+      txt.textContent = label;
+      btn.title = why;
+      btn.onclick = () => { location.href = href; };
+      const sub = document.getElementById("subTitle");
+      if (sub && sub.dataset.base) sub.textContent = sub.dataset.base + (why ? ` · ${why}` : "");
     }
 
     async function loadCampaigns() {
+      const host = document.getElementById("campaignsWrap");
       const { data, error } = await supabaseClient
         .from("campaigns")
-        .select("id, name, campaign_type, start_date, end_date, status")
+        .select("id, name, campaign_type, start_date, end_date, status, total_days")
         .order("start_date", { ascending: false });
-
-      const tbody = document.querySelector("#campaignsTable tbody");
-      if (error) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Couldn't load campaigns: ${error.message}</td></tr>`;
+      if (error) { host.innerHTML = UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load campaigns", text: UI.error(error).title }); return; }
+      if (!data || !data.length) {
+        host.innerHTML = UI.empty({ icon: "bi-flag", title: "No campaigns yet", text: "Create the first campaign to start planning.", action: `<a class="ds-btn" href="pages/campaigns.html">New campaign</a>` });
         return;
       }
-      if (!data.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No campaigns yet. <a href="pages/campaigns.html">Create the first one</a>.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = data.map(c => `
-        <tr>
-          <td>${c.name}</td>
-          <td>${c.campaign_type}</td>
-          <td>${c.start_date} → ${c.end_date}</td>
-          <td><span class="badge ${c.status === 'active' ? 'ok' : c.status === 'closed' ? 'problem' : 'attention'}">${c.status}</span></td>
-          <td><a href="pages/team-targets.html?campaign=${c.id}">Set targets</a></td>
-        </tr>
-      `).join("");
+      const tone = (s) => s === "active" ? "ok" : s === "closed" ? "" : s === "completed" ? "info" : "warn";
+      host.innerHTML = "";
+      host.appendChild(K.table({
+        columns: [
+          { key: "name", label: "Name" },
+          { key: "campaign_type", label: "Type" },
+          { key: "start_date", label: "Dates", render: r => `${E(r.start_date || "")} → ${E(r.end_date || "")}` },
+          { label: "Days", num: true, render: r => r.total_days ?? "—" },
+          { label: "Status", render: r => K.pill(r.status === "completed" ? "awaiting missed" : (r.status || ""), tone(r.status)) },
+          { label: "", render: r => {
+              const a = K.h("a", { href: `pages/team-targets.html?campaign=${encodeURIComponent(r.id)}`, class: "ds-btn ds-btn--ghost ds-btn--sm" }, "Targets");
+              return a;
+            } },
+        ],
+        rows: data,
+        onRowClick: (r) => { PDC.set({ campaignId: r.id }); },
+      }));
     }
   </script>
 </body>

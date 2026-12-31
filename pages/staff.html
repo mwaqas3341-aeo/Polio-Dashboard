@@ -3,92 +3,76 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Staff — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
-<style>
-  .hdr { display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-end; }
-  .hdr > div { min-width:14rem; flex:1; }
-  .board .ucmo { border:2px solid #1a7f5a; border-radius:var(--radius); padding:.8rem 1rem; background:#f2faf6; }
-  .big { font-size:1.05rem; font-weight:600; }
-  .bar { height:.5rem; background:#e3e8e6; border-radius:99px; overflow:hidden; margin:.2rem 0 .5rem; } .bar i { display:block; height:100%; background:#1a7f5a; }
-  .aic { border:1px solid var(--line); border-radius:var(--radius); margin:.7rem 0; padding:.7rem .9rem; background:#fff; }
-  .aic.empty { background:#fafafa; border-style:dashed; display:flex; justify-content:space-between; align-items:center; color:#666; }
-  .team { border-top:1px dashed var(--line); padding:.5rem 0; }
-  .cnicpics { display:inline-flex; gap:6px; flex-wrap:wrap; vertical-align:middle; margin:.25rem 0; }
-  .cnicpics img { height:74px; border:1px solid #9aa5a0; border-radius:5px; cursor:zoom-in; background:#fff; }
-  #cnicBox { position:fixed; inset:0; background:rgba(15,23,42,.8); z-index:2000; display:none; align-items:center; justify-content:center; padding:14px; }
-  #cnicBox .inner { background:#fff; border-radius:14px; max-width:1100px; width:100%; max-height:94vh; overflow:auto; padding:14px 16px; }
-  #cnicBox .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; } #cnicBox .pair img { width:100%; border:1px solid #9aa5a0; border-radius:8px; }
-  @media (max-width:700px) { #cnicBox .pair { grid-template-columns:1fr; } }
-  .team .slots { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-top:.3rem; }
-  @media (max-width:640px) { .team .slots { grid-template-columns:1fr; } }
-  .slot { border:1px solid var(--line); border-radius:8px; padding:.45rem .6rem; background:#fbfcfc; font-size:.92rem; }
-  .slot.free { border-style:dashed; color:#777; display:flex; justify-content:space-between; align-items:center; }
-  .tag { display:inline-block; padding:.1rem .5rem; border-radius:99px; font-size:.75rem; background:#e8efed; margin-left:.3rem; }
-  .btn.small { padding:.25rem .65rem; font-size:.85rem; } .btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }
-  .overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); overflow:auto; padding:1rem; z-index:50; }
-  .panel { background:#fff; max-width:760px; margin:0 auto; padding:1rem 1.2rem 1.4rem; border-radius:12px; }
-  .panel h2 { margin-top:0; }
-  .sect { border:1px solid var(--line); border-radius:var(--radius); padding:.8rem; margin-top:.9rem; background:#fbfcfc; }
-  .sect h3 { margin:0 0 .5rem; font-size:1rem; }
-  .chips span { display:inline-block; margin:.15rem .3rem .15rem 0; padding:.15rem .55rem; border-radius:999px; font-size:.8rem; background:#eee; }
-  .chips .good { background:#dff3e8; color:#14633f; } .chips .bad { background:#fde2e1; color:#9b1c1c; } .chips .na { background:#eef0f2; color:#555; }
-  .types { display:flex; gap:.6rem; flex-wrap:wrap; } .types button { flex:1; min-width:6rem; padding:.7rem; border:2px solid var(--line); border-radius:10px; background:#fff; cursor:pointer; font-size:1rem; }
-  .types button.sel { border-color:#1a7f5a; background:#e6f5ee; font-weight:600; }
-  .numgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(3rem,1fr)); gap:.3rem; }
-  .numgrid button { padding:.4rem 0; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
-  .numgrid button.taken { background:#f1d6d6; color:#888; cursor:not-allowed; text-decoration:line-through; } .numgrid button.sel { background:#1a7f5a; color:#fff; }
-  .docbox { display:inline-block; vertical-align:top; margin:.4rem 1rem .4rem 0; min-width:15rem; }
-  .docbox img { max-width:100%; width:85.6mm; height:auto; border:1px solid #999; border-radius:3mm; display:block; margin:.3rem 0; }
-  .radios label { display:block; font-weight:normal; margin:.25rem 0; }
-  details.more { margin-top:.6rem; } details.more summary { cursor:pointer; color:#1a7f5a; }
-</style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/staff.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
-    <div class="topbar"><h1>Staff</h1><a class="btn secondary" href="pdf-downloads.html" style="margin-left:auto"><i class="bi bi-file-earmark-pdf"></i> Staff PDF downloads (CNIC lists)</a></div>
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
-    <div class="card">
-      <div class="hdr">
-        <div><label>Union council</label><select id="ucSel"></select></div>
-        <div><label>Working in campaign</label><select id="campSel"></select></div>
+    <div class="ds-pagehead">
+      <div class="ds-titles"><h1>Staff</h1></div>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--secondary" id="collapseAll"><i class="bi bi-arrows-collapse"></i> Collapse all</button>
+        <button class="ds-btn ds-btn--secondary" id="expandAll"><i class="bi bi-arrows-expand"></i> Expand all</button>
+        <a class="ds-btn ds-btn--secondary" href="pdf-downloads.html"><i class="bi bi-file-earmark-pdf"></i> Staff PDF downloads</a>
       </div>
-      <p class="muted" style="margin:.6rem 0 0;">Staff, Area Incharges and teams stay in the system from one campaign to the next. When a new campaign starts, everyone carries over — just change what is different.</p>
     </div>
 
-    <div class="board" id="board"><div class="card"><p class="muted">Loading…</p></div></div>
-
-    <div class="card">
-      <details id="waitBox"><summary class="big">People not on a team (waiting list, left, replaced)</summary><div id="waitList" class="muted" style="margin-top:.6rem;">Loading…</div></details>
+    <div class="ds-toolbar">
+      <div class="ds-field"><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
     </div>
-    <div class="card">
-      <details id="findBox"><summary class="big">Find any staff member</summary>
-        <div class="form-grid" style="margin-top:.6rem;">
-          <div><label>Type</label><select id="fDes"><option value="">All</option><option value="ucmo">UCMO</option><option value="aic">Area Incharge</option><option value="team_member">Team Member</option><option value="driver">Driver</option></select></div>
-          <div><label>Status</label><select id="fStatus"><option value="">All</option><option value="active">Active</option><option value="reserve">Reserve</option><option value="left_campaign">Left campaign</option><option value="replaced">Replaced</option><option value="transferred">Transferred</option><option value="inactive">Inactive</option></select></div>
-          <div><label>Name or CNIC</label><input id="fQ" placeholder="search"></div>
+
+    <div class="ds-tabs noprint" id="staffTabs" role="tablist">
+      <button type="button" role="tab" data-tab="board" aria-selected="true">Staff board</button>
+      <button type="button" role="tab" data-tab="waiting" aria-selected="false">Waiting list</button>
+      <button type="button" role="tab" data-tab="find" aria-selected="false">Find a person</button>
+    </div>
+
+    <div id="tab-board">
+      <div class="board" id="board"><div class="card" id="boardSkel"></div></div>
+    </div>
+
+    <div id="tab-waiting" style="display:none;">
+      <div class="card">
+        <div id="waitList" class="muted"></div>
+      </div>
+    </div>
+
+    <div id="tab-find" style="display:none;">
+      <div class="card">
+        <div class="form-grid">
+          <div><label for="fDes">Type</label><select id="fDes"><option value="">All</option><option value="ucmo">UCMO</option><option value="aic">Area Incharge</option><option value="team_member">Team Member</option></select></div>
+          <div><label for="fStatus">Status</label><select id="fStatus"><option value="">All</option><option value="active">Active</option><option value="reserve">Reserve</option><option value="left_campaign">Left campaign</option><option value="replaced">Replaced</option></select></div>
+          <div><label for="fQ">Name or CNIC</label><input id="fQ" placeholder="search"></div>
         </div>
         <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>CNIC</th><th>Cell</th><th>Team</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
         <button class="btn ghost small" id="prevP">‹ Previous</button> <span class="muted" id="pageInfo"></span> <button class="btn ghost small" id="nextP">Next ›</button>
-      </details>
+      </div>
     </div>
     <datalist id="bankList"></datalist>
-  </main>
-</div>
+  
+      </div>
+    </div>
+  </div>
 
 <div class="overlay" id="overlay"><div class="panel">
   <div style="display:flex;justify-content:space-between;align-items:center;"><h2 id="panelTitle"></h2><button class="btn ghost small" onclick="closePanel()">✕ Close</button></div>
   <div id="panelBody"></div>
 </div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../assets/js/config.js?v=20261014h"></script>
-<script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-<script src="../assets/js/nav.js?v=20261014h"></script>
-<script src="../assets/js/crud.js?v=20261014h"></script>
-<script src="../assets/js/validators.js?v=20261014h"></script>
-<script src="../assets/js/images.js?v=20261014h"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+<script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+<script src="../assets/js/crud.js?v=20261101a"></script>
+<script src="../assets/js/validators.js?v=20261101a"></script>
+<script src="../assets/js/images.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const PAGE = 15;
@@ -123,16 +107,35 @@ function cnicLine(s) {
 }
 const typeName = (t) => t ? (TEAM_TYPES.find(x => x[0] === t) || [, t])[1] : "Type not set";
 const ucId = () => $("ucSel").value;
-const campId = () => $("campSel").value || null;
+const campId = () => PDC.get().campaignId || null;   // the context bar owns the campaign
 function openPanel(title, html) { $("panelTitle").textContent = title; $("panelBody").innerHTML = html; $("overlay").style.display = "block"; document.body.style.overflow = "hidden"; $("overlay").scrollTop = 0; }
 function closePanel() { $("overlay").style.display = "none"; document.body.style.overflow = ""; ctx = null; }
 const errBox = () => `<div class="error-text" id="pErr" style="display:none;white-space:pre-line;"></div>`;
 const showErr = (e) => { const el = $("pErr"); el.textContent = friendly(e); el.style.display = "block"; el.scrollIntoView({ block: "nearest" }); };
 
+function wireTabs() {
+  const tabs = $("staffTabs");
+  tabs.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]"); if (!b) return;
+    const which = b.dataset.tab;
+    [...tabs.children].forEach(x => { const on = x === b; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
+    ["board", "waiting", "find"].forEach(t => { const el = $("tab-" + t); if (el) el.style.display = (t === which) ? "" : "none"; });
+    if (which === "waiting") loadWait();
+    if (which === "find") { if (typeof loadRows === "function") loadRows(); }
+  });
+  // Shift or the old chips may still call these
+  window.showStaffTab = (name) => { const b = document.querySelector(`#staffTabs button[data-tab="${name}"]`); if (b) b.click(); };
+}
+
+
 /* ---------- init ---------- */
 (async () => {
   const session = await requireAuth(); if (!session) return;
   renderSidebar("staff.html");
+      if ($("boardSkel")) $("boardSkel").innerHTML = UI.skeleton(4);
+      wireTabs();
+  $("collapseAll").onclick = () => setAllAics(true);
+  $("expandAll").onclick = () => setAllAics(false);
   { const { data: pr0 } = await supabaseClient.from("profiles").select("role").eq("id", session.user.id).maybeSingle(); ME = pr0?.role || null; }
   const [{ data: ucs }, { data: bk }, { data: camps }] = await Promise.all([
     supabaseClient.from("union_councils").select("id, name").order("name"),
@@ -141,10 +144,8 @@ const showErr = (e) => { const el = $("pErr"); el.textContent = friendly(e); el.
   banks = bk || [];
   $("bankList").innerHTML = banks.map(b => `<option value="${esc(bankLabel(b))}">`).join("");
   $("ucSel").innerHTML = (ucs || []).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("");
-  $("campSel").innerHTML = `<option value="">(none)</option>` + (camps || []).map(c => `<option value="${c.id}">${esc(c.name)}${c.status === "closed" ? " (closed)" : ""}</option>`).join("");
-  const cur = (camps || []).find(c => c.status !== "closed") || (camps || [])[0]; if (cur) $("campSel").value = cur.id;
   if (!(ucs || []).length) { $("board").innerHTML = `<div class="card"><p>No union council exists yet. Create a campaign first (Campaign Details) — that creates the union council.</p></div>`; return; }
-  $("ucSel").onchange = () => { page = 0; loadBoard(); loadRows(); $("waitBox").open = false; };
+  $("ucSel").onchange = () => { page = 0; loadBoard(); loadRows(); loadWait(); };
   await loadBoard(); loadRows();
 })();
 
@@ -172,11 +173,11 @@ async function deleteStaff(id, kind) {
   const label = kind === "aic" ? "Area Incharge" : "driver";
   if (kind === "aic") {
     const teams = B.teams.filter(t => t.aic_staff_id === id), drv = B.drivers.find(d => d.aic_staff_id === id);
-    if (teams.length) return alert(`${who.full_name} still has ${teams.length} team(s) (${teams.map(t => "Team " + t.team_no).join(", ")}).\n\nA team cannot be left without an Area Incharge. Delete the empty teams, or move them to another Area Incharge first, then delete this Area Incharge.`);
-    if (drv) { if (!confirm(`${who.full_name} has the driver ${drv.full_name}. Deleting the Area Incharge will also delete this driver.\n\nDelete both?`)) return; const r = await removeStaffRow(drv, "driver"); if (r) return alert(r); }
+    if (teams.length) return UI.bad(`${who.full_name} still has ${teams.length} team(s) (${teams.map(t => "Team " + t.team_no).join(", ")}).\n\nA team cannot be left without an Area Incharge. Delete the empty teams, or move them to another Area Incharge first, then delete this Area Incharge.`);
+    if (drv) { if (!await UI.confirm(`${who.full_name} has the driver ${drv.full_name}. Deleting the Area Incharge will also delete this driver.\n\nDelete both?`)) return; const r = await removeStaffRow(drv, "driver"); if (r) return UI.say(r); }
   }
-  if (!confirm(`Delete ${label} ${who.full_name} (CNIC ${who.cnic}) permanently?\n\nThis cannot be undone. The deletion is written to the audit log.`)) return;
-  const err = await removeStaffRow(who, label); if (err) return alert(err);
+  if (!await UI.confirm(`Delete ${label} ${who.full_name} (CNIC ${who.cnic}) permanently?\n\nThis cannot be undone. The deletion is written to the audit log.`)) return;
+  const err = await removeStaffRow(who, label); if (err) return UI.say(err);
   await loadBoard();
 }
 /* Remove stored files only when no other staff record still points at the same path (pictures can be shared by mistake). */
@@ -219,10 +220,10 @@ function renderBoard() {
     const drv = drivers.find(d => d.aic_staff_id === a.id), mine = teams.filter(t => t.aic_staff_id === a.id);
     const isCol = collapsedAics.has(a.id);
     h += `<div class="aic"><div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;">
-        <div><button class="btn small ghost" onclick="toggleAic('${a.id}')" title="Show or hide this Area Incharge's driver and teams">${isCol ? "▸" : "▾"}</button> <span class="tag">AIC ${n}</span> <span class="big">${esc(a.full_name)}</span> ${a.status !== "active" ? badge(a.status) : ""}<br><span class="muted">${esc([a.official_designation, a.department, a.place_of_posting].filter(Boolean).join(" · "))}</span><br><span class="muted">${esc(a.phone)} · ${cnicLine(a)}</span> ${cnicBox(a)}<br><span class="muted">${a.area_map_path ? `Area map ✓ <a href="#" onclick="viewAreaMap('${a.area_map_path}');return false;">View</a>` : `<b style="color:#9b1c1c">Area map missing</b>`}</span></div>
+        <div><button class="btn small ghost" onclick="toggleAic('${a.id}')" title="Show or hide this Area Incharge's driver and teams">${isCol ? "▸" : "▾"}</button> <span class="tag">AIC ${n}</span> <span class="big">${esc(a.full_name)}</span> ${a.status !== "active" ? badge(a.status) : ""}<br><span class="muted">${esc([a.official_designation, a.department, a.place_of_posting].filter(Boolean).join(" · "))}</span><br><span class="muted">${esc(a.phone)} · ${cnicLine(a)}</span> ${cnicBox(a)}<br><span class="muted">${a.area_map_path ? `Area map ✓ <a href="#" onclick="viewAreaMap('${esc(a.area_map_path)}');return false;">View</a>` : `<b style="color:#9b1c1c">Area map missing</b>`}</span></div>
         <div>${AICM ? "" : `<button class="btn small" onclick="openPerson({kind:'aic',aicNo:${n},staff:'${a.id}'})">Edit</button> `}<button class="btn small ghost" onclick="openTeamPicker('${a.id}')">+ Add team</button>
           ${AICM ? "" : `<button class="btn small ghost" style="color:#9b1c1c;" onclick="deleteStaff('${a.id}','aic')">Delete AIC</button>`}</div></div>
-      ${isCol ? `<p class="muted" style="margin:.4rem 0 0;">${mine.length} team(s)${drv ? " · driver " + esc(drv.full_name) : ""} — hidden. Press ▸ to show.</p>` : `
+      ${isCol ? `` : `
       <div style="margin-top:.3rem;">Driver: ${drv ? `<b>${esc(drv.full_name)}</b> <span class="muted">${esc(drv.father_name ? "s/o " + drv.father_name + " · " : "")}${esc(drv.phone || "")} · ${cnicLine(drv)}</span> ${cnicBox(drv)} <button class="btn small ghost" onclick="openPerson({kind:'driver',aic:'${a.id}',aicNo:${n},staff:'${drv.id}'})">Edit</button> <button class="btn small ghost" style="color:#9b1c1c;" onclick="deleteStaff('${drv.id}','driver')">Delete driver</button>`
         : `<span class="muted">none</span> <button class="btn small ghost" onclick="openPerson({kind:'driver',aic:'${a.id}',aicNo:${n}})">+ Add driver</button>`}</div>
       ${mine.map(teamHtml).join("") || `<p class="muted" style="margin:.5rem 0 0;">No teams yet — press “+ Add team”.</p>`}`}</div>`;
@@ -247,9 +248,9 @@ function teamHtml(t) {
 /* ---------- plan (how many AICs / teams) ---------- */
 function planFields(aics, teams) {
   return `<div class="sect"><h3>Your structure</h3><div class="form-grid">
-    <div><label>Total number of Area Incharges (1–20)</label><input type="number" id="p_aics" min="1" max="20" value="${aics ?? ""}"></div>
-    <div><label>Total number of teams</label><input type="number" id="p_teams" min="1" max="200" value="${teams ?? ""}"></div></div>
-    <p class="muted">These numbers create the empty AIC and team places you fill in next. You can change them later.</p></div>`;
+    <div><label for="p_aics">Total number of Area Incharges (1–20)</label><input type="number" id="p_aics" min="1" max="20" value="${aics ?? ""}"></div>
+    <div><label for="p_teams">Total number of teams</label><input type="number" id="p_teams" min="1" max="200" value="${teams ?? ""}"></div></div>
+    </div>`;
 }
 function readPlan(errs) {
   const a = Number($("p_aics").value), t = Number($("p_teams").value);
@@ -291,7 +292,7 @@ function renderTeamGrid(editing) {
   $("tmGrid").onclick = (e) => { const b = e.target.closest("button"); if (!b || b.classList.contains("taken") || b.disabled) return; const n = Number(b.dataset.n);
     if (selTeams.has(n)) selTeams.delete(n);
     else { const t = B.teams.find(x => x.team_no === n);
-      if (!t && !curType) return alert("First choose the team type (Fixed, Transit or Mobile) above, then tap the team number.");
+      if (!t && !curType) return UI.bad("First choose the team type (Fixed, Transit or Mobile) above, then tap the team number.");
       selTeams.set(n, { id: t?.id || null, type: t?.team_type || curType }); }
     b.classList.toggle("sel"); renderTeamTypes(); };
   renderTeamTypes(editing);
@@ -302,7 +303,7 @@ function renderTeamTypes(editing) {
   $("tmTypes").innerHTML = (own.length ? `<p class="muted">Already his/hers: ${own.join(", ")}</p>` : "") + chosen.map(n => { const v = selTeams.get(n);
     return `<div style="display:flex;gap:.6rem;align-items:center;margin:.25rem 0;"><b style="min-width:5.5rem;">Team ${n}</b>${v.id ? `<span class="muted">already exists (${typeName(v.type)})</span>`
       : `<select data-tn="${n}"><option value="">Choose type…</option>${TEAM_TYPES.map(t => `<option value="${t[0]}" ${v.type === t[0] ? "selected" : ""}>${t[1]}</option>`).join("")}</select>`}</div>`; }).join("")
-    + (chosen.length ? `<p class="muted">${chosen.length} team(s) chosen: ${chosen.join(", ")}</p>` : `<p class="muted">No team chosen yet — you can also add teams later from the AIC card.</p>`);
+    + (chosen.length ? `<p class="muted">${chosen.length} team(s) chosen: ${chosen.join(", ")}</p>` : ``);
   $("tmTypes").querySelectorAll("select[data-tn]").forEach(sel => sel.onchange = () => { selTeams.get(Number(sel.dataset.tn)).type = sel.value; });
 }
 async function assignTeams(aicId, uc) {
@@ -319,8 +320,7 @@ async function assignTeams(aicId, uc) {
 function openBulkTypes() {
   const rows = B.teams.filter(t => !t.team_type).sort((a, b) => a.team_no - b.team_no);
   const aicOf = (t) => B.aics.find(a => a.id === t.aic_staff_id);
-  openPanel("Set team types", `<p class="muted">Choose Fixed, Transit or Mobile for each team, then Save. Nothing is guessed — teams you leave blank stay "Type not set".</p>
-    <p><b>Quick fill (you can still change each row):</b> ${TEAM_TYPES.map(x => `<button class="btn small ghost" type="button" onclick="bulkFill('${x[0]}')">All ${x[1]}</button>`).join(" ")} <button class="btn small ghost" type="button" onclick="bulkFill('')">Clear</button></p>
+  openPanel("Set team types", `    <p><b>Quick fill (you can still change each row):</b> ${TEAM_TYPES.map(x => `<button class="btn small ghost" type="button" onclick="bulkFill('${esc(x[0])}')">All ${x[1]}</button>`).join(" ")} <button class="btn small ghost" type="button" onclick="bulkFill('')">Clear</button></p>
     <div class="table-wrap"><table class="mini"><thead><tr><th>Team</th><th>AIC</th>${TEAM_TYPES.map(x => `<th>${x[1]}</th>`).join("")}</tr></thead><tbody>
     ${rows.map(t => `<tr><td><b>${t.team_no}</b></td><td>${aicOf(t) ? "AIC " + aicOf(t).aic_no : "—"}</td>${TEAM_TYPES.map(x => `<td><input type="radio" name="bt_${t.id}" value="${x[0]}"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
     ${errBox()}<div style="margin-top:1rem;"><button class="btn" id="btSave">Save types</button> <button class="btn ghost" onclick="closePanel()">Cancel</button></div>`);
@@ -329,7 +329,7 @@ function openBulkTypes() {
     const chosen = rows.map(t => ({ t, v: document.querySelector(`input[name="bt_${t.id}"]:checked`)?.value })).filter(x => x.v);
     if (!chosen.length) throw new Error("Choose a type for at least one team");
     for (const x of chosen) { const { error } = await supabaseClient.from("teams").update({ team_type: x.v }).eq("id", x.t.id); if (error) throw new Error(`Team ${x.t.team_no}: ${friendly(error)}`); }
-    closePanel(); await loadBoard(); alert(`${chosen.length} team type(s) saved.`); } catch (e) { showErr(e); } };
+    closePanel(); await loadBoard(); UI.ok(`${chosen.length} team type(s) saved.`); } catch (e) { showErr(e); } };
 }
 function bulkFill(v) { (window._bulkRows || []).forEach(t => document.querySelectorAll(`input[name="bt_${t.id}"]`).forEach(r => r.checked = !!v && r.value === v)); }
 
@@ -340,47 +340,46 @@ function openTeamEdit(teamId) {
   openPanel(`Edit Team ${t.team_no}`, `<h3>1. Team type (Fixed, Transit or Mobile)</h3><div class="types" id="typeBtns">${TEAM_TYPES.map(x => `<button type="button" data-t="${x[0]}" class="${x[0] === t.team_type ? "sel" : ""}">${x[1]}</button>`).join("")}</div>
     <h3>2. Team number</h3><div class="numgrid" id="numGrid">${Array.from({ length: max }, (_, i) => i + 1).map(n => `<button type="button" data-n="${n}" class="${used.has(n) ? "taken" : ""} ${n === t.team_no ? "sel" : ""}">${n}</button>`).join("")}</div>
     <h3>Area Incharge</h3><select id="teamAic">${B.aics.filter(a => a.status === "active").map(a => `<option value="${a.id}" ${a.id === t.aic_staff_id ? "selected" : ""}>AIC ${a.aic_no} — ${esc(a.full_name)}</option>`).join("")}</select>
-    <p class="muted">If you give the team to another Area Incharge, its members move with it and the change is recorded in the history.</p>
-    ${errBox()}<div style="margin-top:1rem;"><button class="btn" id="teamSave">Save</button> <button class="btn ghost" id="teamDel">Delete this team</button></div>`);
+        ${errBox()}<div style="margin-top:1rem;"><button class="btn" id="teamSave">Save</button> <button class="btn ghost" id="teamDel">Delete this team</button></div>`);
   $("numGrid").onclick = (e) => { const b = e.target.closest("button"); if (!b || b.classList.contains("taken")) return; selNum = Number(b.dataset.n); $("numGrid").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); };
   $("typeBtns").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; selType = b.dataset.t; $("typeBtns").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); };
   $("teamSave").onclick = async () => { try {
     const aic = $("teamAic").value, moved = aic !== t.aic_staff_id && t.active.length;
-    if (moved && !confirm("The team's members will move to the new Area Incharge. Continue?")) return;
+    if (moved && !await UI.confirm("The team's members will move to the new Area Incharge. Continue?")) return;
     const { error } = await supabaseClient.rpc("update_team", { p_team: t.id, p_team_no: selNum, p_type: selType, p_aic: aic, p_campaign: campId() }); if (error) throw error;
     closePanel(); await loadBoard(); } catch (e) { showErr(e); } };
   $("teamDel").onclick = async () => { try {
     if (t.active.length) throw new Error("This team still has members — move or remove them first.");
     const { count } = await supabaseClient.from("team_members").select("id", { count: "exact", head: true }).eq("team_id", t.id);
     if (count) throw new Error("This team has history, so it cannot be deleted. You can leave it empty or change its number.");
-    if (!confirm(`Delete empty Team ${t.team_no}?`)) return;
+    if (!await UI.confirm(`Delete empty Team ${t.team_no}?`)) return;
     const { error } = await supabaseClient.from("teams").delete().eq("id", t.id); if (error) throw error; closePanel(); await loadBoard(); } catch (e) { showErr(e); } };
 }
 
 /* ---------- person form ---------- */
 function personFields(p) {
   return `<div class="form-grid">
-    <div><label>Name</label><input id="${p}_name"></div>
-    <div><label>Father name <span class="muted">(can be added later)</span></label><input id="${p}_father"></div>
-    <div><label>CNIC</label><input id="${p}_cnic" placeholder="XXXXX-XXXXXXX-X" inputmode="numeric" maxlength="15"></div>
-    <div><label>Cell number</label><input id="${p}_phone" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
-    <div><label>Payment wallet <span class="muted">(can be added later)</span></label><select id="${p}_wallet"><option value="">Select…</option>${WALLETS.map(w => `<option value="${w[0]}">${w[1]}</option>`).join("")}</select></div>
-    <div><label>Original designation (e.g. PST, LHS)</label><input id="${p}_odes"></div>
-    <div><label>Department (Health / Education / …)</label><input id="${p}_dept"></div>
-    <div><label>Place of posting</label><input id="${p}_post"></div>
-    <div id="${p}_payrow" style="display:none;"><label>Wallet number</label><input id="${p}_pay" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
+    <div><label for="${p}_name">Name</label><input id="${p}_name"></div>
+    <div><label for="${p}_father">Father name <span class="muted">(can be added later)</span></label><input id="${p}_father"></div>
+    <div><label for="${p}_cnic">CNIC</label><input id="${p}_cnic" placeholder="32202-1234567-1" inputmode="numeric" maxlength="15"></div>
+    <div><label for="${p}_phone">Cell number</label><input id="${p}_phone" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
+    <div><label for="${p}_wallet">Payment wallet <span class="muted">(can be added later)</span></label><select id="${p}_wallet"><option value="">Select…</option>${WALLETS.map(w => `<option value="${w[0]}">${w[1]}</option>`).join("")}</select></div>
+    <div><label for="${p}_odes">Original designation (e.g. PST, LHS)</label><input id="${p}_odes"></div>
+    <div><label for="${p}_dept">Department (Health / Education / …)</label><input id="${p}_dept"></div>
+    <div><label for="${p}_post">Place of posting</label><input id="${p}_post"></div>
+    <div id="${p}_payrow" style="display:none;"><label for="${p}_pay">Wallet number</label><input id="${p}_pay" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
   </div>
-  <label class="muted" style="display:block;margin:.4rem 0;"><input type="checkbox" id="${p}_same" checked> Wallet number is the same as the cell number</label>
+  <label class="muted" style="display:block;margin:.4rem 0;" for="${p}_same"><input type="checkbox" id="${p}_same" checked> Wallet number is the same as the cell number</label>
   <details class="more"><summary>Bank account (optional)</summary>
-    <div class="form-grid" style="margin-top:.5rem;"><div><label>Bank (type to search)</label><input id="${p}_bank" list="bankList" placeholder="e.g. HBL"></div>
-    <div><label>IBAN</label><input id="${p}_iban" placeholder="PK00XXXX0000000000000000" maxlength="29"></div></div>
+    <div class="form-grid" style="margin-top:.5rem;"><div><label for="${p}_bank">Bank (type to search)</label><input id="${p}_bank" list="bankList" placeholder="e.g. HBL"></div>
+    <div><label for="${p}_iban">IBAN</label><input id="${p}_iban" placeholder="PK00XXXX0000000000000000" maxlength="29"></div></div>
     <div class="chips" id="${p}_chips"></div></details>
   <div class="sect"><h3>CNIC pictures and expiry — can be added later</h3>
     <div class="form-grid">
-      <div><label>CNIC front picture</label><input type="file" id="${p}_ffile" accept="image/jpeg,image/png"><div class="muted" id="${p}_fst"></div><img id="${p}_fprev" alt="CNIC front" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
-      <div><label>CNIC back picture</label><input type="file" id="${p}_bfile" accept="image/jpeg,image/png"><div class="muted" id="${p}_bst"></div><img id="${p}_bprev" alt="CNIC back" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
-      <div><label>CNIC expiry date</label><input type="date" id="${p}_exp"></div></div>
-    <label class="muted" style="display:block;margin-top:.4rem;"><input type="checkbox" id="${p}_life"> Lifetime CNIC (no expiry date printed on it)</label></div>`;
+      <div><label for="${p}_ffile">CNIC front picture</label><input type="file" id="${p}_ffile" accept="image/jpeg,image/png"><div class="muted" id="${p}_fst"></div><img id="${p}_fprev" alt="CNIC front" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
+      <div><label for="${p}_bfile">CNIC back picture</label><input type="file" id="${p}_bfile" accept="image/jpeg,image/png"><div class="muted" id="${p}_bst"></div><img id="${p}_bprev" alt="CNIC back" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
+      <div><label for="${p}_exp">CNIC expiry date</label><input type="date" id="${p}_exp"></div></div>
+    <label class="muted" style="display:block;margin-top:.4rem;" for="${p}_life"><input type="checkbox" id="${p}_life"> Lifetime CNIC (no expiry date printed on it)</label></div>`;
 }
 /* Rotate button next to a picture input: rotates the newly chosen file (uploaded on Save), or — when nothing new is chosen — the picture already stored for this person */
 function rotBtn(input, img, st, kind) {
@@ -389,14 +388,14 @@ function rotBtn(input, img, st, kind) {
   b.onclick = async () => { b.disabled = true;
     try {
       if (input.files && input.files[0]) { const f = await ImgTools.rotateInput(input, 90); img.src = URL.createObjectURL(f); img.style.display = "block"; if (st) st.textContent = "New picture chosen — rotated ✓ (saved when you press Save)"; }
-      else if (input.dataset.existing) { if (!confirm("Rotate the stored picture 90° clockwise? It is saved immediately.")) { b.disabled = false; return; }
+      else if (input.dataset.existing) { if (!await UI.confirm("Rotate the stored picture 90° clockwise? It is saved immediately.")) { b.disabled = false; return; }
         await ImgTools.rotateStored(supabaseClient, "staff-documents", input.dataset.existing, 90); const u = await ImgTools.signed(supabaseClient, "staff-documents", input.dataset.existing); if (u) { img.src = u + (u.includes("?") ? "&" : "?") + "r=" + Date.now(); img.style.display = "block"; } if (st) st.textContent = "Stored picture rotated and saved ✓"; }
-      else alert("Choose a picture first.");
-    } catch (e) { alert("Could not rotate: " + (e.message || e)); }
+      else UI.bad("Choose a picture first.");
+    } catch (e) { UI.bad("Could not rotate: " + (e.message || e)); }
     b.disabled = false; };
 }
 function wirePerson(p) {
-  $(`${p}_cnic`).oninput = (e) => e.target.value = Validate.formatCnic(e.target.value);
+  if (typeof maskCnic === "function") maskCnic($(`${p}_cnic`)); else $(`${p}_cnic`).oninput = (e) => e.target.value = Validate.formatCnic(e.target.value);
   for (const f of ["phone", "pay"]) $(`${p}_${f}`).oninput = (e) => e.target.value = Validate.formatMobile(e.target.value);
   $(`${p}_same`).onchange = (e) => { $(`${p}_payrow`).style.display = e.target.checked ? "none" : "block"; };
   const upd = () => {
@@ -412,8 +411,8 @@ function wirePerson(p) {
   };
   for (const [side, f] of [["front", "f"], ["back", "b"]]) $(`${p}_${f}file`).onchange = (e) => {
     const file = e.target.files[0], prev = $(`${p}_${f}prev`); if (!file) { prev.style.display = "none"; return; }
-    if (!/^image\/(jpeg|png)$/.test(file.type)) { alert("Only JPG or PNG pictures are allowed."); e.target.value = ""; return; }
-    if (file.size > 6 * 1024 * 1024) { alert("The picture is bigger than 6 MB — please use a smaller photo."); e.target.value = ""; return; }
+    if (!/^image\/(jpeg|png)$/.test(file.type)) { UI.bad("Only JPG or PNG pictures are allowed."); e.target.value = ""; return; }
+    if (file.size > 6 * 1024 * 1024) { UI.bad("The picture is bigger than 6 MB — please use a smaller photo."); e.target.value = ""; return; }
     prev.src = URL.createObjectURL(file); prev.style.display = "block"; $(`${p}_${f}st`).textContent = "New picture chosen ✓"; };
   for (const f of ["f", "b"]) rotBtn($(`${p}_${f}file`), $(`${p}_${f}prev`), $(`${p}_${f}st`), "cnic");
   $(`${p}_life`).onchange = (e) => { $(`${p}_exp`).disabled = e.target.checked; if (e.target.checked) $(`${p}_exp`).value = ""; };
@@ -476,11 +475,11 @@ async function fillCnicPics() {
   const { data } = await supabaseClient.storage.from("staff-documents").createSignedUrls([...new Set(paths)], 1800);
   const url = new Map((data || []).map(d => [d.path, d.signedUrl]));
   els.forEach(e => { const x = by.get(e.dataset.sid); if (!x) return;
-    e.innerHTML = [["Front", x.cnic_pic_front_path], ["Back", x.cnic_pic_back_path]].filter(([, q]) => url.get(q)).map(([l, q]) => `<img src="${url.get(q)}" alt="CNIC ${l}" title="CNIC ${l} — click to enlarge" onclick="viewCnic('${e.dataset.sid}')">`).join(""); });
+    e.innerHTML = [["Front", x.cnic_pic_front_path], ["Back", x.cnic_pic_back_path]].filter(([, q]) => url.get(q)).map(([l, q]) => `<img src="${url.get(q)}" alt="CNIC ${l}" title="CNIC ${l} — click to enlarge" onclick="viewCnic('${esc(e.dataset.sid)}')">`).join(""); });
 }
 async function viewCnic(id) {
   const { data: r, error } = await supabaseClient.from("staff").select("full_name, cnic, cnic_pic_front_path, cnic_pic_back_path").eq("id", id).single();
-  if (error || !r) return alert("Could not load this person's CNIC pictures");
+  if (error || !r) return UI.bad("Could not load this person's CNIC pictures");
   const ps = [r.cnic_pic_front_path, r.cnic_pic_back_path].filter(Boolean);
   const { data } = ps.length ? await supabaseClient.storage.from("staff-documents").createSignedUrls(ps, 900) : { data: [] };
   const u = new Map((data || []).map(d => [d.path, d.signedUrl]));
@@ -490,49 +489,46 @@ async function viewCnic(id) {
   box.style.display = "flex";
   box.querySelectorAll("img[data-kind]").forEach(im => ImgTools.previewBox(im, "cnic"));          // shown the way it prints in the PDF
   box.querySelectorAll("[data-delp]").forEach(b => b.onclick = async () => {
-    if (!confirm(`Delete the CNIC ${b.dataset.col.includes("front") ? "FRONT" : "BACK"} picture of ${r.full_name}?\n\nThe picture is removed permanently. The person's record is kept and can get a new picture later.`)) return;
+    if (!await UI.confirm(`Delete the CNIC ${b.dataset.col.includes("front") ? "FRONT" : "BACK"} picture of ${r.full_name}?\n\nThe picture is removed permanently. The person's record is kept and can get a new picture later.`)) return;
     b.disabled = true;
     try {
       const { data: done, error: e1 } = await supabaseClient.from("staff").update({ [b.dataset.col]: null }).eq("id", id).select("id"); if (e1) throw e1;
       if (!done || !done.length) throw new Error("You are not allowed to change this person.");
       await removeFilesIfUnused([b.dataset.delp]);
-    } catch (e) { alert("Could not delete the picture: " + (e.message || e)); b.disabled = false; return; }
+    } catch (e) { UI.bad("Could not delete the picture: " + (e.message || e)); b.disabled = false; return; }
     await viewCnic(id); loadBoard(); loadRows();
   });
   box.querySelectorAll("[data-rotp]").forEach(b => b.onclick = async () => { b.disabled = true;
-    try { if (!confirm("Rotate this stored CNIC picture 90° clockwise? It is saved immediately.")) { b.disabled = false; return; }
+    try { if (!await UI.confirm("Rotate this stored CNIC picture 90° clockwise? It is saved immediately.")) { b.disabled = false; return; }
       await ImgTools.rotateStored(supabaseClient, "staff-documents", b.dataset.rotp, 90); const u2 = await ImgTools.signed(supabaseClient, "staff-documents", b.dataset.rotp);
       const im = b.closest("div").parentNode.querySelector("img"); if (im && u2) im.src = u2 + "&r=" + Date.now(); fillCnicPics(); }
-    catch (e) { alert("Could not rotate: " + (e.message || e)); } b.disabled = false; });
+    catch (e) { UI.bad("Could not rotate: " + (e.message || e)); } b.disabled = false; });
 }
-async function viewAreaMap(path) { const u = await signedUrl(path); if (u) window.open(u, "_blank"); else alert("Could not open the map"); }
+async function viewAreaMap(path) { const u = await signedUrl(path); if (u) window.open(u, "_blank"); else UI.bad("Could not open the map"); }
 async function signedUrl(path) { const { data } = await supabaseClient.storage.from("staff-documents").createSignedUrl(path, 300); return data?.signedUrl || null; }
 
 async function openPerson(c) {
   ctx = c; let editing = null;
-  if (c.staff) { const { data, error } = await supabaseClient.from("staff").select("*").eq("id", c.staff).single(); if (error) return alert(error.message); editing = data; ctx.editing = data; }
+  if (c.staff) { const { data, error } = await supabaseClient.from("staff").select("*").eq("id", c.staff).single(); if (error) return UI.bad(error.message); editing = data; ctx.editing = data; }
   const aic = c.aic ? B.aics.find(a => a.id === c.aic) : null, team = c.team ? B.teams.find(t => t.id === c.team) : null;
   const title = { ucmo: editing ? "Edit UCMO" : "Add UCMO", aic: `${editing ? "Edit" : "Add"} Area Incharge ${c.aicNo}`, driver: `${editing ? "Edit" : "Add"} driver for AIC ${c.aicNo}`,
     member: editing ? `Edit team member — Team ${team?.team_no ?? ""}` : c.replace ? `Replace a member of Team ${team?.team_no}` : `Add member to Team ${team?.team_no}` }[c.kind];
   let extra = "";
   if (c.kind === "ucmo" && !editing) extra += planFields(null, null);
   if (c.kind === "ucmo") extra += `<div class="sect"><h3>UCMO Area Map picture — can be added later</h3>
-      <p class="muted">The map of this union council's whole area. It stays linked to the UCMO and can be replaced later.</p>
-      <input type="file" id="um_file" accept="image/jpeg,image/png"><div class="muted" id="um_st">Not uploaded yet</div>
+            <input type="file" id="um_file" accept="image/jpeg,image/png"><div class="muted" id="um_st">Not uploaded yet</div>
       <img id="um_prev" alt="UCMO area map" style="display:none;max-width:100%;width:420px;border:1px solid #999;border-radius:6px;margin-top:.3rem;"></div>`;
   if (c.kind === "aic") extra += `<div class="sect"><h3>AIC Area Map picture — can be added later</h3>
-      <p class="muted">The map of this Area Incharge's whole area. It stays linked to this AIC and can be replaced later. It is needed before an Operational Plan can be submitted.</p>
-      <input type="file" id="am_file" accept="image/jpeg,image/png"><div class="muted" id="am_st">Not uploaded yet</div>
+            <input type="file" id="am_file" accept="image/jpeg,image/png"><div class="muted" id="am_st">Not uploaded yet</div>
       <img id="am_prev" alt="Area map" style="display:none;max-width:100%;width:420px;border:1px solid #999;border-radius:6px;margin-top:.3rem;"></div>
     <div class="sect"><h3>Does this Area Incharge have a driver?</h3><div class="radios"><label><input type="radio" name="hasDrv" value="no" checked> No</label><label><input type="radio" name="hasDrv" value="yes"> Yes</label></div>
       <div id="drvBox" style="display:none;margin-top:.5rem;"><h3>Driver details</h3>${personFields("d")}</div></div>
     <div class="sect"><h3>Which teams are assigned to this Area Incharge?</h3>
       <p><b>First choose the team type</b>, then tap the team numbers of that type. Change the type and tap more numbers for the other kinds.</p>
       <div class="types" id="tmTypeBtns">${TEAM_TYPES.map(t => `<button type="button" data-t="${t[0]}">${t[1]} team</button>`).join("")}</div>
-      <p class="muted" style="margin:.5rem 0;">Green = chosen, crossed out = already with another Area Incharge.</p>
-      <div class="numgrid" id="tmGrid"></div><div id="tmTypes" style="margin-top:.6rem;"></div></div>`;
+            <div class="numgrid" id="tmGrid"></div><div id="tmTypes" style="margin-top:.6rem;"></div></div>`;
   if (c.kind === "member" && c.replace && !editing) extra += `<div class="sect"><b>This person will replace a member of Team ${team.team_no}.</b>${replaceBlock("nr")}</div>`;
-  if (editing && c.kind !== "member") extra += `<div class="sect"><label>Status</label><select id="f_status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="left_campaign">Left campaign</option></select></div>`;
+  if (editing && c.kind !== "member") extra += `<div class="sect"><label for="f_status">Status</label><select id="f_status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="left_campaign">Left campaign</option></select></div>`;
   openPanel(title, `<div class="sect"><h3>Personal details</h3>${personFields("f")}</div>${extra}${errBox()}
     <div style="margin-top:1rem;"><button class="btn" id="saveBtn">Save</button> <button class="btn ghost" onclick="closePanel()">Cancel</button></div>`);
   if (c.kind === "ucmo") { $("um_file").dataset.existing = editing?.area_map_path || ""; rotBtn($("um_file"), $("um_prev"), $("um_st"), "map"); }
@@ -540,13 +536,13 @@ async function openPerson(c) {
   wirePerson("f"); if (editing) { fillPerson("f", editing); if ($("f_status")) $("f_status").value = editing.status === "active" ? "active" : editing.status === "left_campaign" ? "left_campaign" : "inactive"; }
   if (c.kind === "ucmo") {
     if (editing?.area_map_path) { $("um_st").textContent = "Uploaded ✓ — choose a file only to replace it."; signedUrl(editing.area_map_path).then(u => { if (u) { $("um_prev").src = u; $("um_prev").style.display = "block"; } }); }
-    $("um_file").onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (!/^image\/(jpeg|png)$/.test(f.type)) { alert("Only JPG or PNG pictures are allowed."); e.target.value = ""; return; }
+    $("um_file").onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (!/^image\/(jpeg|png)$/.test(f.type)) { UI.bad("Only JPG or PNG pictures are allowed."); e.target.value = ""; return; }
       $("um_prev").src = URL.createObjectURL(f); $("um_prev").style.display = "block"; $("um_st").textContent = "New map chosen ✓"; };
   }
   if (c.kind === "aic") {
     $("am_file").dataset.existing = editing?.area_map_path || "";
     if (editing?.area_map_path) { $("am_st").textContent = "Uploaded ✓ — choose a file only to replace it."; signedUrl(editing.area_map_path).then(u => { if (u) { $("am_prev").src = u; $("am_prev").style.display = "block"; } }); }
-    $("am_file").onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (!/^image\/(jpeg|png)$/.test(f.type)) { alert("Only JPG or PNG pictures are allowed."); e.target.value = ""; return; }
+    $("am_file").onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (!/^image\/(jpeg|png)$/.test(f.type)) { UI.bad("Only JPG or PNG pictures are allowed."); e.target.value = ""; return; }
       $("am_prev").src = URL.createObjectURL(f); $("am_prev").style.display = "block"; $("am_st").textContent = "New map chosen ✓"; };
     selTeams = new Map(); renderTeamGrid(editing);
     wirePerson("d"); existingDriver = null;
@@ -572,7 +568,7 @@ async function savePerson() {
     if (c.kind === "member" && c.replace && !ed) replace = readReplaceBlock("nr", errs);
     if (c.kind === "member" && !ed && !team?.aic_staff_id) errs.push("This team has no Area Incharge yet");
     if (errs.length) throw new Error(errs.join("\n"));
-    if ($("f_status") && ed && $("f_status").value !== "active" && ed.status === "active" && !confirm("Make this person " + $("f_status").selectedOptions[0].text + "?")) return;
+    if ($("f_status") && ed && $("f_status").value !== "active" && ed.status === "active" && !await UI.confirm("Make this person " + $("f_status").selectedOptions[0].text + "?")) return;
     const row = { uc_id: uc, ...p };
     if (c.kind === "ucmo") row.designation = "ucmo";
     if (c.kind === "aic") { row.designation = "aic"; row.aic_no = c.aicNo; }
@@ -618,7 +614,7 @@ async function savePerson() {
         if (error) notes.push(`The person is saved but is not on the team yet: ${friendly(error)}`);
       }
     }
-    closePanel(); await loadBoard(); loadRows(); if (notes.length) alert(notes.join("\n\n"));
+    closePanel(); await loadBoard(); loadRows(); if (notes.length) UI.say(notes.join("\n\n"));
   } catch (e) { showErr(e); } finally { btn.disabled = false; }
 }
 
@@ -630,7 +626,7 @@ function replaceBlock(id) {
       <label><input type="radio" name="${id}_disp" value="transfer"> Moves to another team</label>
       <label><input type="radio" name="${id}_disp" value="reserve"> Stays available (reserve)</label>
       <label><input type="radio" name="${id}_disp" value="other"> Something else</label></div>
-    <div id="${id}_dest" style="display:none;"></div><label>Reason (required)</label><input id="${id}_reason" placeholder="why is this change being made?">`;
+    <div id="${id}_dest" style="display:none;"></div><label for="${id}_reason">Reason (required)</label><input id="${id}_reason" placeholder="why is this change being made?">`;
 }
 async function loadReplaceBlock(id, teamId) {
   const { data } = await supabaseClient.from("team_members").select("member_no, staff(id, full_name)").eq("team_id", teamId).eq("active", true).order("member_no");
@@ -638,7 +634,7 @@ async function loadReplaceBlock(id, teamId) {
   document.querySelectorAll(`input[name="${id}_disp"]`).forEach(r => r.onchange = () => {
     const box = $(`${id}_dest`); if (r.value !== "transfer") { box.style.display = "none"; return; }
     const opts = B.teams.filter(t => t.id !== teamId).map(t => `<option value="${t.id}" ${t.active.length >= 2 ? "disabled" : ""}>Team ${t.team_no} · ${typeName(t.team_type)} · ${t.active.length}/2${t.active.length >= 2 ? " (full)" : ""}</option>`).join("");
-    box.style.display = "block"; box.innerHTML = `<label>Move to team</label><select id="${id}_destSel"><option value="">Select…</option>${opts}</select>`; });
+    box.style.display = "block"; box.innerHTML = `<label for="${id}_destSel">Move to team</label><select id="${id}_destSel"><option value="">Select…</option>${opts}</select>`; });
 }
 function readReplaceBlock(id, errs) {
   const who = document.querySelector(`input[name="${id}_who"]:checked`)?.value, disp = document.querySelector(`input[name="${id}_disp"]:checked`)?.value;
@@ -653,7 +649,7 @@ async function openAdjust(id) {
   const { data: s } = await supabaseClient.from("staff").select("id, uc_id, full_name, status, team_members(active, team_id, member_no, teams(team_no, team_type))").eq("id", id).single();
   adjStaff = s; const cur = (s.team_members || []).find(m => m.active);
   openPanel("Move / change — " + s.full_name, `<p>${badge(s.status)} ${cur ? `Team ${cur.teams.team_no} (${typeName(cur.teams.team_type)}), member ${cur.member_no}` : "not on any team"}</p>
-    <label>What happened?</label><select id="adjAct"><option value="">Select…</option>
+    <label for="adjAct">What happened?</label><select id="adjAct"><option value="">Select…</option>
       ${cur ? `<option value="leave">Left Polio / the campaign</option><option value="reserve">Take off the team — keep available (reserve)</option><option value="swap">Swap with a member of another team</option>` : ""}
       <option value="transfer">${cur ? "Move to another team" : "Put on a team"}</option><option value="replace">Put in a full team, replacing a member</option></select>
     <div id="adjFields"></div>${errBox()}<div style="margin-top:.8rem;"><button class="btn" id="adjGo" style="display:none;">Confirm</button> <button class="btn ghost" onclick="closePanel()">Cancel</button></div>
@@ -663,12 +659,12 @@ async function openAdjust(id) {
 function teamOpts(excl, onlyFree) { return B.teams.filter(t => t.id !== excl && (!onlyFree || t.active.length < 2)).map(t => `<option value="${t.id}">Team ${t.team_no} · ${typeName(t.team_type)} · ${t.active.length}/2</option>`).join(""); }
 async function renderAdjFields() {
   const a = $("adjAct").value, cur = (adjStaff.team_members || []).find(m => m.active); $("adjGo").style.display = a ? "inline-block" : "none";
-  const dateF = `<label>Date</label><input type="date" id="adjDate" value="${new Date().toISOString().slice(0, 10)}">`, reasonF = `<label>Reason ${a === "transfer" ? "(optional)" : "(required)"}</label><input id="adjReason">`; let h = "";
+  const dateF = `<label for="adjDate">Date</label><input type="date" id="adjDate" value="${new Date().toISOString().slice(0, 10)}">`, reasonF = `<label for="adjReason">Reason ${a === "transfer" ? "(optional)" : "(required)"}</label><input id="adjReason">`; let h = "";
   if (a === "leave" || a === "reserve") h = reasonF + dateF;
-  else if (a === "transfer") h = `<label>Team (only teams with a free place)</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, true)}</select>${reasonF}${dateF}`;
-  else if (a === "replace") h = `<label>Team</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, false)}</select><div id="adjRep"></div>${dateF}`;
+  else if (a === "transfer") h = `<label for="adjTeam">Team (only teams with a free place)</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, true)}</select>${reasonF}${dateF}`;
+  else if (a === "replace") h = `<label for="adjTeam">Team</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, false)}</select><div id="adjRep"></div>${dateF}`;
   else if (a === "swap") { const { data } = await supabaseClient.from("team_members").select("staff_id, teams(team_no), staff(full_name)").eq("active", true).neq("staff_id", adjStaff.id).neq("team_id", cur.team_id);
-    h = `<label>Swap with</label><select id="adjWith"><option value="">Select…</option>${(data || []).map(m => `<option value="${m.staff_id}">${esc(m.staff.full_name)} — Team ${m.teams.team_no}</option>`).join("")}</select>${reasonF}${dateF}`; }
+    h = `<label for="adjWith">Swap with</label><select id="adjWith"><option value="">Select…</option>${(data || []).map(m => `<option value="${m.staff_id}">${esc(m.staff.full_name)} — Team ${m.teams.team_no}</option>`).join("")}</select>${reasonF}${dateF}`; }
   $("adjFields").innerHTML = h;
   if (a === "replace") $("adjTeam").onchange = async () => { const t = $("adjTeam").value; $("adjRep").innerHTML = t ? replaceBlock("ar") : ""; if (t) await loadReplaceBlock("ar", t); };
 }
@@ -682,7 +678,7 @@ async function doAdjust() {
       if (a === "swap") { args.p_swap_with = $("adjWith").value; if (!args.p_swap_with) errs.push("Choose who to swap with"); }
       if (a !== "transfer" && (args.p_reason || "").length < 3) errs.push("A reason is required"); }
     if (errs.length) throw new Error(errs.join("\n"));
-    if (!confirm("Save this change? It is recorded permanently in the history.")) return;
+    if (!await UI.confirm("Save this change? It is recorded permanently in the history.")) return;
     const { error } = await supabaseClient.rpc("adjust_team_member", args); if (error) throw error;
     closePanel(); await loadBoard(); loadRows();
   } catch (e) { showErr(e); } finally { go.disabled = false; }
@@ -706,18 +702,20 @@ async function loadHistory() {
 }
 
 /* ---------- waiting list + search (load on demand) ---------- */
-$("waitBox").addEventListener("toggle", async () => {
-  if (!$("waitBox").open) return; $("waitList").textContent = "Loading…";
+async function loadWait() {
+
+  $("waitList").innerHTML = UI.skeleton(3);
   const { data } = await supabaseClient.from("staff").select("id, full_name, cnic, phone, status, planned_team_no, planned_member_no, team_members(active)").eq("uc_id", ucId()).eq("designation", "team_member").order("full_name").limit(300);
   const idle = (data || []).filter(s => !(s.team_members || []).some(m => m.active));
-  $("waitList").innerHTML = idle.length ? `<div class="table-wrap"><table><tbody>${idle.map(s => `<tr><td>${esc(s.full_name)}</td><td>${esc(s.cnic)}</td><td>${badge(s.status)}</td><td>${s.planned_team_no ? `<span class="muted">Expected: Team ${s.planned_team_no}</span>` : ""}</td><td><button class="btn small ghost" onclick="openPerson({kind:'member',staff:'${s.id}'})">Edit / CNIC</button> ${s.status !== "active" ? `<button class="btn small ghost" style="color:#9b1c1c;" onclick="deleteListed('${s.id}')">Delete</button> ` : ""}${s.planned_team_no ? `<button class="btn small" onclick="placePlanned('${s.id}', ${s.planned_team_no})">Put on Team ${s.planned_team_no}</button>` : `<button class="btn small" onclick="openAdjust('${s.id}')">Put on a team</button>`} <button class="btn small ghost" onclick="openAdjust('${s.id}')">Other…</button></td></tr>`).join("")}</tbody></table></div>` : "Everyone is on a team.";
-});
+  $("waitList").innerHTML = idle.length ? `<div class="table-wrap"><table><tbody>${idle.map(s => `<tr><td>${esc(s.full_name)}</td><td>${esc(s.cnic)}</td><td>${badge(s.status)}</td><td>${s.planned_team_no ? `<span class="muted">Expected: Team ${s.planned_team_no}</span>` : ""}</td><td><button class="btn small ghost" onclick="openPerson({kind:'member',staff:'${s.id}'})">Edit / CNIC</button> ${s.status !== "active" ? `<button class="btn small ghost" style="color:#9b1c1c;" onclick="deleteListed('${s.id}')">Delete</button> ` : ""}${s.planned_team_no ? `<button class="btn small" onclick="placePlanned('${esc(s.id)}', ${Number(s.planned_team_no)})">Put on Team ${s.planned_team_no}</button>` : `<button class="btn small" onclick="openAdjust('${s.id}')">Put on a team</button>`} <button class="btn small ghost" onclick="openAdjust('${s.id}')">Other…</button></td></tr>`).join("")}</tbody></table></div>` : "Everyone is on a team.";
+}
+
 async function placePlanned(id, teamNo) {
   const t = B.teams.find(x => x.team_no === teamNo);
-  if (!t) return alert(`Team ${teamNo} does not exist yet. Create it first from its Area Incharge's card (+ Add team).`);
+  if (!t) return UI.bad(`Team ${teamNo} does not exist yet. Create it first from its Area Incharge's card (+ Add team).`);
   const { error } = await supabaseClient.rpc("adjust_team_member", { p_action: "assign", p_staff: id, p_campaign: campId(), p_to_team: t.id });
-  if (error) return alert(friendly(error));
-  await loadBoard(); loadRows(); $("waitBox").open = false; $("waitBox").open = true;
+  if (error) return UI.bad(friendly(error));
+  await loadBoard(); loadRows(); loadWait();
 }
 async function loadRows() {
   let q = supabaseClient.from("staff").select("id, full_name, cnic, phone, designation, status, aic_no, team_members(active, teams(team_no))", { count: "exact" }).eq("uc_id", ucId()).order("designation").order("full_name").range(page * PAGE, page * PAGE + PAGE - 1);
@@ -732,18 +730,18 @@ async function loadRows() {
 }
 async function deleteListed(id) {
   const { data: s, error } = await supabaseClient.from("staff").select("id, full_name, cnic, designation, status, cnic_pic_front_path, cnic_pic_back_path, area_map_path, team_members(active)").eq("id", id).single();
-  if (error || !s) return alert("Could not load this person.");
-  if (s.designation === "ucmo") return alert("A UCMO cannot be deleted from here.");
-  if (s.status === "active") return alert(`${s.full_name} is active. Only inactive, reserve, left or replaced people can be deleted here.\n\nOpen Edit and change the Status first if you really want to remove this person.`);
-  if ((s.team_members || []).some(m => m.active)) return alert(`${s.full_name} is still an active member of a team. Remove them from the team first.`);
+  if (error || !s) return UI.bad("Could not load this person.");
+  if (s.designation === "ucmo") return UI.bad("A UCMO cannot be deleted from here.");
+  if (s.status === "active") return UI.bad(`${s.full_name} is active. Only inactive, reserve, left or replaced people can be deleted here.\n\nOpen Edit and change the Status first if you really want to remove this person.`);
+  if ((s.team_members || []).some(m => m.active)) return UI.bad(`${s.full_name} is still an active member of a team. Remove them from the team first.`);
   if (s.designation === "aic") {
     const [{ count: nt }, { count: nd }] = await Promise.all([supabaseClient.from("teams").select("id", { count: "exact", head: true }).eq("aic_staff_id", id), supabaseClient.from("staff").select("id", { count: "exact", head: true }).eq("aic_staff_id", id)]);
-    if (nt) return alert(`${s.full_name} still has ${nt} team(s). Move the teams to another Area Incharge first.`);
-    if (nd) return alert(`${s.full_name} still has a driver linked. Delete or move the driver first.`);
+    if (nt) return UI.bad(`${s.full_name} still has ${nt} team(s). Move the teams to another Area Incharge first.`);
+    if (nd) return UI.bad(`${s.full_name} still has a driver linked. Delete or move the driver first.`);
   }
-  if (!confirm(`Delete ${s.full_name} (CNIC ${s.cnic}) permanently?\n\nThis cannot be undone. The deletion is written to the audit log.`)) return;
-  const err = await removeStaffRow(s, "person"); if (err) return alert(err);
-  await loadBoard(); loadRows(); if ($("waitBox").open) { $("waitBox").open = false; $("waitBox").open = true; }
+  if (!await UI.confirm(`Delete ${s.full_name} (CNIC ${s.cnic}) permanently?\n\nThis cannot be undone. The deletion is written to the audit log.`)) return;
+  const err = await removeStaffRow(s, "person"); if (err) return UI.say(err);
+  await loadBoard(); loadRows(); loadWait();
 }
 async function findEdit(id) {
   const { data: s } = await supabaseClient.from("staff").select("id, designation, aic_no, aic_staff_id, team_members(active, team_id)").eq("id", id).single();

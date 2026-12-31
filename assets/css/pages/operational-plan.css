@@ -1,0 +1,20 @@
+/* operational-plan.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.crumb { font-size:.9rem; color:#555; margin:.4rem 0; } .crumb b { color:#1a7f5a; }
+.tcard { border:1px solid var(--line); border-radius:var(--radius); background:#fff; padding:.7rem .9rem; margin:.7rem 0; }
+.days { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; margin-top:.5rem; }
+.day { border:1px solid var(--line); border-radius:8px; padding:.5rem; text-align:center; background:#fbfcfc; }
+.day small { display:block; color:#666; margin:.2rem 0; }
+.tag { display:inline-block; padding:.1rem .55rem; border-radius:99px; font-size:.78rem; background:#e8efed; }
+.tag.ok { background:#dff3e8; color:#14633f; } .tag.warn { background:#fff0d6; color:#8a5a00; } .tag.bad { background:#fde2e1; color:#9b1c1c; }
+.btn.small { padding:.25rem .65rem; font-size:.85rem; } .btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }
+.overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); overflow:auto; padding:.6rem; z-index:50; }
+.panel { background:#fff; max-width:860px; margin:0 auto; padding:1rem 1.2rem 1.4rem; border-radius:12px; }
+.tabs { display:flex; gap:.4rem; flex-wrap:wrap; margin:.6rem 0; } .tabs button { padding:.4rem .9rem; border:1px solid var(--line); border-radius:99px; background:#fff; cursor:pointer; }
+.tabs button.on { background:#1a7f5a; color:#fff; border-color:transparent; }
+.calc { background:#eef7f2; border:1px solid #bfe0cf; border-radius:10px; padding:.7rem; margin-top:.8rem; display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:.6rem; }
+.calc div b { display:block; font-size:1.35rem; } .calc div span { font-size:.78rem; color:#555; }
+.urdu { direction:rtl; font-size:.8rem; color:#666; display:block; }
+.slot { display:inline-block; vertical-align:top; width:15rem; margin:.4rem .8rem .4rem 0; } .slot img { width:100%; border:1px solid #999; border-radius:6px; margin:.3rem 0; }
+.grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.6rem; }
+table.mini { width:100%; border-collapse:collapse; font-size:.9rem; } table.mini td, table.mini th { border-bottom:1px solid #eee; padding:.3rem .4rem; text-align:left; }

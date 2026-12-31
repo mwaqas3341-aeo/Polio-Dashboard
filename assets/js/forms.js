@@ -146,7 +146,7 @@ FS.renderDesk = (B, aic, edit) => {
 FS.renderFV = (B, aic, edit) => {
   const ts = teamCols(B, aic); if (!ts.length) return empty(`AIC ${E_(aic.aic_no)} has no teams yet — Field Validation needs teams as columns.`);
   const D = FS.getForm(B, "field_validation", aic.id), T = D.teams || {}, cnt = (k) => ts.filter(t => t.team_type === k).length;
-  const nd = Math.min(Math.max(parseInt(B.campaign.total_days) || 3, 1), 5), get = (tn, i) => ((T[tn] || {}).a || {})[i] ?? "", day = (tn) => (T[tn] || {}).day ?? ((ts.findIndex(x => x.team_no === tn) % nd) + 1);
+  const nd = FS.nDays(B), get = (tn, i) => ((T[tn] || {}).a || {})[i] ?? "", day = (tn) => (T[tn] || {}).day ?? ((ts.findIndex(x => x.team_no === tn) % nd) + 1);
   const sel = (key, cur, opts) => `<select ${key}><option value=""></option>${opts.map(o => `<option ${cur === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
   return chunk(ts, 8).map((grp, gi, all) => {
     const last = gi === all.length - 1;
@@ -157,7 +157,7 @@ FS.renderFV = (B, aic, edit) => {
       <div>Date of validation: ${edit ? `<input type="date" data-fh="date" value="${E_(D.date || B.campaign.start_date || "")}">` : `<b>${FS.fmtDate(D.date || B.campaign.start_date)}</b>`}</div><div>Name of validating person: ${edit ? `<input data-fh="person" value="${E_(D.person ?? aic.full_name ?? "")}">` : `<b>${E_(D.person ?? aic.full_name ?? "")}</b>`}</div><div>Designation: <b>AIC</b> &nbsp; Agency: <b>Govt</b></div>
       <div>Union Council: <b>${E_(B.geo.uc)}</b></div><div>Number of Teams: <b>${ts.length}</b> (Mobile ${cnt("mobile")}, Fixed ${cnt("fixed")}, Transit ${cnt("transit")})</div><div>Area Incharge: <b>AIC ${E_(aic.aic_no)} — ${E_(aic.full_name)}</b></div>
       <div>Validated by UC level supervisors? ${edit ? sel('data-fh="uc_val"', D.uc_val || "", ["Yes", "No"]) : `<b>${E_(D.uc_val || "")}</b>`}</div><div>By whom: ${edit ? sel('data-fh="by_whom"', D.by_whom || "", ["UCMO", "THO", "UCPO", "UCCO", "Any other"]) : `<b>${E_(D.by_whom || "")}</b>`}</div></div>
-      <div class="fx-wrap"><table class="fx"><thead><tr><th>#</th><th>Field Validation Variables (tick appropriate)</th>${grp.map(tm => `<th>Team ${E_(tm.team_no)}<br>Day: ${edit ? `<select data-fvday="${E_(tm.team_no)}"><option value=""></option>${[1, 2, 3, 4, 5].map(d => `<option ${String(day(tm.team_no)) === String(d) ? "selected" : ""}>${d}</option>`).join("")}</select>` : E_(day(tm.team_no))}<br><small>Matching Yes / No</small>${edit ? `<br><button type="button" class="btn small ghost noprint-ctl" data-fvall="${E_(tm.team_no)}">All Yes</button>` : ""}</th>`).join("")}</tr></thead><tbody>${rows}
+      <div class="fx-wrap"><table class="fx"><thead><tr><th>#</th><th>Field Validation Variables (tick appropriate)</th>${grp.map(tm => `<th>Team ${E_(tm.team_no)}<br>Day: ${edit ? `<select data-fvday="${E_(tm.team_no)}"><option value=""></option>${Array.from({ length: nd }, (_, i) => i + 1).map(d => `<option ${String(day(tm.team_no)) === String(d) ? "selected" : ""}>${d}</option>`).join("")}</select>` : E_(day(tm.team_no))}<br><small>Matching Yes / No</small>${edit ? `<br><button type="button" class="btn small ghost noprint-ctl" data-fvall="${E_(tm.team_no)}">All Yes</button>` : ""}</th>`).join("")}</tr></thead><tbody>${rows}
       <tr><td colspan="2" class="l"><b>Total Score (Matching = 1 and Not Matching = 0)</b></td>${sc.map(x => `<td><b>${x.n ? x.ones + " / " + x.n : ""}</b></td>`).join("")}</tr>
       <tr><td colspan="2" class="l"><b>Result</b> — 100% Pass, 90–99% Needs improvement, below 90% Fail</td>${sc.map(x => { const [lbl, cls] = FS.RESULT(x.pct); return `<td class="${cls}"><b>${x.pct === null ? "" : x.pct + "%"}</b><br>${lbl}</td>`; }).join("")}</tr></tbody></table></div>
       ${last ? `<div class="fx-note">If any missed area found: provide detailed address along with estimated number of children found missed:<br>${edit ? `<textarea data-fh="missed" rows="3" style="width:100%">${E_(D.missed || "")}</textarea>` : `<b>${E_(D.missed || "")}</b>`}</div><div class="fx-sig"><div>Signature of Reviewing Person</div><div>Submitted To</div></div>` : ""}</div>`;
@@ -295,8 +295,8 @@ FS.capWarn = (B, draft, day, catchup) => { const out = [];
     if (used > req) out.push(`Team ${t.team_no}: ${c === "blue" ? "Blue" : "Red"} capsules used so far (${used}) are more than the ${req} required by the formula — please check.`); }));
   return out; };
 FS.LEGACY = { missed_na: (r) => (+r.missed_children_under_12m || 0) + (+r.missed_children_12_59m || 0), missed_refusal: (r) => (+r.refusal_under_12m || 0) + (+r.refusal_12_59m || 0), covered_na: (r) => +r.catchup_covered || 0, mmp_vaccinated: (r) => +r.hrmp_vaccinated || 0, cu_cov: (r) => ["na_u12", "na_1259", "r_u12", "r_1259"].reduce((n, k) => n + (+r["cu_cov_" + k] || 0), 0) };
-FS.rv = (r, k) => { if (!r) return 0; const v = +r[k] || 0; return v || (FS.LEGACY[k] ? FS.LEGACY[k](r) : 0); };
-FS.dayDate = (B, day) => B.campaign.start_date ? FS.fmtDate(new Date(new Date(B.campaign.start_date + "T00:00:00").getTime() + (day - 1) * 864e5).toISOString().slice(0, 10)) : "";
+FS.rv = (r, k) => { if (!r) return 0; if (r[k] !== null && r[k] !== undefined) return +r[k] || 0; return FS.LEGACY[k] ? FS.LEGACY[k](r) : 0; };
+FS.dayDate = (B, day) => { if (!B.campaign.start_date) return ""; const [y, m, d] = String(B.campaign.start_date).slice(0, 10).split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d + (day - 1))); return `${String(t.getUTCDate()).padStart(2, "0")}/${String(t.getUTCMonth() + 1).padStart(2, "0")}/${t.getUTCFullYear()}`; };
 FS.nCatch = (B) => { const v = parseInt(B.campaign.catchup_days); return Number.isFinite(v) ? Math.min(Math.max(v, 0), 5) : 3; };   // catch-up days configured for the campaign (starts on day nDays + 1)
 FS.nDays = (B) => Math.min(Math.max(parseInt(B.campaign.total_days) || 3, 1), 7);
 FS.rep = (B, teamNo, day, catchup) => (B.reports || []).find(x => String(x.team_no) === String(teamNo) && x.campaign_day === day && !!x.is_catchup === !!catchup);
@@ -378,7 +378,7 @@ FS.render2A = (B, t, day, aic) => FS.render2AOfficial(B, aic, day, false, t.id);
 /* every campaign day, then any catch-up day that has reports */
 FS.render2ADays = (B, aic) => { const nd = FS.nDays(B), out = [], ids = new Set(FS.teamsOf(B, aic.id).map(t => String(t.team_no)));
   for (let d = 1; d <= nd; d++) out.push(FS.render2AOfficial(B, aic, d, false));
-  for (let d = 1; d <= 3; d++) if ((B.reports || []).some(r => r.is_catchup && r.campaign_day === d && ids.has(String(r.team_no)))) out.push(FS.render2AOfficial(B, aic, d, true));
+  for (let d = 1; d <= FS.nCatch(B); d++) if ((B.reports || []).some(r => r.is_catchup && r.campaign_day === d && ids.has(String(r.team_no)))) out.push(FS.render2AOfficial(B, aic, d, true));
   return out.join(""); };
 
 /* ---- 2B: UC consolidated, one row per Area Incharge ---- */

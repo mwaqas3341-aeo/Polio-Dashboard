@@ -3,50 +3,48 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Maps — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
-<style>
-  .sheet { background:#fff; border:2px solid #1b2430; border-radius:6px; margin:0 0 1.2rem; padding:.6rem; }
-  .sheet h2 { margin:0 0 .4rem; font-size:1.25rem; font-weight:800; display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
-  .sheet .meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:.2rem .8rem; font-weight:700; font-size:1rem; margin-bottom:.5rem; border-bottom:2px solid #1b2430; padding-bottom:.4rem; }
-  .sheet .pic { width:100%; height:62vh; display:flex; align-items:center; justify-content:center; background:#f6f7f5; border:1px dashed #9aa5a0; }
-  .sheet .pic img { max-width:100%; max-height:100%; object-fit:contain; }
-  .sheet .sign { display:flex; justify-content:space-between; margin-top:.6rem; font-weight:700; }
-  .missing { color:#9b1c1c; font-weight:700; }
-  .bar { display:flex; gap:.6rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem; }
-  .bar label { display:block; font-weight:600; font-size:.85rem; }
-  @media print {
-    @page { size: A4 portrait; margin: 8mm; }
-    .sidebar, .topbar, .bar, .noprint, .muted { display:none !important; }
-    .app-shell { display:block !important; } .main { padding:0 !important; margin:0 !important; }
-    .sheet { page-break-after:always; break-after:page; border-width:2px; margin:0; padding:4mm; height:196mm; display:flex; flex-direction:column; }
-    .sheet:last-child { page-break-after:auto; break-after:auto; }
-    .sheet h2 { font-size:18pt; } .sheet .meta { font-size:12pt; }
-    .sheet .pic { flex:1; height:auto; border:none; background:#fff; }
-    .sheet .sign { font-size:12pt; }
-    .sheet.hide { display:none !important; }
-  }
-  @media (max-width:700px){ .sheet .pic{height:45vh;} }
-</style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/maps.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
-    <div class="topbar"><h1>Maps (print)</h1></div>
-    <p class="muted">Prints the map pictures already uploaded in Staff Management (UC map, AIC area map) and Operational Plan (day maps) on the 2026 format pages: UC Map 12MP, AIC Map 8MP and Route Map 7MP (Days 1–3). Upload or replace pictures on those pages; nothing is uploaded here.</p>
-    <div class="bar">
-      <div><label>Campaign</label><select id="campSel"></select></div>
-      <div><label>Area Incharge</label><select id="aicSel"></select></div>
-      <label class="noprint" style="display:flex;gap:.3rem;align-items:center;"><input type="checkbox" id="allAics"> Print all Area Incharges</label>
-      <button class="btn" onclick="window.print()">Print / Save as PDF</button>
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Maps</h1>
+        <p class="ds-sub">Print the map pictures already uploaded.</p>
+      </div>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--primary noprint" id="printBtn"><i class="bi bi-printer"></i> Print / Save as PDF</button>
+      </div>
     </div>
-    <div id="out"><p class="muted">Loading…</p></div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../assets/js/config.js?v=20261014h"></script>
-<script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-<script src="../assets/js/nav.js?v=20261014h"></script>
+
+    <div class="ds-toolbar noprint">
+      <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+      <div class="ds-toolbar-right"><label class="ds-check" for="allAics"><input type="checkbox" id="allAics"> Print all Area Incharges</label></div>
+    </div>
+
+    <div class="ds-tabs noprint" id="mapTabs" role="tablist">
+      <button type="button" role="tab" data-tab="uc" aria-selected="true">UC map</button>
+      <button type="button" role="tab" data-tab="aic" aria-selected="false">AIC map</button>
+      <button type="button" role="tab" data-tab="route" aria-selected="false">Route maps</button>
+    </div>
+
+    <div id="out"></div>    <div id="out"></div>
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+<script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -61,13 +59,16 @@ async function url(bucket, path) {
   const session = await requireAuth(); if (!session) return; renderSidebar("maps.html");
   const { data: p } = await supabaseClient.from("profiles").select("role, staff_id, uc_id").eq("id", session.user.id).single(); me = p || { role: "viewer" };
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name, uc_id, start_date, total_days").order("start_date", { ascending: false }); camps = cs || [];
-  $("campSel").innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("") || `<option value="">No campaign yet</option>`;
-  $("campSel").onchange = loadCampaign; $("aicSel").onchange = render; $("allAics").onchange = render;
-  if (camps.length) await loadCampaign(); else $("out").innerHTML = `<p class="muted">No campaign yet.</p>`;
+  $("aicSel").onchange = render; $("allAics").onchange = render;
+  $("printBtn").onclick = () => window.print();
+  $("mapTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) setMapTab(b.dataset.tab); });
+  PDC.onChange(loadCampaign);                       // the context bar owns the campaign
+  const st0 = await PDC.ready();
+  if (st0.campaignId) await loadCampaign(); else $("out").innerHTML = UI.empty({ icon: "bi-flag", title: "No campaign yet", text: "Create a campaign to print its maps.", action: '<a class="ds-btn ds-btn--secondary ds-btn--sm" href="campaigns.html">Open Campaigns</a>' });
 })();
 
 async function loadCampaign() {
-  campaign = camps.find(c => c.id === $("campSel").value); if (!campaign) return;
+  campaign = camps.find(c => c.id === PDC.get().campaignId); if (!campaign) return;
   const { data: uc } = campaign.uc_id ? await supabaseClient.from("union_councils").select("name").eq("id", campaign.uc_id).single() : { data: null }; ucName = uc?.name || "";
   const { data: um } = await supabaseClient.from("staff").select("id, full_name, area_map_path").eq("designation", "ucmo").eq("uc_id", campaign.uc_id).eq("status", "active").limit(1); ucmo = (um || [])[0] || null;
   const { data } = await supabaseClient.from("staff").select("id, full_name, aic_no, area_map_path, uc_id").eq("designation", "aic").eq("status", "active").order("aic_no"); aics = data || [];
@@ -77,15 +78,22 @@ async function loadCampaign() {
 }
 
 function sheet(code, title, urdu, imgUrl, extra) {
-  return `<section class="sheet"><h2><span>${esc(title)} <small>(${code})</small></span><span dir="rtl">${urdu}</span></h2>
+  return `<section class="sheet mpsheet" data-bucket="${code}"><h2><span>${esc(title)} <small>(${code})</small></span><span dir="rtl">${urdu}</span></h2>
     <div class="meta"><div>Campaign: ${esc(campaign.name)}</div><div>Union Council: ${esc(ucName)}</div>${extra}</div>
     <div class="pic">${imgUrl ? `<img src="${imgUrl}" alt="${esc(title)}">` : `<span class="missing">Map picture not uploaded yet</span>`}</div>
     <div class="sign"><span>Prepared by: ____________________</span><span>Signature / Date: ____________________</span></div></section>`;
 }
 
+let MTAB = "uc";
+const MBUCKET = { uc: "12MP", aic: "8MP", route: "7MP" };
+function setMapTab(which) {
+  MTAB = which;
+  [...$("mapTabs").children].forEach(b => { const on = b.dataset.tab === which; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll("#out .mpsheet").forEach(el => { el.style.display = (el.dataset.bucket === MBUCKET[which]) ? "" : "none"; });
+}
 async function render() {
   if (!campaign) return;
-  $("out").innerHTML = `<p class="muted">Loading maps…</p>`;
+  $("out").innerHTML = `<p class="ds-muted">Loading maps…</p>`;
   let html = "";
   const ucUrl = await url("staff-documents", ucmo?.area_map_path);
   html += sheet("12MP", "UC Map", "یونین کونسل کا نقشہ", ucUrl, `<div>UCMO: ${esc(ucmo?.full_name || "—")}</div>`);
@@ -96,9 +104,10 @@ async function render() {
     const by = Object.fromEntries((tm || []).map(m => [m.team_id + "|" + m.campaign_day, m.storage_path])), nd = campaign.total_days || 3;
     const who = `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div>`;
     html += sheet("8MP", "AIC Area Map (all teams, coloured)", "ایریا انچارج کا نقشہ", await url("staff-documents", a.area_map_path), who);   // one per AIC
-    for (const t of ts || []) for (let d = 1; d <= nd; d++) html += sheet("7MP", `Team ${t.team_no} Route Map — Day ${d}`, `ٹیم ${t.team_no} روٹ نقشہ — دن ${d}`, await url("operational-plans", by[t.id + "|" + d]), who + `<div>Team: ${t.team_no} · Day: ${d}</div>`);   // one per team per day
+    for (const t of ts || []) for (let d = 1; d <= nd; d++) html += sheet("7MP", `Team ${t.team_no} Route Map — Day ${d}`, `ٹیم ${t.team_no} روٹ نقشہ — دن ${d}`, await url("operational-plans", by[t.id + "|" + d]), `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div><div>Team ${t.team_no} — Day ${d}</div>`);
   }
-  $("out").innerHTML = html;
+  $("out").innerHTML = html || `<p class="ds-muted">No maps uploaded yet.</p>`;
+  setMapTab(MTAB);
 }
 </script>
 </body>
