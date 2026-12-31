@@ -22,7 +22,27 @@ it requires a framework rewrite.
 
 ---
 
-## 1. P0 — the live database is 1 migration behind the repo (do this first)
+## 1. P0 — the live database is 1 migration behind the repo — **APPLIED 2026-12-31**
+
+> **Done.** Applied to `zeqbepueevdnhlvoykvz` on 2026-12-31, in three parts, after first
+> correcting section 4 of `0046_hardening_access_audit_days.sql` (see the warning below).
+> Verified after applying: `missed_children_confirmations` has **4 policies** (was 1),
+> **14/14** of the previously unaudited tables now have their audit trigger (the only table
+> without one is `heartbeat_log`, correctly), and all four day constraints read **1..7**
+> (were 1..3 / 1..5 / 1..31). `team_members_guard()` and `operational_plans_biu()` were
+> re-checked afterwards and still carry their live behaviour — no regression.
+>
+> **How close this came to breaking production.** The 0046 file in the repo carried
+> *reconstructed* bodies of two functions, and they were **older than the live database**:
+> its `team_members_guard()` had lost the inactive-staff, team-full and
+> already-on-a-team checks and the `aic_staff_id` re-point (it would have let one person
+> join two teams and rejected every transfer between Area Incharges), and its
+> `operational_plans_biu()` had lost the `submitted_at` / `submitted_by` stamps
+> (15 submitted plans use them). Applying the file as it stood would have regressed the
+> app. Section 4 now states exactly what production runs (verified with
+> `pg_get_functiondef`), and two tests pin those bodies so they cannot drift back.
+
+### Original finding (for the record)
 
 This is not a feature; it is a correctness problem, and it is live right now.
 
@@ -147,10 +167,12 @@ from becoming slow at 5,000 households / 200 schools per campaign. Re-check `pg_
 after a campaign before adding more — do not index speculatively beyond these.
 
 ### 4.2 Make the repo the source of truth for the database (this is the real back-end upgrade)
-Two failures in this audit had the same root: `can_manage()` in the repo's migration 0013
-includes `ucmo`, the live function includes `admin,district_coordinator,ucmo,aic` and was
-**changed in the Supabase dashboard and never written back** (0013 line 47 vs the live
-`pg_get_functiondef`, verified today). 0046's own comment admits the same for
+The one real drift found today was `operational_plans_biu()` and `team_members_guard()`
+(the 0046 §4 bodies were older than live — corrected and applied, see §1). An earlier note
+in this document claimed `can_manage()` had drifted too; that was **wrong** and has been
+retracted: migration 0013 line 47 already reads
+`app_user_role() in ('admin','district_coordinator','ucmo','aic')`, which is exactly what
+the live database returns. Repo and live agree. 0046's own comment admits the same for
 `team_members_guard()` and `operational_plans_biu()`.
 
 1. **Baseline dump.** `pg_dump --schema-only` the live project into
@@ -221,7 +243,7 @@ than client code, both cheap:
 | 2 | Record it in `supabase_migrations`, add drift check | back end | 2 h | stops the whole class recurring |
 | 3 | Enforce `login_disabled` in RLS + `requireAuth` | both | 1 h | security hole |
 | 4 | `site_url` off localhost, rotate PAT | ops | 10 min | hygiene |
-| 5 | Reconcile `can_manage()` drift (repo vs live) | back end | 1 h | repo must be source of truth |
+| 5 | ~~Reconcile `can_manage()` drift~~ — retracted, repo and live already agree | — | 0 | — |
 | 6 | The 4 missing indexes | back end | 20 min | cheap, measurable |
 | 7 | Convert the 10 "Select a campaign above" stubs | front end | 1 day | biggest visible loose end |
 | 8 | Offline outbox for Reporting | front end | 1 day | field reliability |
