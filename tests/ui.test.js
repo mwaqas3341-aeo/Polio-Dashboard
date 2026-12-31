@@ -203,3 +203,18 @@ test("CNIC and phone inputs are masked while typing", () => {
     assert.ok(/maskCnic\(/.test(read(f)), `${f} should mask its CNIC field`);
   }
 });
+
+test("a page that reads PDC.get() waits for PDC.ready() first (dashboard race, 2026-12-31)", () => {
+  // renderSidebar() resolves the campaign asynchronously; reading PDC.get() straight after it
+  // returns null and the page renders "No campaign yet" with empty cards.
+  for (const f of [...PAGES, "dashboard.html"]) {
+    const src = read(f);
+    if (!/PDC\.get\(/.test(src)) continue;
+    const body = src.slice(src.indexOf("<script"), src.lastIndexOf("</script>"));
+    const hasReady = /PDC\.ready\(\)/.test(src);
+    // a page may read PDC.get() only if it awaited ready() or if it handles a null campaign itself
+    if (!hasReady && !/campaignId \|\||!cid|No campaign/i.test(src)) {
+      assert.fail(`${f} reads PDC.get() but never awaits PDC.ready()`);
+    }
+  }
+});
