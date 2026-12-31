@@ -118,13 +118,23 @@ half-day of work turns that into a queue:
 Reporting is the page that matters: an AIC in the field loses a whole day's figures to one
 dropped connection today.
 
-### 3.2 Finish the 10 "Select a campaign above" stubs
-`area-summary · fixed-transit-plan · households · logistics · microplan · missed-children ·
-mmp · schools · supervision-forms · team-targets` still open empty until the user picks a
-campaign, while `pages/reporting.html` and the newer pages use `PDC.ready()` and paint
-immediately. Converting them is mechanical: `await PDC.ready(); render(PDC.get())`, and the
-campaign picker already lives in the context bar. This is the last big piece of the UI
-audit and it is the most visible "it feels unfinished" item left.
+### 3.2 ~~Finish the 10 "Select a campaign above" stubs~~ — **NOT stubs; real bug found and fixed (2026-12-31)**
+All ten pages (`area-summary · fixed-transit-plan · households · logistics · microplan ·
+missed-children · mmp · schools · supervision-forms · team-targets`) were already built —
+they query, render, add and edit. They were only *empty on first visit* because of one line
+in `assets/js/context.js`:
+
+    if (!state.campaignId || !rows.some(c => c.id === state.campaignId)) {
+      const active = rows.find(c => c.status !== "closed") || rows[0];
+      if (active) state.campaignId = active.id;      // <- bypassed set()
+    }
+
+`buildBar()` assigned `state.campaignId` directly, so `PDC.onChange()` listeners never ran.
+With a single campaign the timing happened to work (the promise resolved after the
+listener registered); with **two or more campaigns** — the real world — every one of the ten
+pages stayed on "Select a campaign above" until the user touched the picker by hand. Now
+the bar remembers `autoPicked`, calls `pushUrl()` and notifies the listeners. Verified in
+jsdom: all ten pages render with two campaigns, and switching campaigns still works.
 
 ### 3.3 Retire `assets/css/style.css`
 It is still loaded before `app.css` on every page (14.6 KB of legacy rules that `app.css`
@@ -250,7 +260,7 @@ than client code, both cheap:
 | 4 | `site_url` off localhost, rotate PAT | ops | 10 min | hygiene |
 | 5 | ~~Reconcile `can_manage()` drift~~ — retracted, repo and live already agree | — | 0 | — |
 | 6 | ~~The 4 missing indexes~~ — **done 2026-12-31** (0048, 9 indexes) | back end | 20 min | ✅ |
-| 7 | Convert the 10 "Select a campaign above" stubs | front end | 1 day | biggest visible loose end |
+| 7 | ~~Convert the 10 campaign stubs~~ — **fixed 2026-12-31** (1 line in `context.js`; they were not stubs) | front end | 1 day | ✅ |
 | 8 | Offline outbox for Reporting | front end | 1 day | field reliability |
 | 9 | Retire `style.css`, preconnect CDN, 44px targets | front end | half day | polish |
 | 10 | Roster-health card + CNIC-completion queue | both | 1 day | unlocks the 45 missing pictures |

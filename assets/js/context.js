@@ -172,9 +172,14 @@ const PDC = (() => {
     const me = (typeof loadCurrentProfile === "function") ? await loadCurrentProfile().catch(() => null) : null;
     // A signed-in AIC belongs to one UC and one person: never ask for what we already know.
     if (me && me.uc_id && !state.ucId) state.ucId = me.uc_id;
+    /* Auto-pick a campaign when the URL and localStorage have none. This must go through
+       set() so the pages that are waiting on PDC.onChange() actually render: assigning
+       state.campaignId directly left every page showing "Select a campaign above" until
+       the user touched the picker by hand. */
+    let autoPicked = false;
     if (!state.campaignId || !rows.some(c => c.id === state.campaignId)) {
       const active = rows.find(c => c.status !== "closed") || rows[0];
-      if (active) state.campaignId = active.id;
+      if (active) state.campaignId = active.id, autoPicked = true;
     }
     store.write(state);
 
@@ -209,6 +214,10 @@ const PDC = (() => {
     mount.querySelector("#pdcCampaign").addEventListener("change", (e) => set({ campaignId: e.target.value || null }));
     mount.querySelector("#pdcDay").addEventListener("change", (e) => set({ day: e.target.value || null }));
     paintSideCamp(camp, nDays);
+    if (autoPicked || state.campaignId) {
+      pushUrl();
+      listeners.forEach(fn => { try { fn(get()); } catch (e) { console.error(e); } });
+    }
     if (resolveReady) { resolveReady(get()); resolveReady = null; }
     return get();
   }
