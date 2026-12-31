@@ -28,7 +28,7 @@
         </label>
         <select id="filterTeam" aria-label="Filter by team"><option value="">All teams</option></select>
         <select id="filterDay" aria-label="Filter by day"><option value="">All days</option></select>
-        <button class="ds-btn ds-btn--primary" id="addAssignBtn"><i class="bi bi-plus-lg"></i> Assign to campaign</button>
+        <button class="ds-btn ds-btn--secondary" id="addAssignBtn"><i class="bi bi-link-45deg"></i> Assign to campaign</button>
       </div>
 
       <div class="ds-bulkbar" id="bulkBar" hidden>
@@ -172,6 +172,7 @@
       };
       const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
       const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      if (typeof maskMobile === "function") maskMobile(f.phone.el);
       /** returns true when saved (so "Save & add another" can keep the drawer open) */
       async function saveSchool() {
         const name = f.name.el.value.trim();

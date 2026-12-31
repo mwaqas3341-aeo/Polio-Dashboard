@@ -16,7 +16,7 @@
         <div class="ds-titles"><h1>House registration</h1></div>
         <div class="ds-actions">
           <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export</button>
-          <button class="ds-btn" id="addBtn"><i class="bi bi-plus-lg"></i> Add household</button>
+          <button class="ds-btn ds-btn--primary" id="addBtn"><i class="bi bi-plus-lg"></i> Add household</button>
         </div>
       </div>
 
@@ -180,6 +180,7 @@
       };
       const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
       const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      if (typeof maskMobile === "function") maskMobile(f.phone.el);
       async function addOne() {
         if (!f.head.el.value.trim()) { note.textContent = "The head of family is required."; note.hidden = false; return false; }
         K.formBusy(box, true);

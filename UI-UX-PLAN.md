@@ -604,6 +604,12 @@ These are the places where I cannot pick for you; everything else in the plan is
 - **Mobile bottom bar** — NAV groups carry `mobile: 1..4` (Today, Reports, Plan, Team) so the phone bar is ordered by what is actually used there; on a phone a group button goes straight to its first page (`2A`, `Schools`, `Staff`, `Campaigns`).
 - **Network feedback** — `PDC.saveState("saving"|"saved"|"error")` pill in the context bar + an offline warning; `plan-setup` auto-save reports to it; `UI.loadFailed(message, onRetry)` gives a Try-again button on failed register loads (`schools`, `households`, `mmp`).
 
+### Phase 9 — closing the list (2026-12-31) — done
+- **One primary button per screen** — `campaigns` (New campaign), `households` / `missed-children` (Add), `mmp` (Assign to campaign) are the single solid button; `schools`' "Assign to campaign" became secondary (Add school is the primary). A tab pane or the sticky action bar counts as its own screen.
+- **CNIC / phone masks everywhere** — `maskCnic` / `maskMobile` in `validators.js` (caret-aware, sets a real example placeholder). Wired on the MMP contact drawer, staff person form, operational-plan MMP drawer, schools (head-teacher phone), households (phone). Placeholders normalised to `32202-1234567-1` / `03XX-XXXXXXX`.
+- **Empty states that teach** — the last bare rows (`area-summary`, `campaigns` error/snapshot/no-AIC, `logistics`, `maps`, `microplan`) are now `UI.empty({title, text, action})` with the next step as a button.
+- **New tests** (`tests/ui.test.js`, +4 → 37 total): one primary button per screen, sidebar campaign chip + `PDC.crumb`/`PDC.saveState` exported, registers use `UI.undoable`, CNIC/phone masks present.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.

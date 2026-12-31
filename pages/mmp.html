@@ -17,7 +17,7 @@
         <div class="ds-actions">
           <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export</button>
           <button class="ds-btn ds-btn--secondary" id="addContactBtn"><i class="bi bi-person-plus"></i> Add contact</button>
-          <button class="ds-btn" id="addAssignBtn"><i class="bi bi-plus-lg"></i> Assign to campaign</button>
+          <button class="ds-btn ds-btn--primary" id="addAssignBtn"><i class="bi bi-plus-lg"></i> Assign to campaign</button>
         </div>
       </div>
 
@@ -190,7 +190,7 @@
     async function addContactDrawer() {
       const f = {
         name: fld("Full name", "c_name", { required: true }),
-        cnic: fld("CNIC", "c_cnic", { required: true, placeholder: "32202-XXXXXXX-X" }),
+        cnic: fld("CNIC", "c_cnic", { required: true, placeholder: "32202-1234567-1" }),
         phone: fld("Phone", "c_phone", { inputMode: "tel" }),
         location: fld("Location", "c_location"),
         origin: fld("Area of origin", "c_origin"),
@@ -198,6 +198,7 @@
       const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
       const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
       maskCnic(f.cnic.el);
+      if (typeof maskMobile === "function") maskMobile(f.phone.el);
       async function addOne() {
         const uc_id = await myUc();
         if (!uc_id) { note.textContent = "Your profile has no union council. Ask an administrator to set it."; note.hidden = false; return false; }

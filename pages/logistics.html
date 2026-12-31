@@ -105,11 +105,11 @@
         .eq("campaign_id", campaignId)
         .order("team_no").order("campaign_day");
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="11" class="empty-state">${esc(error.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11">${UI.empty({ icon: "bi-exclamation-triangle", title: "Could not compute", text: error.message })}</td></tr>`;
         return;
       }
       if (!data.length) {
-        tbody.innerHTML = `<tr><td colspan="11" class="empty-state">Nothing to compute yet — add planning inputs for this campaign first.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11">${UI.empty({ icon: "bi-box-seam", title: "Nothing to compute yet", text: "Add planning inputs for this campaign first.", action: '<a class="ds-btn ds-btn--secondary ds-btn--sm" href="schools.html">Open the registers</a>' })}</td></tr>`;
         totalsRow.innerHTML = "";
         currentLogisticsRows = [];
         return;

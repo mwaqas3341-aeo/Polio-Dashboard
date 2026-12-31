@@ -64,7 +64,7 @@ async function url(bucket, path) {
   $("mapTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) setMapTab(b.dataset.tab); });
   PDC.onChange(loadCampaign);                       // the context bar owns the campaign
   const st0 = await PDC.ready();
-  if (st0.campaignId) await loadCampaign(); else $("out").innerHTML = `<p class="muted">No campaign yet.</p>`;
+  if (st0.campaignId) await loadCampaign(); else $("out").innerHTML = UI.empty({ icon: "bi-flag", title: "No campaign yet", text: "Create a campaign to print its maps.", action: '<a class="ds-btn ds-btn--secondary ds-btn--sm" href="campaigns.html">Open Campaigns</a>' });
 })();
 
 async function loadCampaign() {

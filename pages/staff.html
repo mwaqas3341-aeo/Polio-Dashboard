@@ -361,7 +361,7 @@ function personFields(p) {
   return `<div class="form-grid">
     <div><label for="${p}_name">Name</label><input id="${p}_name"></div>
     <div><label for="${p}_father">Father name <span class="muted">(can be added later)</span></label><input id="${p}_father"></div>
-    <div><label for="${p}_cnic">CNIC</label><input id="${p}_cnic" placeholder="XXXXX-XXXXXXX-X" inputmode="numeric" maxlength="15"></div>
+    <div><label for="${p}_cnic">CNIC</label><input id="${p}_cnic" placeholder="32202-1234567-1" inputmode="numeric" maxlength="15"></div>
     <div><label for="${p}_phone">Cell number</label><input id="${p}_phone" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
     <div><label for="${p}_wallet">Payment wallet <span class="muted">(can be added later)</span></label><select id="${p}_wallet"><option value="">Select…</option>${WALLETS.map(w => `<option value="${w[0]}">${w[1]}</option>`).join("")}</select></div>
     <div><label for="${p}_odes">Original designation (e.g. PST, LHS)</label><input id="${p}_odes"></div>
@@ -395,7 +395,7 @@ function rotBtn(input, img, st, kind) {
     b.disabled = false; };
 }
 function wirePerson(p) {
-  $(`${p}_cnic`).oninput = (e) => e.target.value = Validate.formatCnic(e.target.value);
+  if (typeof maskCnic === "function") maskCnic($(`${p}_cnic`)); else $(`${p}_cnic`).oninput = (e) => e.target.value = Validate.formatCnic(e.target.value);
   for (const f of ["phone", "pay"]) $(`${p}_${f}`).oninput = (e) => e.target.value = Validate.formatMobile(e.target.value);
   $(`${p}_same`).onchange = (e) => { $(`${p}_payrow`).style.display = e.target.checked ? "none" : "block"; };
   const upd = () => {

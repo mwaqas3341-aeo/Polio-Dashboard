@@ -256,11 +256,11 @@ function tabMmp() {
     <tr><td></td><td colspan="4"><b>Total</b></td><td><b>${ed.mmp.reduce((n, m) => n + m.house_count, 0)}</b></td><td><b>${ed.mmp.reduce((n, m) => n + m.child_count, 0)}</b></td><td colspan="2"></td></tr></tbody></table>
     ${ro ? "" : `<div class="sect" style="margin-top:.8rem;"><b>Add an MMP entry</b><div class="grid3">
       <div><label for="m_loc">Location</label><input id="m_loc"></div><div><label for="m_name">Name (community elder)</label><input id="m_name"></div>
-      <div><label for="m_cnic">CNIC</label><input id="m_cnic" placeholder="XXXXX-XXXXXXX-X" maxlength="15"></div><div><label for="m_phone">Phone no.</label><input id="m_phone" placeholder="03XX-XXXXXXX" maxlength="12"></div>
+      <div><label for="m_cnic">CNIC</label><input id="m_cnic" placeholder="32202-1234567-1" maxlength="15"></div><div><label for="m_phone">Phone no.</label><input id="m_phone" placeholder="03XX-XXXXXXX" maxlength="12"></div>
       <div><label for="m_house">Total houses</label><input type="number" min="0" id="m_house" value="0"></div><div><label for="m_kids">No. of children</label><input type="number" min="0" id="m_kids" value="0"></div>
       <div><label for="m_origin">Area of origin</label><input id="m_origin"></div></div>
       <div class="error-text" id="mErr" style="display:none;"></div><button class="btn small" style="margin-top:.6rem;" onclick="addMmp()">Add to MMP list</button></div>`}`;
-  if (!ro) { $("m_cnic").oninput = (e) => e.target.value = Validate.formatCnic(e.target.value); $("m_phone").oninput = (e) => e.target.value = Validate.formatMobile(e.target.value); }
+  if (!ro) { if (typeof maskCnic === "function") maskCnic($("m_cnic")); else $("m_cnic").oninput = (e) => e.target.value = Validate.formatCnic(e.target.value); $("m_phone").oninput = (e) => e.target.value = Validate.formatMobile(e.target.value); }
 }
 async function addMmp() {
   const err = $("mErr"); err.style.display = "none";

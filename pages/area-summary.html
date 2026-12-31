@@ -133,7 +133,7 @@
         <div class="kpi"><div class="value">${missed.total_recorded}</div><div class="label">Total on register</div></div>
         <div class="kpi ${missed.still_missed > 0 ? 'attention' : ''}"><div class="value">${missed.still_missed}</div><div class="label">Still missed</div></div>
         <div class="kpi"><div class="value">${missed.covered}</div><div class="label">Covered this round</div></div>
-      ` : `<div class="muted">No missed-children entries recorded yet.</div>`;
+      ` : UI.empty({ icon: "bi-person-exclamation", title: "No missed children recorded", text: "Missed children appear here once the field teams enter them." });
 
       const actuals = (reports || []).reduce((acc, r) => {
         acc.visited += r.households_visited || 0;
@@ -150,7 +150,7 @@
         <div class="kpi"><div class="value">${actuals.vaccinated}</div><div class="label">Children vaccinated (1st visit)</div></div>
         <div class="kpi"><div class="value">${actuals.catchup}</div><div class="label">Catch-up covered</div></div>
         <div class="kpi ${actuals.stillMissed > 0 ? 'attention' : ''}"><div class="value">${actuals.stillMissed}</div><div class="label">Still missed (daily reports)</div></div>
-      ` : `<div class="muted">No daily reports submitted yet.</div>`;
+      ` : UI.empty({ icon: "bi-clipboard-data", title: "No daily reports yet", text: "Reports appear here once the Area Incharges submit their 2A for the day." });
     }
   </script>
 </body>

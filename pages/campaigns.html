@@ -18,7 +18,7 @@
         <p class="ds-sub">Create, edit and close campaigns.</p>
       </div>
       <div class="ds-actions">
-        <button class="ds-btn" id="newBtn">+ New campaign</button>
+        <button class="ds-btn ds-btn--primary" id="newBtn"><i class="bi bi-plus-lg"></i> New campaign</button>
       </div>
     </div>
 
@@ -127,7 +127,7 @@ const dayName = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB"
 
 async function loadList() {
   const { data, error } = await supabaseClient.from("campaigns").select("id, name, campaign_type, start_date, end_date, total_days, catchup_days, status").order("start_date", { ascending: false });
-  if (error) { $("list").innerHTML = `<tr><td colspan="6" class="empty-state">${esc(error.message)}</td></tr>`; return; }
+  if (error) { $("list").innerHTML = `<tr><td colspan="6">${UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load campaigns", text: error.message })}</td></tr>`; return; }
   $("list").innerHTML = data.length ? data.map(c => `<tr><td data-label="Name">${esc(c.name)}</td><td data-label="Type">${c.campaign_type}</td><td data-label="Dates">${c.start_date} → ${c.end_date}</td><td data-label="Days">${c.total_days} regular + ${c.catchup_days ?? 3} catch-up</td>
       <td data-label="Status"><span class="ds-pill ds-pill--ok">${c.status}</span></td><td data-label=""><button class="ds-btn ds-btn--secondary ds-btn--sm" onclick="openCampaign('${c.id}')">Open / edit</button></td></tr>`).join("")
     : `<tr><td colspan="6">${UI.empty({ icon: "bi-flag", title: "No campaigns yet", text: "Create the first campaign to start planning.", action: '<button class="ds-btn ds-btn--sm" type="button" id="emptyNew">+ New campaign</button>' })}</td></tr>`;
@@ -295,7 +295,7 @@ async function loadSnapshots() {
   const { data, error } = await supabaseClient.from("campaign_roster_snapshots").select("id, uc_id, reason, taken_at, planned_aics, planned_teams, data, union_councils(name)")
     .eq("campaign_id", current.id).order("taken_at", { ascending: false }).limit(10);
   if (error) { $("snapList").innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  if (!data.length) { $("snapList").innerHTML = `<span class="muted">No roster saved yet for this campaign.</span>`; return; }
+  if (!data.length) { $("snapList").innerHTML = UI.empty({ icon: "bi-archive", title: "No roster saved yet", text: "Use “Save the current roster now” to keep a snapshot of this campaign’s staff." }); return; }
   $("snapList").innerHTML = data.map(r => { const aics = r.data.aics || [], teams = aics.reduce((n, a) => n + (a.teams || []).length, 0);
     return `<details class="uc"><summary>${esc(r.union_councils?.name)} — saved ${new Date(r.taken_at).toLocaleString("en-GB")} (${r.reason === "closed" ? "campaign closed" : "saved by hand"}) · ${aics.length} AICs · ${teams} teams</summary>
       <p><b>UCMO:</b> ${esc(r.data.ucmo?.name || "—")}</p>
@@ -340,7 +340,7 @@ async function loadUc(d) {
       return `<div style="margin:.6rem 0;"><b>AIC ${String(a.aic_no).padStart(2, "0")}</b> — ${esc(a.full_name)}${a.can_have_driver ? " · driver assigned" : ""} · ${mine.length} team(s)
         <div class="table-wrap"><table><thead><tr><th>Team No.</th><th>Type</th><th>Active members</th><th>Status</th></tr></thead><tbody>
         ${mine.length ? mine.map(t => `<tr><td>${String(t.team_no).padStart(2, "0")}</td><td>${typ(t.team_type)}</td><td>${t.active.map(m => esc(m.staff.full_name)).join(", ") || "—"} (${t.active.length}/2)</td><td>${t.active.length === 2 ? "Complete" : t.active.length ? "Incomplete" : "Empty"}</td></tr>`).join("") : `<tr><td colspan="4" class="empty-state">No teams yet</td></tr>`}
-        </tbody></table></div></div>`; }).join("") || `<p class="muted">No Area Incharge yet.</p>`) +
+        </tbody></table></div></div>`; }).join("") || UI.empty({ icon: "bi-people", title: "No Area Incharge yet", text: "Add an Area Incharge in Staff to build teams." })) +
     (unassigned.length ? `<p class="muted">Teams without an AIC: ${unassigned.map(t => t.team_no).join(", ")}</p>` : "");
 }
 </script>

@@ -106,7 +106,7 @@ test("ui.js exposes the primitives the plan promises", () => {
   const src = fs.readFileSync(path.join(ROOT, "assets/js/ui.js"), "utf8");
   const exported = src.match(/return \{([^}]*)\};\s*\}\)\(\);/);
   assert.ok(exported, "ui.js must end with a returned API object");
-  for (const name of ["toast", "confirm", "modal", "drawer", "busy", "skeleton", "empty", "error", "fail", "info", "esc", "say", "ok", "bad"]) {
+  for (const name of ["toast", "confirm", "modal", "drawer", "busy", "skeleton", "empty", "error", "fail", "info", "esc", "say", "ok", "bad", "printPreview", "undoable", "loadFailed"]) {
     assert.ok(new RegExp(`\\b${name}\\b`).test(exported[1]), `UI.${name} is missing`);
   }
 });
@@ -155,4 +155,51 @@ test("no state is rendered with the old 'Loading…' text", () => {
     if (/Loading…/.test(html)) bad.push(f);
   }
   assert.deepEqual(bad, [], "use UI.skeleton() instead");
+});
+
+test("only one primary button per screen (tab panes and sticky bars count as their own screen)", () => {
+  // a page may carry more than one ds-btn (primary) only when they live in different panes:
+  // inside a hidden tab (id="tab-*") or the sticky action bar.
+  const offenders = [];
+  for (const f of PAGES) {
+    const html = read(f);
+    const body = html.slice(html.indexOf("<body"), html.lastIndexOf("<script"));
+    const lines = body.split("\n");
+    let pane = "main";
+    const primaries = new Map();
+    for (const line of lines) {
+      const m = line.match(/id="(tab-[a-z0-9-]+)"/);
+      if (m) pane = m[1];
+      if (/class="ds-stickybar"/.test(line)) pane = "stickybar";
+      const n = (line.match(/class="ds-btn(?:\s+ds-btn--primary)?"/g) || []).length;
+      if (n) primaries.set(pane, (primaries.get(pane) || 0) + n);
+    }
+    for (const [paneName, n] of primaries) if (n > 1) offenders.push(`${f} [${paneName}]: ${n}`);
+  }
+  assert.deepEqual(offenders, [], `more than one primary button on a screen: ${offenders.join(", ")}`);
+});
+
+test("the sidebar carries the campaign chip and context.js exposes crumb/saveState", () => {
+  const nav = fs.readFileSync(path.join(ROOT, "assets/js/nav.js"), "utf8");
+  assert.ok(/id="sideCamp"/.test(nav), "sidebar campaign chip (#sideCamp) is missing");
+  const ctx = fs.readFileSync(path.join(ROOT, "assets/js/context.js"), "utf8");
+  assert.ok(/function crumb\(/.test(ctx), "PDC.crumb() is missing");
+  assert.ok(/function saveState\(/.test(ctx), "PDC.saveState() is missing");
+  assert.ok(/crumb,\s*saveState|saveState\s*}/.test(ctx) || /buildBar, crumb, saveState/.test(ctx), "PDC must export crumb and saveState");
+});
+
+test("destructive register actions undo instead of asking", () => {
+  for (const f of ["pages/schools.html", "pages/mmp.html", "pages/households.html", "pages/missed-children.html"]) {
+    const src = read(f);
+    assert.ok(/UI\.undoable\(/.test(src), `${f} should use UI.undoable for its row / bulk remove`);
+  }
+});
+
+test("CNIC and phone inputs are masked while typing", () => {
+  const validators = fs.readFileSync(path.join(ROOT, "assets/js/validators.js"), "utf8");
+  assert.ok(/function maskCnic\(/.test(validators), "maskCnic helper missing");
+  assert.ok(/function maskMobile\(/.test(validators), "maskMobile helper missing");
+  for (const f of ["pages/mmp.html", "pages/staff.html", "pages/operational-plan.html"]) {
+    assert.ok(/maskCnic\(/.test(read(f)), `${f} should mask its CNIC field`);
+  }
 });

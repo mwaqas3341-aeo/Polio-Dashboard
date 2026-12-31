@@ -147,7 +147,7 @@ async function load() {
     ]); }
   showErr(null); $("board").innerHTML = `<div class="card">${UI.skeleton(3)}</div>`;
   const sel = $("aicSel").value, who = sel === "*" ? aics : aics.filter(a => a.id === sel);
-  if (!who.length) { $("board").innerHTML = `<div class="card"><div class="empty-state">No Area Incharge available.</div></div>`; return; }
+  if (!who.length) { $("board").innerHTML = `<div class="ds-card">${UI.empty({ icon: "bi-people", title: "No Area Incharge available", text: "Add an Area Incharge in Staff first.", action: '<a class="ds-btn ds-btn--secondary ds-btn--sm" href="staff.html">Open Staff</a>' })}</div>`; return; }
   const ids = who.map(a => a.id);
   const { data: tm, error: te } = await supabaseClient.from("teams").select("id, team_no, team_type, aic_staff_id, team_members(active, member_no, staff(full_name, cnic))").in("aic_staff_id", ids);
   if (te) { $("board").innerHTML = ""; return showErr(te); }

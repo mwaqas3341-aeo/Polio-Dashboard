@@ -64,9 +64,25 @@ function maskCnic(el) {
     }
   });
 }
-/** Mask every input that is marked data-cnic="1" (or has id ending _cnic/_cnicno). */
+/** Live mobile formatting: 03XX-XXXXXXX, caret kept at the end. */
+function maskMobile(el) {
+  if (!el || el.dataset.mobileMasked) return;
+  el.dataset.mobileMasked = "1";
+  if (!el.getAttribute("placeholder")) el.setAttribute("placeholder", "03XX-XXXXXXX");
+  if (!el.getAttribute("inputmode")) el.setAttribute("inputmode", "tel");
+  el.addEventListener("input", () => {
+    const atEnd = el.selectionStart === el.value.length || el.selectionStart === null;
+    const out = Validate.formatMobile(el.value);
+    if (out !== el.value) {
+      el.value = out;
+      if (atEnd && el.setSelectionRange) el.setSelectionRange(out.length, out.length);
+    }
+  });
+}
+/** Mask every input that is marked data-cnic="1" (or has id ending _cnic/_cnicno) and every phone field. */
 function maskAllCnics(root = document) {
   root.querySelectorAll('input[data-cnic], input[id$="_cnic"], input[id*="_cnic_"]').forEach(maskCnic);
+  root.querySelectorAll('input[data-phone], input[id$="_phone"], input[type="tel"]').forEach(maskMobile);
 }
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => maskAllCnics());
@@ -80,4 +96,4 @@ const TEAM_TYPES = [["fixed", "Fixed"], ["transit", "Transit"], ["mobile", "Mobi
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 // Node (tests): expose the shared helpers; in the browser everything is a global already.
-if (typeof module !== "undefined") module.exports = { Validate, WALLETS, DESIGNATIONS, STATUS_LABEL, TEAM_TYPES, esc, maskCnic };
+if (typeof module !== "undefined") module.exports = { Validate, WALLETS, DESIGNATIONS, STATUS_LABEL, TEAM_TYPES, esc, maskCnic, maskMobile };
