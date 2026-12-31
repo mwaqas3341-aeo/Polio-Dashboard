@@ -3,7 +3,7 @@
   "private": true,
   "description": "Static dashboard (HTML + vanilla JS) over Supabase. Tests only — nothing here is needed to serve the site.",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test tests/*.test.js"
   },
   "engines": { "node": ">=20" }
 }
