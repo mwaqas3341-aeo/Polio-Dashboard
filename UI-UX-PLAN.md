@@ -706,6 +706,18 @@ collapsible sidebar and the context bar at 1024px+:
 
 Tests: 44 pass / 0 fail (two new desktop regression checks). Asset query `?v=20261231f`.
 
+### Phase 15 — CNIC pictures after a member leaves a team (2026-12-31)
+
+Reported: "when a member is removed from a team their CNIC pictures are removed from the
+data". Checked against the live database and the code — the files and the stored paths
+are **never** touched by a membership change (0 audit rows ever cleared a picture path,
+0 orphan storage objects). The defect was in presentation: `fillCnicPics()` was scoped to
+`#board`, and a removed member is no longer on the board, so nothing drew their
+thumbnail; the Waiting list (the only place they reappear) had no picture column at all.
+Fixed: thumbnails fill page-wide, the waiting list now shows the CNIC status line,
+thumbnails and View CNIC, and the wording is "not uploaded yet" instead of "missing".
+Full analysis and improvement plan in `ISSUES-PLAN.md`.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.
