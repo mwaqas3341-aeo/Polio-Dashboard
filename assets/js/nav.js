@@ -154,6 +154,7 @@ async function renderSidebar(activeHref) {
   if (!document.querySelector(".ds-skip")) {
     const body = document.querySelector(".ds-main-body") || document.querySelector(".ds-main");
     if (body && !body.id) body.id = "dsContent";
+    if (body) body.setAttribute("tabindex", "-1");        // so the skip target can receive focus
     const skip = document.createElement("a");
     skip.className = "ds-skip"; skip.href = "#" + (body ? body.id : "dsContent"); skip.textContent = "Skip to content";
     document.body.insertBefore(skip, document.body.firstChild);
@@ -202,6 +203,12 @@ async function renderSidebar(activeHref) {
   // remembered sidebar width: expanded (232px) or the icon rail (64px); the phone bar ignores it
   const applyRail = (on) => {
     mount.classList.toggle("is-rail", on);
+    mount.querySelectorAll(".ds-navbtn, .ds-nav a").forEach(el => {
+      if (on) {
+        const lbl = el.querySelector(".ds-lbl") || el;
+        el.title = String(lbl.textContent || "").trim();
+      } else el.removeAttribute("title");
+    });
     const b = mount.querySelector("#railBtn");
     if (b) { b.setAttribute("aria-expanded", String(!on)); b.setAttribute("aria-label", on ? "Expand the menu" : "Collapse the menu"); b.title = b.getAttribute("aria-label"); }
     if (on) mount.querySelectorAll(".ds-sub").forEach(x => x.setAttribute("hidden", ""));   // the rail has no room for sub-lists
@@ -240,6 +247,11 @@ async function renderSidebar(activeHref) {
       e.stopPropagation();
       window.location.href = btn.dataset.mobileHref;
       return;
+    }
+    // the icon rail has no room for a sub-list: a click opens the group's first page instead
+    if (mount.classList.contains("is-rail")) {
+      const first = mount.querySelector(`[data-sub="${btn.dataset.group}"] a`);
+      if (first) { e.stopPropagation(); window.location.href = first.getAttribute("href"); return; }
     }
     const key = btn.dataset.group, sub = mount.querySelector(`[data-sub="${key}"]`);
     if (!sub) return;

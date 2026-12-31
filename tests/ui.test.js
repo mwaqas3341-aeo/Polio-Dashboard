@@ -251,3 +251,27 @@ test("a saved daily report refreshes the 2A of that Area Incharge (no separate s
   assert.ok(/draw\(\);/.test(src.slice(src.indexOf("async function sync2A"), src.indexOf("/* ---- final campaign day"))),
     "sync2A() must redraw the 2A sheet");
 });
+
+test("the desktop sidebar controls stay usable at every width", () => {
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  const nav = fs.readFileSync(path.join(ROOT, "assets/js/nav.js"), "utf8");
+  // below 1024px the sidebar is a rail already, so the manual collapse button must step aside
+  const railMq = css.slice(css.indexOf("@media (max-width: 1024px)"));
+  assert.ok(/\.ds-rail-btn\s*\{\s*display:\s*none;/.test(railMq.slice(0, railMq.indexOf("@media (max-width: 720px)"))),
+    "the collapse button should be hidden at rail width (<=1024px)");
+  // the rail has no sub-lists, so a group click there must navigate to its first page
+  assert.ok(/is-rail[\s\S]{0,220}first\.getAttribute\("href"\)/.test(nav),
+    "clicking a nav group in rail mode must open its first page instead of silently expanding nothing");
+  // every CSS custom property used must be defined
+  const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]));
+  const missing = [...new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map(m => m[1]))].filter(v => !defined.has(v));
+  assert.deepEqual(missing, [], "app.css uses undefined custom properties: " + missing.join(", "));
+});
+
+test("signing out is reachable below 1024px (sidebar foot is hidden there)", () => {
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  const ctx = fs.readFileSync(path.join(ROOT, "assets/js/context.js"), "utf8");
+  assert.ok(/id="ctxSignOut"/.test(ctx), "the context bar needs a sign-out button (#ctxSignOut)");
+  assert.ok(/\.ds-context-out\s*\{\s*display:\s*none;\s*\}\s*@media \(max-width: 1024px\)\s*\{\s*\.ds-context-out\s*\{\s*display:\s*grid;/.test(css),
+    "#ctxSignOut should only appear at <=1024px where the sidebar sign-out is hidden");
+});
