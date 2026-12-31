@@ -614,3 +614,10 @@ These are the places where I cannot pick for you; everything else in the plan is
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.
 - `style.css` legacy names are kept (still referenced by old class names in a few sheets).
+- `team_plan.vaccine_needed` still multiplies by `1.11` in the SQL view (migration `0043`); the
+  Calculation formulas page writes `doses_per_child` into `operational_plans.required_doses`, so the
+  two numbers agree only while the formula is left at 1.11. It needs a migration (computed against
+  `calc_formulas`) before anyone changes the formula.
+- The screens say "Select a campaign above" before the context bar resolves; it is one line and the
+  right-hand pill explains the same thing, so it was left alone.
+- The 10-minute usability test and the real-browser print comparison cannot run in this sandbox.
