@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MMP / CNIC list — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231b">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231b">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231c">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231c">
 </head>
 <body>
   <div class="app-shell ds-shell">
@@ -45,15 +45,15 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
-  <script src="../assets/js/config.js?v=20261231b"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261231b"></script>
-  <script src="../assets/js/nav.js?v=20261231b"></script>
-  <script src="../assets/js/ui.js?v=20261231b"></script>
-  <script src="../assets/js/kit.js?v=20261231b"></script>
-  <script src="../assets/js/context.js?v=20261231b"></script>
-  <script src="../assets/js/validators.js?v=20261231b"></script>
-  <script src="../assets/js/crud.js?v=20261231b"></script>
-  <script src="../assets/js/export.js?v=20261231b"></script>
+  <script src="../assets/js/config.js?v=20261231c"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261231c"></script>
+  <script src="../assets/js/nav.js?v=20261231c"></script>
+  <script src="../assets/js/ui.js?v=20261231c"></script>
+  <script src="../assets/js/kit.js?v=20261231c"></script>
+  <script src="../assets/js/context.js?v=20261231c"></script>
+  <script src="../assets/js/validators.js?v=20261231c"></script>
+  <script src="../assets/js/crud.js?v=20261231c"></script>
+  <script src="../assets/js/export.js?v=20261231c"></script>
   <script>
     let ROWS = [], CAMP = null, CONTACTS = [], SEL = new Set();
 
@@ -135,11 +135,11 @@
       host.appendChild(K.table({
         selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
         columns: [
-          { key: "team_no", label: "Team", num: true }, { key: "campaign_day", label: "Day", num: true },
-          { key: "name", label: "Name", render: r => r.mmp_contacts.full_name },
-          { key: "cnic", label: "CNIC", render: r => r.mmp_contacts.cnic || "—" },
+          { key: "team_no", label: "Team", num: true, sortable: true }, { key: "campaign_day", label: "Day", num: true, sortable: true },
+          { key: "name", label: "Name", sortable: true, sortValue: r => (r.mmp_contacts && r.mmp_contacts.full_name) || "", render: r => r.mmp_contacts.full_name },
+          { key: "cnic", label: "CNIC", sortable: true, sortValue: r => (r.mmp_contacts && r.mmp_contacts.cnic) || "", render: r => r.mmp_contacts.cnic || "—" },
           { key: "phone", label: "Phone", render: r => r.mmp_contacts.phone || "—" },
-          { key: "house_count", label: "Houses", num: true }, { key: "child_count", label: "Children", num: true },
+          { key: "house_count", label: "Houses", num: true, sortable: true }, { key: "child_count", label: "Children", num: true, sortable: true },
         ],
         rows,
         empty: UI.empty({ icon: "bi-search", title: "Nothing matches that search" }),

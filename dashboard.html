@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Today — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261231b">
-<link rel="stylesheet" href="assets/css/app.css?v=20261231b">
+<link rel="stylesheet" href="assets/css/style.css?v=20261231c">
+<link rel="stylesheet" href="assets/css/app.css?v=20261231c">
 </head>
 <body>
   <div class="app-shell ds-shell">
@@ -37,14 +37,14 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-  <script src="assets/js/config.js?v=20261231b"></script>
-  <script src="assets/js/supabaseClient.js?v=20261231b"></script>
-  <script src="assets/js/password.js?v=20261231b"></script>
-  <script src="assets/js/nav.js?v=20261231b"></script>
-  <script src="assets/js/ui.js?v=20261231b"></script>
-  <script src="assets/js/kit.js?v=20261231b"></script>
-  <script src="assets/js/context.js?v=20261231b"></script>
-  <script src="assets/js/validators.js?v=20261231b"></script>
+  <script src="assets/js/config.js?v=20261231c"></script>
+  <script src="assets/js/supabaseClient.js?v=20261231c"></script>
+  <script src="assets/js/password.js?v=20261231c"></script>
+  <script src="assets/js/nav.js?v=20261231c"></script>
+  <script src="assets/js/ui.js?v=20261231c"></script>
+  <script src="assets/js/kit.js?v=20261231c"></script>
+  <script src="assets/js/context.js?v=20261231c"></script>
+  <script src="assets/js/validators.js?v=20261231c"></script>
   <script>
     const E = UI.esc;
     let ME = null, CAMP = null;
@@ -205,11 +205,11 @@
       host.innerHTML = "";
       host.appendChild(K.table({
         columns: [
-          { key: "name", label: "Name" },
-          { key: "campaign_type", label: "Type" },
-          { key: "start_date", label: "Dates", render: r => `${E(r.start_date || "")} → ${E(r.end_date || "")}` },
-          { label: "Days", num: true, render: r => r.total_days ?? "—" },
-          { label: "Status", render: r => K.pill(r.status === "completed" ? "awaiting missed" : (r.status || ""), tone(r.status)) },
+          { key: "name", label: "Name", sortable: true },
+          { key: "campaign_type", label: "Type", sortable: true },
+          { key: "start_date", label: "Dates", sortable: true, render: r => `${E(r.start_date || "")} → ${E(r.end_date || "")}` },
+          { key: "total_days", label: "Days", num: true, sortable: true, render: r => r.total_days ?? "—" },
+          { key: "status", label: "Status", sortable: true, render: r => K.pill(r.status === "completed" ? "awaiting missed" : (r.status || ""), tone(r.status)) },
           { label: "", render: r => {
               const a = K.h("a", { href: `pages/team-targets.html?campaign=${encodeURIComponent(r.id)}`, class: "ds-btn ds-btn--ghost ds-btn--sm" }, "Targets");
               return a;

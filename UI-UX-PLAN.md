@@ -331,12 +331,15 @@ A restrained, document-first look: mostly white, one accent, system-ish type, an
 
 ```css
 :root {
-  /* Colour — 1 accent, 3 semantic, 4 neutrals. Nothing else. */
-  --c-accent: #14532d;            /* deep green — campaign/health, not SaaS blue */
-  --c-accent-weak: #ecf5ef;
-  --c-text: #0f172a;  --c-text-2: #475569;  --c-text-3: #94a3b8;
-  --c-bg: #f7f8f9;    --c-surface: #ffffff;  --c-line: #e3e7ea;
-  --c-ok: #067647;  --c-warn: #b54708;  --c-bad: #b42318;   /* each with a 10% tint */
+  /* Colour — government-administration identity (revised 2026-12-31, see Phase 12):
+     navy #172B4D · professional blue #2457A6 · slate #64748B · light #F5F7FA · orange #E58A24 */
+  --c-navy: #172b4d;              /* headings, skip link, print mastheads */
+  --c-accent: #2457a6;            /* the one accent: links, primary buttons, active nav */
+  --c-accent-weak: #eaf1fb;
+  --c-orange: #e58a24;            /* attention only — never a fill for primary actions */
+  --c-text: #172b4d;  --c-text-2: #4a5b73;  --c-text-3: #64748b;
+  --c-bg: #f5f7fa;    --c-surface: #ffffff;  --c-line: #dfe5ed;
+  --c-ok: #1a7f4b;  --c-warn: #b45309;  --c-bad: #b42318;   /* each with a 10% tint */
   /* Spacing — 4px grid, 7 steps only */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
   /* Type — one family, 5 sizes, no monospace for body */
@@ -504,7 +507,7 @@ These are the places where I cannot pick for you; everything else in the plan is
 1. **Save targets by hand?** Keep the manual `team-targets` screen at all (it is now auto-filled from the plan), or reduce it to an "override" action inside the team card? *Recommendation: keep it, hidden behind "Edit target" in the Operational Plan day card.*
 2. **One login per team** stays as is? (It affects how Accounts reads.)
 3. **Rename anything?** "Microplan (auto)" → "Microplan", "Register totals (reference)" → fold away, "Area Incharge summary" → "Area summary", "Download Micro Plan" → "Plan downloads", "Staff PDF downloads (CNIC lists)" → "Staff downloads". *Recommendation: use these names.*
-4. **Design direction.** The plan proposes deep green + white, document-first (§5.1). Alternative: keep the current blue. Say which.
+4. ~~**Design direction.**~~ **Answered 2026-12-31:** the government navy/blue identity (§5.1, Phase 12) — navy `#172B4D`, professional blue `#2457A6`, orange `#E58A24` as attention only.
 5. **Urdu UI?** Currently only labels inside printed sheets are Urdu. Should the screen chrome (menus, buttons) also be Urdu? *Recommendation: not in this round — RTL-safe CSS, but English chrome.*
 6. **Nav layout.** Persistent left sidebar on desktop (the plan) vs keeping the top bar and fixing its dropdowns. *Recommendation: left sidebar.*
 7. **Delete the 8 redirect stubs now**, or leave one more release? *Recommendation: delete in phase 2.*
@@ -632,6 +635,28 @@ These are the places where I cannot pick for you; everything else in the plan is
   `PDC.set`). The no-campaign state also sets the Start button to "Create the first campaign".
 - **Regression test.** `tests/ui.test.js`: a page that reads `PDC.get()` must await `PDC.ready()`
   (or handle a null campaign explicitly). All 24 other pages already awaited it.
+
+### Phase 12 — master prompt: government identity + sidebar collapse + sortable tables (2026-12-31)
+- **Palette** — replaced the deep green with the government-administration identity the brief
+  asked for: navy `#172B4D` (text/headings), professional blue `#2457A6` (the one accent), slate
+  `#64748B`, light `#F5F7FA`, orange `#E58A24` (attention only). Every legacy variable alias
+  (`--brand`, `--teal`, `--s0`…) still points at these, so unmigrated pages follow automatically.
+- **Collapsible sidebar** — `#railBtn` in the brand row collapses the desktop sidebar to the 64px
+  icon rail and remembers the choice (`pdc.nav.rail`); sub-lists collapse with it. `aria-expanded`
+  and `aria-label` follow.
+- **Sign out** — the sidebar foot gained `#signOutBtn` (confirm dialog → the existing `signOut()`).
+  There was no way to sign out from the UI before.
+- **Skip link** — `.ds-skip` is inserted on every shelled page for keyboard users; it lands on
+  `#dsContent`.
+- **Sortable tables** — `K.table` columns can be `sortable: true` (optional `sortValue(row)`):
+  clicking a header cycles ascending → descending, sets `aria-sort`, and sorts a **copy** (the
+  caller's `rows` is never mutated). Enabled on the dashboard campaigns table and on the four
+  registers (team/day/name/CNIC/house/street/children/age/…).
+- **Deliverables** — `UI-UX-AUDIT.md` records the audit, the design system, the final navigation
+  architecture, the responsive/performance assessment, changed files, test report and known issues.
+- Tests: 39 → **41** (palette tokens + sidebar controls; `K.table` sorting).
+- Still out of scope for a presentation pass: `team_plan.vaccine_needed × 1.11` (needs a migration),
+  live migration `0046`, and real-browser print / Lighthouse / usability-testing.
 
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
