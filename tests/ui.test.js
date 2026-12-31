@@ -371,3 +371,15 @@ test("a login_disabled account is signed out and loses its database access", () 
   assert.ok(/profile\.login_disabled\)\s*\{\s*\n?\s*await signOut\(\)/.test(js),
     "requireAuth() must sign out a disabled account");
 });
+
+test("the context bar tells the pages when it auto-picks a campaign", () => {
+  // Regression: buildBar() assigned state.campaignId directly instead of calling set(), so
+  // pages that wait on PDC.onChange() stayed on "Select a campaign above" whenever the user
+  // had not touched the picker yet (i.e. on every fresh visit).
+  const js = fs.readFileSync(path.join(ROOT, "assets/js/context.js"), "utf8");
+  const start = js.indexOf("async function buildBar");
+  const bar = js.slice(start, js.indexOf("\n  }", js.indexOf("paintSideCamp(camp, nDays)", start)));
+  assert.ok(/autoPicked/.test(bar), "buildBar() must remember that it auto-picked a campaign");
+  assert.ok(/listeners\.forEach/.test(bar), "buildBar() must notify PDC.onChange() listeners after auto-picking");
+  assert.ok(/pushUrl\(\)/.test(bar), "the auto-picked campaign must be written to the URL too");
+});
