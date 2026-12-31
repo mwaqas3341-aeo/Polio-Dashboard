@@ -749,6 +749,42 @@ rendered beside a 980 px layout scaled to the 1080 px screen (232 x 1080/980/2.3
 Tests: 49 pass / 0 fail (two new regression checks plus the phone-bar label guard).
 Asset query `?v=20261231h`.
 
+### Phase 17 — dead sidebar menus at rail width, campaign creation, and an audit-trigger regression (2026-12-31)
+
+Three separate faults, reported as two symptoms.
+
+**Menus did nothing when tapped (desktop / Chrome "Desktop site").** `app.css` has a
+`@media (max-width: 1024px)` block that shrinks the sidebar to the 64px icon rail **and hides
+`.ds-sub`**. `nav.js` only treated `.ds-side.is-rail` — the user-collapsed state — as a rail.
+In the CSS-only band that class is never set, so a tap on a group button toggled `hidden` on
+a list CSS had already forced to `display:none`: **no visible change at all**. A phone in
+Chrome *Desktop site* lays out at ~980px, i.e. inside that band, which is why the same tap
+works on a real monitor but not there. `isRailNow()` now covers both cases, and a rail click
+opens a `.ds-flyout` listing every page of that group (44px rows, Escape / outside click /
+navigation closes it), so the sub-pages that were previously unreachable are one tap away.
+The rail band also gets `title` tooltips. Verified in jsdom at 980px, >1024px (inline
+expand still works) and ≤720px (phone bar still goes straight to its page).
+
+**"New campaign cannot be added".** The `campaigns` INSERT policy requires
+`uc_id in user_scope_uc_ids()`, but `ensureUnionCouncil()` *creates* district/tehsil/UC rows
+when the name is new — so a UCMO or AIC typing a new UC name left a stray UC row behind and
+then failed with a raw `new row violates row-level security policy`. Reproduced on live
+(rolled back): UCMO + new UC → 42501, admin → fine. The form now resolves the UC first
+(`findUnionCouncil()`, creates nothing) and says plainly that the union council is not one
+of theirs, listing the ones they do cover; a raw RLS error on the insert is translated the
+same way. The database path itself is healthy — admin and UCMO inserts, the Vitamin A form
+insert, `carry_over_campaign_data` and the missed-children carry-forward trigger all succeed.
+
+**A regression from Phase 16's 0046.** 0046 put the audit trigger on 14 tables, but
+`audit_trigger_fn()` reads `new.id` — and `banks` (keyed on `code`) and `uc_plans` (keyed on
+`uc_id`) have no `id` column. Every write to those two failed with
+`record "new" has no field "id"` (confirmed live). The Staff page only reads `banks`, so no
+screen broke visibly, but the tables were unwritable. Migration `0049` reads the key out of
+the row's JSON; those rows are journalled with an empty `record_id` rather than failing.
+
+Tests: 55 pass / 0 fail. One pre-existing test asserted the old "jump to the group's first
+page" rail behaviour and was updated to the flyout. Asset query `?v=20261231j`.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.
