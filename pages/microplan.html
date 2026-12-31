@@ -350,7 +350,21 @@ function baseName() {
   const id = $("teamSel").value, t = id ? D.teams.find(x => x.id === id) : null, a = D.who.length === 1 ? D.who[0] : null;
   return [safe(campaign.name), safe(geo.uc), a ? "AIC" + a.aic_no : "All_AICs", t ? "Team" + safe(t.team_no) : null, id ? "Operational_Plan" : "Microplan"].filter(Boolean).join("_");
 }
-function doPrint() { if (!D) return; const old = document.title; document.title = baseName(); window.print(); setTimeout(() => document.title = old, 1500); }
+async function doPrint() {
+  if (!D) return;
+  const oldTitle = document.title, one = $("teamSel").value, nd = MDAYS.length;
+  const sheets = one
+    ? [{ label: `Micro plan — Team ${one}`, pages: nd }]
+    : [{ label: "AIC summary micro plan", pages: 1 }, { label: "Team micro plans", pages: Math.max(1, D.teams.length) * nd }];
+  const go = await UI.printPreview({
+    title: "Print preview — micro plan", orientation: "A4 landscape", sheets,
+    note: "Choose “Save as PDF” in the print window; A4 landscape is set automatically.",
+    before: () => { document.title = baseName(); },
+  });
+  if (!go) { document.title = oldTitle; return; }
+  window.print();
+  setTimeout(() => { document.title = oldTitle; }, 1500);
+}
 
 /* ---------- Excel (data tables; blanks stay blank) ---------- */
 const cell = (v) => v === null || v === undefined ? "" : v;

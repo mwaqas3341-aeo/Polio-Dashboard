@@ -72,14 +72,43 @@ const K = (() => {
     return el;
   }
 
-  /** columns: [{key, label, align, render(row)}], rows: array. Renders a <table class="ds-table">. */
-  function table({ columns, rows, empty, onRowClick, className }) {
+  /** columns: [{key, label, align, render(row)}], rows: array. Renders a <table class="ds-table">.
+   *  selectable: { get(row) -> id, checked: Set|null, onChange(ids:Set) } adds a checkbox column
+   *  with a header select-all, so registers can be acted on in bulk. */
+  function table({ columns, rows, empty, onRowClick, className, selectable }) {
     const tbody = h("tbody");
+    const cols = selectable ? [{ label: "", checkbox: true }, ...columns] : columns;
+    const sel = selectable ? (selectable.checked || new Set()) : null;
+    const headCb = selectable ? h("input", { type: "checkbox", "aria-label": "Select all rows" }) : null;
+    if (selectable && rows && rows.length) {
+      const ids = rows.map(r => selectable.get(r));
+      headCb.checked = ids.length > 0 && ids.every(id => sel.has(id));
+      headCb.indeterminate = !headCb.checked && ids.some(id => sel.has(id));
+      headCb.onchange = () => {
+        ids.forEach(id => headCb.checked ? sel.add(id) : sel.delete(id));
+        tbody.querySelectorAll("input[data-rowcb]").forEach(cb => { cb.checked = headCb.checked; });
+        headCb.indeterminate = false;
+        if (selectable.onChange) selectable.onChange(sel);
+      };
+    }
     if (!rows || !rows.length) {
-      tbody.appendChild(h("tr", null, h("td", { colspan: columns.length }, empty || UI.empty({ title: "Nothing here yet" }))));
+      tbody.appendChild(h("tr", null, h("td", { colspan: cols.length }, empty || UI.empty({ title: "Nothing here yet" }))));
     } else {
       for (const r of rows) {
         const tr = h("tr", onRowClick ? { class: "ds-row-click", onClick: (e) => { if (!e.target.closest("button, a, input, select")) onRowClick(r, e); } } : null);
+        if (selectable) {
+          const id = selectable.get(r);
+          const cb = h("input", { type: "checkbox", "data-rowcb": "1", "aria-label": "Select this row" });
+          cb.checked = sel.has(id);
+          cb.onchange = () => {
+            if (cb.checked) sel.add(id); else sel.delete(id);
+            if (selectable.onChange) selectable.onChange(sel);
+            const ids = rows.map(x => selectable.get(x));
+            headCb.checked = ids.length > 0 && ids.every(x => sel.has(x));
+            headCb.indeterminate = !headCb.checked && ids.some(x => sel.has(x));
+          };
+          tr.appendChild(h("td", { class: "ds-td-check", "data-label": "" }, cb));
+        }
         for (const c of columns) {
           const v = c.render ? c.render(r) : r[c.key];
           // data-label lets app.css turn the row into a card on a phone (UI-UX-PLAN.md phase 5)
@@ -90,8 +119,10 @@ const K = (() => {
         tbody.appendChild(tr);
       }
     }
+    const headCells = cols.map(c => c.checkbox ? h("th", { class: "ds-td-check" }, headCb)
+      : h("th", { class: (c.align === "right" || c.num ? "num" : "") + (c.className ? " " + c.className : "") }, c.label));
     return h("table", { class: "ds-table ds-table--cards" + (className ? " " + className : "") },
-      h("thead", null, h("tr", null, columns.map(c => h("th", { class: (c.align === "right" || c.num ? "num" : "") + (c.className ? " " + c.className : "") }, c.label)))),
+      h("thead", null, h("tr", null, headCells)),
       tbody);
   }
 

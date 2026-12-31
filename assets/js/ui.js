@@ -71,7 +71,8 @@ const UI = (() => {
         b.className = "ds-btn" + (a.variant ? ` ds-btn--${a.variant}` : "");
         b.textContent = a.label;
         b.addEventListener("click", async () => {
-          if (a.onClick) { const r = await a.onClick(d, finish); if (r === false) return; }
+          // "Save and add another": an action can return the string "again" to keep the drawer open.
+          if (a.onClick) { const r = await a.onClick(d, finish); if (r === false || r === "again") return; }
           finish(a.value);
         });
         (foot || d.querySelector(".ds-dialog-head")).appendChild(b);
@@ -106,6 +107,33 @@ const UI = (() => {
   /** Promise<null | any> — the value of the action that closed it. */
   const modal = (opts) => dialog({ ...opts, kind: "dialog" });
   const drawer = (opts) => dialog({ ...opts, kind: "drawer" });
+
+  /* ---------------- print preview ----------------
+     Shows what is about to go to the printer before it goes (UI-UX-PLAN.md §4.5).
+     opts: { title, sheets: [{ label, pages }], orientation, note, before }  -> Promise<boolean> */
+  async function printPreview(opts = {}) {
+    const sheets = opts.sheets || [];
+    const pages = sheets.reduce((n, s) => n + (s.pages || 1), 0);
+    const rows = sheets.length
+      ? sheets.map(s => `<tr><td data-label="Sheet">${esc(s.label)}</td><td data-label="Pages" class="num">${s.pages ?? 1}</td></tr>`).join("")
+      : `<tr><td colspan="2">${esc(opts.empty || "Nothing to print yet.")}</td></tr>`;
+    const body = document.createElement("div");
+    body.innerHTML = `<table class="ds-table ds-table--cards" style="width:100%">
+        <thead><tr><th>Sheet</th><th class="num">Pages</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="ds-muted" style="margin:var(--sp-3) 0 0">
+        ${esc(opts.orientation || "A4 portrait")} · about ${pages} page${pages === 1 ? "" : "s"} in total.
+        ${opts.note ? esc(opts.note) : ""}</p>`;
+    const ok = await dialog({
+      title: opts.title || "Print preview",
+      body,
+      kind: "dialog",
+      actions: [
+        { label: "Cancel", value: false, variant: "secondary" },
+        { label: "Open the print dialog", value: true, onClick: async () => { if (opts.before) await opts.before(); return true; } },
+      ],
+    });
+    return ok === true;
+  }
 
   /* ---------------- button busy state ---------------- */
   function busy(el, on = true) {
@@ -188,7 +216,7 @@ const UI = (() => {
   /** a message that reports a problem */
   const bad = (message) => toast(String(message ?? ""), { tone: "bad" });
 
-  return { toast, confirm, modal, drawer, busy, skeleton, empty, error, fail, info, esc, closeInfo, say, ok, bad };
+  return { toast, confirm, modal, drawer, busy, skeleton, empty, error, fail, info, esc, closeInfo, say, ok, bad, printPreview };
 })();
 
 if (typeof module !== "undefined") module.exports = { UI };

@@ -28,6 +28,15 @@
         <select id="filterDay" aria-label="Filter by day"><option value="">All days</option></select>
       </div>
 
+      <div class="ds-bulkbar" id="bulkBar" hidden>
+        <span class="ds-bulkbar__n"><b id="bulkN">0</b> selected</span>
+        <div class="ds-field"><label for="bulkTeam">Team</label><select id="bulkTeam" aria-label="Team"></select></div>
+        <div class="ds-field"><label for="bulkDay">Day</label><select id="bulkDay" aria-label="Day"></select></div>
+        <button class="ds-btn ds-btn--sm" id="bulkAssign"><i class="bi bi-arrow-repeat"></i> Move selected</button>
+        <button class="ds-btn ds-btn--secondary ds-btn--sm" id="bulkRemove"><i class="bi bi-trash"></i> Remove selected</button>
+        <button class="ds-btn ds-btn--ghost ds-btn--sm" id="bulkClear">Clear</button>
+      </div>
+
       <div class="ds-card ds-card--flush"><div id="houseTable"></div></div>
       </div>
     </div>
@@ -44,7 +53,7 @@
   <script src="../assets/js/crud.js?v=20261101a"></script>
   <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
-    let ROWS = [];
+    let ROWS = [], SEL = new Set();
     (async () => {
       const session = await requireAuth();
       if (!session) return;
@@ -52,6 +61,13 @@
       document.getElementById("addBtn").addEventListener("click", addDrawer);
       document.getElementById("exportBtn").addEventListener("click", exportXls);
       ["search", "filterTeam", "filterDay"].forEach(id => document.getElementById(id).addEventListener("input", draw));
+      wireBulk();
+      document.addEventListener("keydown", (e) => {
+        const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+        if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); }
+        else if ((e.key === "n" || e.key === "N") && !typing) { e.preventDefault(); addDrawer(); }
+        else if (e.key === "Escape" && !typing && SEL.size) { SEL.clear(); draw(); }
+      });
       const s0 = await PDC.ready();
       if (s0.campaignId) await load();
       PDC.onChange((st) => { if (st.campaignId) load(); });
@@ -98,6 +114,7 @@
       const rows = visible();
       host.innerHTML = "";
       host.appendChild(K.table({
+        selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
         columns: [
           { key: "team_no", label: "Team", num: true }, { key: "campaign_day", label: "Day", num: true },
           { key: "house_no", label: "House #", num: true }, { key: "head_of_family", label: "Head of family" },
@@ -109,6 +126,37 @@
       }));
       host.appendChild(K.h("div", { class: "ds-foot" }, K.h("b", null, "Households: "), String(rows.length),
         K.h("span", { class: "muted" }, ` — ${rows.length} of ${ROWS.length} shown`)));
+    }
+
+    /* ---------- bulk selection ---------- */
+    function syncBulk() {
+      const bar = document.getElementById("bulkBar");
+      bar.hidden = SEL.size === 0;
+      document.getElementById("bulkN").textContent = String(SEL.size);
+      const tSel = document.getElementById("bulkTeam"), dSel = document.getElementById("bulkDay");
+      if (document.activeElement !== tSel) tSel.innerHTML = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b).map(v => `<option value="${v}">Team ${v}</option>`).join("");
+      if (document.activeElement !== dSel) dSel.innerHTML = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b).map(v => `<option value="${v}">Day ${v}</option>`).join("");
+    }
+    function wireBulk() {
+      document.getElementById("bulkClear").onclick = () => { SEL.clear(); draw(); };
+      document.getElementById("bulkAssign").onclick = async () => {
+        if (!SEL.size) return;
+        const team = Number(document.getElementById("bulkTeam").value), day = Number(document.getElementById("bulkDay").value);
+        if (!(team >= 1) || !(day >= 1)) return UI.bad("Pick a team and a day.");
+        if (!await UI.confirm({ title: `Move ${SEL.size} household(s)?`, body: `They will all be set to Team ${team}, Day ${day}.`, confirmLabel: "Move" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("households").update({ team_no: team, campaign_day: day }).in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} household(s) moved.`); SEL.clear(); await load();
+      };
+      document.getElementById("bulkRemove").onclick = async () => {
+        if (!SEL.size) return;
+        if (!await UI.confirm({ title: `Remove ${SEL.size} household(s)?`, danger: true, body: "This deletes the household rows from this campaign.", confirmLabel: "Remove" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("households").delete().in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} removed.`); SEL.clear(); await load();
+      };
     }
 
     async function addDrawer() {
@@ -126,26 +174,32 @@
       };
       const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
       const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      async function addOne() {
+        if (!f.head.el.value.trim()) { note.textContent = "The head of family is required."; note.hidden = false; return false; }
+        K.formBusy(box, true);
+        const { error } = await supabaseClient.from("households").insert({
+          campaign_id: cid, team_no: Number(f.team.el.value), campaign_day: Number(f.day.el.value),
+          house_no: Number(f.house.el.value), head_of_family: f.head.el.value.trim(),
+          phone: f.phone.el.value.trim() || null, street_muhalla: f.street.el.value.trim() || null,
+          children_under_12m: Number(f.u1.el.value) || 0, children_12_59m: Number(f.u2.el.value) || 0,
+        });
+        K.formBusy(box, false);
+        if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+        UI.ok("Household added.");
+        /* next house number, everything else kept */
+        const nextNo = (Number(f.house.el.value) || 0) + 1;
+        f.house.el.value = nextNo; f.head.el.value = ""; f.phone.el.value = "";
+        f.u1.el.value = 0; f.u2.el.value = 0; f.head.el.focus();
+        await load();
+        return true;
+      }
       await UI.drawer({
         title: "Add a household",
         body: box,
         actions: [
           { label: "Cancel", value: false, variant: "secondary" },
-          { label: "Add household", value: true, onClick: async () => {
-            if (!f.head.el.value.trim()) { note.textContent = "The head of family is required."; note.hidden = false; return false; }
-            K.formBusy(box, true);
-            const { error } = await supabaseClient.from("households").insert({
-              campaign_id: cid, team_no: Number(f.team.el.value), campaign_day: Number(f.day.el.value),
-              house_no: Number(f.house.el.value), head_of_family: f.head.el.value.trim(),
-              phone: f.phone.el.value.trim() || null, street_muhalla: f.street.el.value.trim() || null,
-              children_under_12m: Number(f.u1.el.value) || 0, children_12_59m: Number(f.u2.el.value) || 0,
-            });
-            K.formBusy(box, false);
-            if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
-            UI.ok("Household added.");
-            await load();
-            return true;
-          } },
+          { label: "Add & add another", value: "again", variant: "secondary", onClick: async () => { const r = await addOne(); return r ? "again" : false; } },
+          { label: "Add household", value: true, onClick: addOne },
         ],
       });
     }

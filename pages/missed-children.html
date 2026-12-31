@@ -32,6 +32,12 @@
         </select>
       </div>
 
+      <div class="ds-bulkbar" id="bulkBar" hidden>
+        <span class="ds-bulkbar__n"><b id="bulkN">0</b> selected</span>
+        <button class="ds-btn ds-btn--sm" id="bulkCover"><i class="bi bi-check2"></i> Mark selected covered</button>
+        <button class="ds-btn ds-btn--ghost ds-btn--sm" id="bulkClear">Clear</button>
+      </div>
+
       <div class="ds-card ds-card--flush"><div id="mcTable"></div></div>
       </div>
     </div>
@@ -61,6 +67,28 @@
       if (s0.campaignId) await load();
       PDC.onChange((st) => { CAMP_ID = st.campaignId; if (st.campaignId) load(); });
     })();
+
+    let SEL = new Set();
+    function syncBulk() {
+      const bar = document.getElementById("bulkBar");
+      bar.hidden = SEL.size === 0;
+      document.getElementById("bulkN").textContent = String(SEL.size);
+    }
+    document.getElementById("bulkClear").onclick = () => { SEL.clear(); draw(); };
+    document.getElementById("bulkCover").onclick = async () => {
+      if (!SEL.size) return;
+      if (!await UI.confirm({ title: `Mark ${SEL.size} child(ren) as covered?`, body: "Their status becomes Covered.", confirmLabel: "Mark covered" })) return;
+      const ids = [...SEL].filter(id => (ROWS.find(r => r.id === id) || {}).status === "missed");
+      if (!ids.length) return UI.bad("All the selected children are already covered.");
+      const { error } = await supabaseClient.from("missed_children").update({ status: "vaccinated" }).in("id", ids);
+      if (error) return UI.fail(error);
+      UI.ok(`${ids.length} marked covered.`); SEL.clear(); await load();
+    };
+    document.addEventListener("keydown", (e) => {
+      const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); }
+      else if (e.key === "Escape" && !typing && SEL.size) { SEL.clear(); draw(); }
+    });
 
     const fld = (label, id, attrs = {}) => {
       const el = K.h("input", { id, type: attrs.type || "text", ...attrs });
@@ -95,6 +123,7 @@
       const rows = visible();
       host.innerHTML = "";
       host.appendChild(K.table({
+        selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
         columns: [
           { key: "child_name", label: "Name", render: r => K.h("span", null, r.child_name,
               (r.source !== "entered" || r.carried_from_campaign_id) ? K.h("span", { class: "ds-pill ds-pill--warn" },

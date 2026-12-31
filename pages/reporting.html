@@ -90,7 +90,19 @@ const dayInfo = () => { const v = $("daySel").value || "d1"; return { catchup: v
     $("tab-mob").style.display = b.dataset.tab === "mob" ? "" : "none";
     $("tab-fix").style.display = b.dataset.tab === "fix" ? "" : "none";
   });
-  $("saveBtn").onclick = save; $("printBtn").onclick = () => { $("pp").innerHTML = allPages(); setTimeout(() => window.print(), 300); };
+  $("saveBtn").onclick = save;
+  $("printBtn").onclick = async () => {
+    const a = curAic(), nd = FS.nDays(B);
+    const go = await UI.printPreview({
+      title: "Print preview — 2A",
+      orientation: "A4 portrait",
+      sheets: a ? [{ label: `2A — AIC ${a.aic_no} (${a.full_name})`, pages: nd }, { label: "All days of this Area Incharge", pages: 1 }] : [],
+      empty: "Choose an Area Incharge first.",
+      note: "Only the official sheets are printed.",
+      before: () => { $("pp").innerHTML = allPages(); },
+    });
+    if (go) setTimeout(() => window.print(), 300);
+  };
   $("pdfDay").onclick = prepare; $("pdfAll").onclick = () => pdf("all"); $("prevDay").onclick = () => previewPdf("day"); $("prevAll").onclick = () => previewPdf("all");
   await PDC.ready();
   if (PDC.get().campaignId) await load(); else $("gridM").innerHTML = `<p class="muted">Create a campaign first.</p>`;

@@ -29,6 +29,15 @@
         <select id="filterDay" aria-label="Filter by day"><option value="">All days</option></select>
       </div>
 
+      <div class="ds-bulkbar" id="bulkBar" hidden>
+        <span class="ds-bulkbar__n"><b id="bulkN">0</b> selected</span>
+        <div class="ds-field"><label for="bulkTeam">Team</label><select id="bulkTeam" aria-label="Team"></select></div>
+        <div class="ds-field"><label for="bulkDay">Day</label><select id="bulkDay" aria-label="Day"></select></div>
+        <button class="ds-btn ds-btn--sm" id="bulkAssign"><i class="bi bi-arrow-repeat"></i> Move selected</button>
+        <button class="ds-btn ds-btn--secondary ds-btn--sm" id="bulkRemove"><i class="bi bi-trash"></i> Remove selected</button>
+        <button class="ds-btn ds-btn--ghost ds-btn--sm" id="bulkClear">Clear</button>
+      </div>
+
       <div class="ds-card ds-card--flush"><div id="mmpTable"></div></div>
       </div>
     </div>
@@ -46,7 +55,7 @@
   <script src="../assets/js/crud.js?v=20261101a"></script>
   <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
-    let ROWS = [], CAMP = null, CONTACTS = [];
+    let ROWS = [], CAMP = null, CONTACTS = [], SEL = new Set();
 
     (async () => {
       const session = await requireAuth();
@@ -56,6 +65,13 @@
       document.getElementById("addAssignBtn").addEventListener("click", assignDrawer);
       document.getElementById("exportBtn").addEventListener("click", exportXls);
       ["search", "filterTeam", "filterDay"].forEach(id => document.getElementById(id).addEventListener("input", draw));
+      wireBulk();
+      document.addEventListener("keydown", (e) => {
+        const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+        if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); }
+        else if ((e.key === "n" || e.key === "N") && !typing) { e.preventDefault(); addContactDrawer(); }
+        else if (e.key === "Escape" && !typing && SEL.size) { SEL.clear(); draw(); }
+      });
       await loadContacts();
       const s0 = await PDC.ready();
       CAMP = s0.campaignId ? await PDC.campaign(s0.campaignId) : null;
@@ -117,6 +133,7 @@
       const rows = visible();
       host.innerHTML = "";
       host.appendChild(K.table({
+        selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
         columns: [
           { key: "team_no", label: "Team", num: true }, { key: "campaign_day", label: "Day", num: true },
           { key: "name", label: "Name", render: r => r.mmp_contacts.full_name },
@@ -131,6 +148,39 @@
         K.h("span", { class: "muted" }, ` — ${rows.length} of ${ROWS.length} shown`)));
     }
 
+    /* ---------- bulk selection ---------- */
+    function syncBulk() {
+      const bar = document.getElementById("bulkBar");
+      bar.hidden = SEL.size === 0;
+      document.getElementById("bulkN").textContent = String(SEL.size);
+      const tSel = document.getElementById("bulkTeam"), dSel = document.getElementById("bulkDay");
+      const teams = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b);
+      const days = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b);
+      if (document.activeElement !== tSel) tSel.innerHTML = teams.map(v => `<option value="${v}">Team ${v}</option>`).join("");
+      if (document.activeElement !== dSel) dSel.innerHTML = days.map(v => `<option value="${v}">Day ${v}</option>`).join("");
+    }
+    function wireBulk() {
+      document.getElementById("bulkClear").onclick = () => { SEL.clear(); draw(); };
+      document.getElementById("bulkAssign").onclick = async () => {
+        if (!SEL.size) return;
+        const team = Number(document.getElementById("bulkTeam").value), day = Number(document.getElementById("bulkDay").value);
+        if (!(team >= 1) || !(day >= 1)) return UI.bad("Pick a team and a day.");
+        if (!await UI.confirm({ title: `Move ${SEL.size} contact(s)?`, body: `They will all be set to Team ${team}, Day ${day}.`, confirmLabel: "Move" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("mmp_assignments").update({ team_no: team, campaign_day: day }).in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} contact(s) moved.`); SEL.clear(); await load();
+      };
+      document.getElementById("bulkRemove").onclick = async () => {
+        if (!SEL.size) return;
+        if (!await UI.confirm({ title: `Remove ${SEL.size} contact(s) from this campaign?`, danger: true, body: "The contacts stay in the master list.", confirmLabel: "Remove" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("mmp_assignments").delete().in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} removed.`); SEL.clear(); await load();
+      };
+    }
+
     async function addContactDrawer() {
       const f = {
         name: fld("Full name", "c_name", { required: true }),
@@ -141,27 +191,32 @@
       };
       const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
       const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      maskCnic(f.cnic.el);
+      async function addOne() {
+        const uc_id = await myUc();
+        if (!uc_id) { note.textContent = "Your profile has no union council. Ask an administrator to set it."; note.hidden = false; return false; }
+        if (!f.name.el.value.trim() || !f.cnic.el.value.trim()) { note.textContent = "Name and CNIC are required."; note.hidden = false; return false; }
+        K.formBusy(box, true);
+        const { error } = await supabaseClient.from("mmp_contacts").insert({
+          full_name: f.name.el.value.trim(), cnic: f.cnic.el.value.trim(),
+          phone: f.phone.el.value.trim() || null, location: f.location.el.value.trim() || null,
+          area_of_origin: f.origin.el.value.trim() || null, uc_id,
+        });
+        K.formBusy(box, false);
+        if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+        UI.ok(`Contact ${f.name.el.value.trim()} added.`);
+        Object.values(f).forEach(x => { x.el.value = ""; });
+        f.name.el.focus();
+        await loadContacts();
+        return true;
+      }
       await UI.drawer({
         title: "Add an MMP contact",
         body: box,
         actions: [
           { label: "Cancel", value: false, variant: "secondary" },
-          { label: "Add contact", value: true, onClick: async () => {
-            const uc_id = await myUc();
-            if (!uc_id) { note.textContent = "Your profile has no union council. Ask an administrator to set it."; note.hidden = false; return false; }
-            if (!f.name.el.value.trim() || !f.cnic.el.value.trim()) { note.textContent = "Name and CNIC are required."; note.hidden = false; return false; }
-            K.formBusy(box, true);
-            const { error } = await supabaseClient.from("mmp_contacts").insert({
-              full_name: f.name.el.value.trim(), cnic: f.cnic.el.value.trim(),
-              phone: f.phone.el.value.trim() || null, location: f.location.el.value.trim() || null,
-              area_of_origin: f.origin.el.value.trim() || null, uc_id,
-            });
-            K.formBusy(box, false);
-            if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
-            UI.ok("Contact added.");
-            await loadContacts();
-            return true;
-          } },
+          { label: "Add & add another", value: "again", variant: "secondary", onClick: async () => { const r = await addOne(); return r ? "again" : false; } },
+          { label: "Add contact", value: true, onClick: addOne },
         ],
       });
     }

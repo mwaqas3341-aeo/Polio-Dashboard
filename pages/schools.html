@@ -31,6 +31,15 @@
         <button class="ds-btn ds-btn--primary" id="addAssignBtn"><i class="bi bi-plus-lg"></i> Assign to campaign</button>
       </div>
 
+      <div class="ds-bulkbar" id="bulkBar" hidden>
+        <span class="ds-bulkbar__n"><b id="bulkN">0</b> selected</span>
+        <div class="ds-field"><label for="bulkTeam">Team</label><select id="bulkTeam" aria-label="Team"></select></div>
+        <div class="ds-field"><label for="bulkDay">Day</label><select id="bulkDay" aria-label="Day"></select></div>
+        <button class="ds-btn ds-btn--sm" id="bulkAssign"><i class="bi bi-arrow-repeat"></i> Move selected</button>
+        <button class="ds-btn ds-btn--secondary ds-btn--sm" id="bulkRemove"><i class="bi bi-trash"></i> Remove selected</button>
+        <button class="ds-btn ds-btn--ghost ds-btn--sm" id="bulkClear">Clear</button>
+      </div>
+
       <div class="ds-card ds-card--flush">
         <div id="schoolTable"></div>
       </div>
@@ -50,7 +59,7 @@
   <script src="../assets/js/crud.js?v=20261101a"></script>
   <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
-    let ROWS = [], CAMP = null, schoolMaster = [];
+    let ROWS = [], CAMP = null, schoolMaster = [], SEL = new Set();
 
     (async () => {
       const session = await requireAuth();
@@ -61,6 +70,14 @@
       document.getElementById("exportBtn").addEventListener("click", exportXls);
       ["search", "filterTeam", "filterDay"].forEach(id => document.getElementById(id).addEventListener("input", draw));
       document.getElementById("search").addEventListener("input", draw);
+      wireBulk();
+      /* keyboard: / focuses search, n opens Add school, Esc clears the selection */
+      document.addEventListener("keydown", (e) => {
+        const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+        if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); }
+        else if ((e.key === "n" || e.key === "N") && !typing) { e.preventDefault(); schoolDrawer(); }
+        else if (e.key === "Escape" && !typing && SEL.size) { clearSel(); }
+      });
       const s0 = await PDC.ready();
       CAMP = s0.campaignId ? await PDC.campaign(s0.campaignId) : null;
       if (s0.campaignId) await load();
@@ -114,6 +131,7 @@
       if (!ROWS.length) return emptyTable("No schools are assigned to this campaign yet");
       const total = rows.reduce((n, r) => n + (r.target_children || 0), 0);
       const t = K.table({
+        selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
         columns: [
           { key: "team_no", label: "Team", num: true },
           { key: "campaign_day", label: "Day", num: true },
@@ -154,28 +172,35 @@
       };
       const note = K.h("p", { class: "ds-err", role: "alert", hidden: true });
       const box = K.h("form", { class: "form-grid" }, Object.values(f).map(x => x.wrap), note);
+      /** returns true when saved (so "Save & add another" can keep the drawer open) */
+      async function saveSchool() {
+        const name = f.name.el.value.trim();
+        if (!name) { note.textContent = "A school name is required."; note.hidden = false; return false; }
+        K.formBusy(box, true);
+        try {
+          const uc_id = await ensureUnionCouncil(f.district.el.value, f.tehsil.el.value, f.uc.el.value);
+          const { error } = await supabaseClient.from("schools").insert({
+            name, emis_code: f.emis.el.value.trim() || null,
+            head_teacher_name: f.head.el.value.trim() || null,
+            head_teacher_phone: f.phone.el.value.trim() || null, uc_id,
+          });
+          if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
+          UI.ok(`School "${name}" added.`);
+          /* clear the fields for the next entry, keeping the geography */
+          f.name.el.value = ""; f.emis.el.value = ""; f.head.el.value = ""; f.phone.el.value = "";
+          f.name.el.focus();
+          await load();
+          return true;
+        } catch (err) { note.textContent = UI.error(err).title; note.hidden = false; return false; }
+        finally { K.formBusy(box, false); }
+      }
       await UI.drawer({
         title: "Add a school",
         body: box,
         actions: [
           { label: "Cancel", value: false, variant: "secondary" },
-          { label: "Save school", value: true, onClick: async () => {
-            const name = f.name.el.value.trim();
-            if (!name) { note.textContent = "A school name is required."; note.hidden = false; return false; }
-            K.formBusy(box, true);
-            try {
-              const uc_id = await ensureUnionCouncil(f.district.el.value, f.tehsil.el.value, f.uc.el.value);
-              const { error } = await supabaseClient.from("schools").insert({
-                name, emis_code: f.emis.el.value.trim() || null,
-                head_teacher_name: f.head.el.value.trim() || null,
-                head_teacher_phone: f.phone.el.value.trim() || null, uc_id,
-              });
-              if (error) { note.textContent = UI.error(error).title; note.hidden = false; return false; }
-              UI.ok("School added.");
-              return true;
-            } catch (err) { note.textContent = UI.error(err).title; note.hidden = false; return false; }
-            finally { K.formBusy(box, false); }
-          } },
+          { label: "Save & add another", value: "again", variant: "secondary", onClick: async () => { const r = await saveSchool(); return r ? "again" : false; } },
+          { label: "Save school", value: true, onClick: saveSchool },
         ],
       });
     }
@@ -216,6 +241,46 @@
           } },
         ],
       });
+    }
+
+    /* ---------- bulk selection ---------- */
+    function syncBulk() {
+      const bar = document.getElementById("bulkBar");
+      const inView = visible().filter(r => SEL.has(r.id)).length;
+      bar.hidden = SEL.size === 0;
+      document.getElementById("bulkN").textContent = String(SEL.size);
+      const tSel = document.getElementById("bulkTeam"), dSel = document.getElementById("bulkDay");
+      if (document.activeElement !== tSel) {
+        const teams = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b);
+        tSel.innerHTML = teams.map(v => `<option value="${v}">Team ${v}</option>`).join("");
+      }
+      if (document.activeElement !== dSel) {
+        const days = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b);
+        dSel.innerHTML = days.map(v => `<option value="${v}">Day ${v}</option>`).join("");
+      }
+      if (inView && inView !== SEL.size) document.getElementById("bulkN").textContent = `${SEL.size} (${inView} shown)`;
+    }
+    function clearSel() { SEL.clear(); draw(); }
+    function wireBulk() {
+      document.getElementById("bulkClear").onclick = clearSel;
+      document.getElementById("bulkAssign").onclick = async () => {
+        if (!SEL.size) return;
+        const team = Number(document.getElementById("bulkTeam").value), day = Number(document.getElementById("bulkDay").value);
+        if (!(team >= 1) || !(day >= 1)) return UI.bad("Pick a team and a day.");
+        if (!await UI.confirm({ title: `Move ${SEL.size} school(s)?`, body: `They will all be set to Team ${team}, Day ${day}.`, confirmLabel: "Move" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("school_assignments").update({ team_no: team, campaign_day: day }).in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} school(s) moved.`); clearSel(); await load();
+      };
+      document.getElementById("bulkRemove").onclick = async () => {
+        if (!SEL.size) return;
+        if (!await UI.confirm({ title: `Remove ${SEL.size} school(s) from this campaign?`, danger: true, body: "The schools stay in the master list.", confirmLabel: "Remove" })) return;
+        const ids = [...SEL];
+        const { error } = await supabaseClient.from("school_assignments").delete().in("id", ids);
+        if (error) return UI.fail(error);
+        UI.ok(`${ids.length} removed.`); clearSel(); await load();
+      };
     }
 
     async function editRow(r) {

@@ -588,6 +588,14 @@ These are the places where I cannot pick for you; everything else in the plan is
 - `download-micro-plan.html`: AIC list inside a `ds-card` with a primary **Download all** button; the download buttons use `UI.busy` while generating and the progress bar is marked `aria-hidden` decoration.
 - `tests/ui.test.js` still passes (33 checks); all 25 pages boot.
 
+### Phase 7 — ease-of-use round (2026-12-31) — done
+- **Start today's work** — `dashboard.html` pagehead now carries one primary button that names and opens the single next step (questionnaire → operational plans → targets while planning; day reports → missed children → 2B while active). The reason is appended to the subtitle.
+- **Keyboard + save-and-add** — `/` focuses the register search, `N` opens Add, `Esc` clears the selection (`schools`, `mmp`, `households`, `missed-children`). Add drawers on `schools`, `mmp` and `households` gained **Save & add another**: `UI.drawer` actions may return `"again"` to keep the drawer open; fields reset, the team/day (and the next house number) are kept.
+- **Bulk actions** — `K.table({selectable})` adds a checkbox column with a select-all header; the four registers got a bulk bar: schools/contacts/households **Move selected** (team + day) and **Remove selected**; missed children **Mark selected covered**.
+- **Print preview** — new `UI.printPreview({title, sheets:[{label,pages}], orientation, note})` shows the sheets and the page count before the print dialog. Wired on `reporting.html` (2A) and `microplan.html`.
+- **CNIC mask** — `maskCnic(el)` / `maskAllCnics()` in `validators.js` formats `32202-1234567-1` while typing; used on the MMP contact form and the staff person form.
+- New CSS: `.ds-bulkbar`, `.ds-td-check`.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.

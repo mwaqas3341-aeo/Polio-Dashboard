@@ -18,6 +18,7 @@
             <p id="subTitle">What needs doing for the current campaign.</p>
           </div>
           <div class="ds-actions">
+            <button class="ds-btn ds-btn--primary" id="startBtn"><i class="bi bi-play-fill"></i> <span id="startTxt">Start today's work</span></button>
             <a class="ds-btn ds-btn--ghost ds-btn--sm" href="pages/change-password.html">Change password</a>
           </div>
         </div>
@@ -74,11 +75,12 @@
 
     function paintSub() {
       const el = document.getElementById("subTitle");
-      if (!CAMP) { el.textContent = "No campaign yet — create one in Campaigns to get started."; return; }
+      if (!CAMP) { el.textContent = "No campaign yet — create one in Campaigns to get started."; delete el.dataset.base; return; }
       const nDays = Math.min(Math.max(parseInt(CAMP.total_days) || 3, 1), 7);
       const day = PDC.get().day || 1;
       const phase = CAMP.status === "closed" ? "closed" : CAMP.status === "planning" ? "planning" : `campaign day ${Math.min(day, nDays)} of ${nDays}`;
-      el.textContent = `${CAMP.name} — ${phase}` + (CAMP.start_date ? ` · starts ${CAMP.start_date}` : "");
+      el.dataset.base = `${CAMP.name} — ${phase}` + (CAMP.start_date ? ` · starts ${CAMP.start_date}` : "");
+      el.textContent = el.dataset.base;
     }
 
     async function loadTodo() {
@@ -128,10 +130,50 @@
 
         host.innerHTML = "";
         cards.forEach(c => host.appendChild(c));
+        setStartAction({ CAMP, gate, reported, teamCount, day, missedOpen, submitted, isAic });
         document.getElementById("todoSub").textContent = `${CAMP.name} · day ${Math.min(day, Math.max(parseInt(CAMP.total_days) || 3, 1))}`;
       } catch (err) {
         host.innerHTML = UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load what is outstanding", text: (UI.error(err).title || "") + " — refresh to try again." });
       }
+    }
+
+    /** The single next thing to do, so nobody has to work out where to click (UI-UX-PLAN.md §4.1). */
+    function setStartAction(x) {
+      const btn = document.getElementById("startBtn"), txt = document.getElementById("startTxt");
+      if (!btn) return;
+      if (!x.CAMP) { txt.textContent = "Create the first campaign"; btn.onclick = () => location.href = "pages/campaigns.html"; return; }
+      const nDays = Math.max(1, Math.min(parseInt(x.CAMP.total_days) || 3, 7));
+      let label, href, why;
+      if (x.CAMP.status === "closed") {
+        label = "Review the closed campaign"; href = PDC.href("pages/area-summary.html"); why = "Nothing left to enter.";
+      } else if (x.CAMP.status === "planning") {
+        if (x.gate && x.gate.total && !x.gate.open) {
+          label = "Finish the plan questionnaire"; href = PDC.href("pages/plan-setup.html");
+          why = `${x.gate.total - x.gate.done} team(s) still to confirm.`;
+        } else if (x.submitted < x.teamCount * nDays) {
+          label = "Fill the operational plans"; href = PDC.href("pages/operational-plan.html");
+          why = `${x.teamCount * nDays - x.submitted} team-day(s) still in draft.`;
+        } else {
+          label = "Check the team targets"; href = PDC.href("pages/team-targets.html"); why = "Everything else in planning is done.";
+        }
+      } else {
+        if (x.teamCount && x.reported < x.teamCount) {
+          label = `Enter day ${x.day} reports`; href = PDC.href("pages/reporting.html", { day: x.day });
+          why = `${x.teamCount - x.reported} of ${x.teamCount} teams still to report.`;
+        } else if ((x.missedOpen || 0) > 0) {
+          label = "Cover the missed children"; href = PDC.href("pages/missed-children.html");
+          why = `${x.missedOpen} child(ren) still missed.`;
+        } else if (x.teamCount && x.reported >= x.teamCount) {
+          label = "Send the 2B form"; href = PDC.href("pages/report-2b.html"); why = "Every team has reported.";
+        } else {
+          label = "Open reporting"; href = PDC.href("pages/reporting.html", { day: x.day }); why = "";
+        }
+      }
+      txt.textContent = label;
+      btn.title = why;
+      btn.onclick = () => { location.href = href; };
+      const sub = document.getElementById("subTitle");
+      if (sub && sub.dataset.base) sub.textContent = sub.dataset.base + (why ? ` · ${why}` : "");
     }
 
     async function loadCampaigns() {
