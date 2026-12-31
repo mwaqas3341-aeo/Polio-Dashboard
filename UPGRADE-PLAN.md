@@ -1,0 +1,247 @@
+# Upgrade plan — Polio Dashboard
+
+Checked against the repository and the live database on 2026-12-31.
+Front end and back end, sequenced by risk first, then value.
+
+---
+
+## 0. What the system is today (so the plan is proportionate)
+
+| | |
+|---|---|
+| **Front end** | 27 static HTML pages, vanilla JS, no build step. 15 shared JS modules (~2,100 lines), one design-system sheet (`app.css`, 48 KB) + 15 page sheets. Supabase JS 2.121.0 pinned with SRI from jsDelivr. |
+| **Back end** | Supabase: Postgres + RLS on all 39 tables, 46 migrations, ~20 functions/triggers, 2 private storage buckets, Auth (CNIC → synthetic email). No server code of our own. |
+| **Data** | 1 district, 1 union council, 8 active AICs, 24 teams, 70 staff, 2 campaigns. `daily_reports` holds the only report data so far. |
+| **Tests / CI** | 46 node tests (static + unit + jsdom UI), a GitHub Action on every push, a 12-hourly Supabase heartbeat. |
+| **Hosting** | GitHub Pages (static). |
+
+**Scale reality check:** at one district / one UC the current architecture is not the
+bottleneck. The plan below therefore spends most of its effort where the risk actually is
+— the *database* being out of step with the repo — and only then on features. Nothing in
+it requires a framework rewrite.
+
+---
+
+## 1. P0 — the live database is 1 migration behind the repo (do this first)
+
+This is not a feature; it is a correctness problem, and it is live right now.
+
+| What is in the repo | What is in Supabase today |
+|---|---|
+| `0046_hardening_access_audit_days.sql` exists (authored 2026-12-17) | **not in `supabase_migrations`** — the 46th applied migration is `aic_slots_only_for_active_staff` (2026-11-11) |
+| `missed_children_confirmations` should have insert/update/delete policies for `can_enter_data() and aic_owns_team(...)` | only `mcc_select` exists → **every undo / delete of a confirmation is rejected by RLS** (`cannot_remove` sends a direct `delete`, silent failure in 2 places in `pages/reporting.html`) |
+| Audit triggers on 14 newer tables (`team_day_maps`, `operational_day_maps`, `operational_plan_pictures`, `missed_children_confirmations`, `missed_child_events`, `campaign_carry_over_log`, `campaign_roster_snapshots`, `staff_adjustment_history`, `banks`, `profiles`, `campaign_teams`, `districts`, `tehsils`, `union_councils`) | **none of them exist** (verified: `has_audit = false` for all 14) |
+| `campaign_day` checks widened to 1..7, `campaigns.total_days` 1..7 | still `1..3` (operational plans, day maps), `1..5` (fixed/transit), `1..31` (campaigns) |
+
+**Impact — the database is silently rejecting things right now:**
+
+- **Undo of a "still missed" confirmation is broken** (2 call sites in `reporting.html`: `mcAdd` and `mcCovered`). The delete is refused with no visible error.
+- **Unconfirmed for Area Incharges.** `confirm_still_missed()` is `SECURITY DEFINER`, but it is owned by the migration role, so its INSERT bypasses RLS only because of that; the moment ownership or `SECURITY DEFINER` changes, the missing INSERT policy breaks the whole Final-day confirmation flow. 0046 is what makes the flow work by policy rather than by accident, and it is also what allows the direct `delete` used by the undo. One live test by an AIC account will show whether the admin-created path still works today (it should) — either way the defect is that the policy is absent.
+- **Days 4–7 cannot be planned** on the operational / fixed-transit pages even though the UI offers them.
+- **14 tables change without an audit trail** (day maps, plan pictures, confirmations, rosters, banks, profiles, campaign teams, geography).
+
+**Fix (30–60 min, reversible):** apply `0046_hardening_access_audit_days.sql` to `zeqbepueevdnhlvoykvz`
+whole — it is idempotent and additive (new policies, new triggers, relaxed CHECKs; no row
+deleted, no value rewritten). Validate the new CHECKs afterwards; then verify with three
+queries: policies on `missed_children_confirmations` (expect 4), audit triggers on the 14
+tables (expect true), `campaign_day` constraints (expect 1..7). Re-run the two
+`reporting.html` undo paths to see them succeed.
+
+**Follow-up (P1):** stamp the migration into `supabase_migrations` and add a CI check that
+the set of migration names in `supabase/migrations/` equals what is applied — so this
+cannot drift again. Right now **nothing in the pipeline would have caught it.**
+
+---
+
+## 2. P0 — one genuine security hole, and one smaller one
+
+**A disabled account keeps working (`profiles.login_disabled`).**
+It is only read on the *Accounts* page for display. Nothing enforces it:
+
+- `requireAuth()` (`assets/js/supabaseClient.js`) never selects `login_disabled`;
+- `loadCurrentProfile()` selects `full_name, role, uc_id, staff_id, must_change_password` — not `login_disabled`;
+- no RLS helper (`app_user_role()`, `can_manage()`, `can_enter_data()`, `user_scope_uc_ids()`) checks it.
+
+So an account marked *Disabled* in Accounts can still sign in and keep writing. Clean fix
+in two places: add `not coalesce((select login_disabled from profiles where id = auth.uid()), false)`
+to `can_enter_data()` / `can_manage()` / `user_scope_uc_ids()` (one migration) **and** make
+`requireAuth()` redirect when the profile says disabled. Zero effect on any existing
+account because the column defaults to `false`.
+
+**Smaller one:** the auth `site_url` is still `localhost:3000`. Point it at the GitHub
+Pages URL and add that origin to the redirect allow-list. Rotate the GitHub PAT that was
+pasted in chat earlier while you are in the settings page.
+
+---
+
+## 3. Front end — upgrades worth doing (in order)
+
+### 3.1 Finish the half-built offline story (high value for field use)
+Today the app *warns* "Offline — changes may not save" and then loses the work. A
+half-day of work turns that into a queue:
+
+1. Wrap the save calls in **one place** (`assets/js/crud.js`) with a localStorage outbox:
+   on a network failure or `navigator.onLine === false`, store `{table, payload, id}` and
+   show "Saved locally — will send when back online".
+2. Flush the outbox on `online` and on page load; upsert-first so a retry is harmless
+   (every write in this app is already an upsert or an RPC that tolerates retries —
+   `adjust_team_member` is the one exception: guard with the `campaign_id + staff`
+   history check before replaying).
+3. A small "1 change waiting to send" chip in the context bar, next to the existing
+   save-status span.
+
+Reporting is the page that matters: an AIC in the field loses a whole day's figures to one
+dropped connection today.
+
+### 3.2 Finish the 10 "Select a campaign above" stubs
+`area-summary · fixed-transit-plan · households · logistics · microplan · missed-children ·
+mmp · schools · supervision-forms · team-targets` still open empty until the user picks a
+campaign, while `pages/reporting.html` and the newer pages use `PDC.ready()` and paint
+immediately. Converting them is mechanical: `await PDC.ready(); render(PDC.get())`, and the
+campaign picker already lives in the context bar. This is the last big piece of the UI
+audit and it is the most visible "it feels unfinished" item left.
+
+### 3.3 Retire `assets/css/style.css`
+It is still loaded before `app.css` on every page (14.6 KB of legacy rules that `app.css`
+overrides). Keep it one release while reviewing each page against its own `pages/*.css`
+sheet, then delete the `<link>`. Add a test that no page loads both.
+
+### 3.4 Accessibility & mobility pass (WCAG-ish, no new deps)
+- Audit focus order after the sidebar rail and the context bar (`:focus-visible` exists).
+- Colour contrast on the pills and the "attention" orange against `--c-bg`.
+- Touch targets: currently 32–34 px for several icon buttons; the design target was 44 px.
+- `prefers-reduced-motion` is honoured globally — good; add it for the toast.
+
+### 3.5 Speed / loading (low effort, measurable)
+- Preload the single CDN script (`<link rel="preconnect">` to `cdn.jsdelivr.net`) — first
+  paint currently waits on it.
+- The 15 per-page CSS files tell the browser to fetch the shared sheet separately on every
+  page view: one concatenated `app.css` build artefact (a tiny `npm run build:css`, no
+  framework) would cut requests to 2. GitHub Pages caches by `?v=` — keep that.
+- Lazy-load the heaviest pages (staff board builds ~70 cards + signed URLs): render
+  skeletons first, already done via `UI.skeleton`.
+
+### 3.6 Nice-to-have UI, only after the above
+- Keyboard shortcut for the campaign picker / quick page jump (`Ctrl+K` palette).
+- A "what changed" banner after a save (the `sync2A` message is the pattern).
+- One-click "back to active" for a reserve/left person (undo instead of delete).
+
+---
+
+## 4. Back end — upgrades
+
+### 4.1 Indexes the growing tables are missing (cheap, do now)
+Verified in the live DB: these tables have **only their primary key** —
+`schools` (queried by `uc_id`, `campaign_id`), `mmp_contacts`, `team_targets`
+(unique on campaign/team/day is fine), `daily_reports` (unique index covers the report
+lookup). Add single-column indexes on the foreign keys that pages filter on:
+
+```sql
+create index if not exists schools_uc_idx        on schools (uc_id);
+create index if not exists mmp_contacts_uc_idx   on mmp_contacts (uc_id);
+create index if not exists daily_reports_camp_idx on daily_reports (campaign_id, campaign_day);
+create index if not exists team_members_staff_idx on team_members (staff_id);
+```
+At 70 staff / 24 teams none of this costs anything today; it is what stops the dashboard
+from becoming slow at 5,000 households / 200 schools per campaign. Re-check `pg_stat_user_indexes`
+after a campaign before adding more — do not index speculatively beyond these.
+
+### 4.2 Make the repo the source of truth for the database (this is the real back-end upgrade)
+Two failures in this audit had the same root: `can_manage()` in the repo's migration 0013
+includes `ucmo`, the live function includes `admin,district_coordinator,ucmo,aic` and was
+**changed in the Supabase dashboard and never written back** (0013 line 47 vs the live
+`pg_get_functiondef`, verified today). 0046's own comment admits the same for
+`team_members_guard()` and `operational_plans_biu()`.
+
+1. **Baseline dump.** `pg_dump --schema-only` the live project into
+   `supabase/migrations/` as the current truth, then re-add the delta migrations on top;
+   or simply reconcile the handful of drifted functions and add a comment per one (there
+   are ~4 known: `can_manage`, `team_members_guard`, `operational_plans_biu`, and
+   whatever 0046 §4 lists).
+2. **A drift check in CI** (needs a `SUPABASE_SERVICE_KEY` repo secret, or run it monthly
+   by hand): compare `supabase_migrations` + a hash of each function's `pg_get_functiondef`
+   against the repo. This is the one addition that would have caught the 0046 gap.
+3. **Never edit in the dashboard again** — the README should say so in bold.
+
+### 4.3 Triggers and policies as code, tested
+- Move the write path for confirmations onto the RPC only (`confirm_still_missed`), and
+  replace the two direct deletes in `reporting.html` with an RPC `unconfirm_still_missed`
+  — the RLS problem then cannot recur and the undo is atomic with re-checking ownership.
+- A tiny SQL test harness: a throwaway schema + `pgTAP`-style asserts, run in CI against a
+  Postgres container. Not today's priority, but nothing currently tests RLS at all — the
+  46 tests are static/pure-JS, which is why a broken delete policy survived three weeks
+  in the live project.
+- The `staff` RLS select policy has one oddity worth a look: the AIC clause is
+  `(id = my_staff_id() or aic_staff_id = my_staff_id())`, which for an AIC sees only
+  themselves and their own direct reports — an AIC therefore cannot see other AICs in
+  their UC even though the UI shows them on some pages. Decide which is intended and make
+  the policy say it explicitly.
+
+### 4.4 Data hygiene the live data actually shows
+- **45 team members have no CNIC picture, 1 driver has none** (all 45 are active on a
+  team). The rule that would have stopped this applies only to new joins. Add a
+  "roster health" query + card (already planned in ISSUES-PLAN §4) and one batch pass to
+  complete them. Decide whether a missing picture should block *reporting* for that team
+  next campaign — I would not block it, only flag it.
+- **`campaign_roster_snapshots` / `staff_adjustment_history` had no audit trigger until
+  0046**; once 0046 is applied they do. Note the roster snapshot table is the intended
+  immutable record — add an explicit `revoke update, delete` on it if it is meant to be
+  append-only through the API.
+
+### 4.5 Optional: server-side where it belongs
+Everything today is client → PostgREST → RLS. That is appropriate for this app and I would
+not add a server tier now. The two places where a database function is genuinely better
+than client code, both cheap:
+
+- **2A/2B totals**: `FS.sumReports` in JS re-sums every report on every render. A SQL view
+  `2a_totals(campaign, aic, day, is_catchup)` would make the 2B page and the dashboard
+  pick numbers the same way the database enforces them.
+- **A single `roster_health(campaign)` function** returning the counters for the
+  dashboard card (members w/o pictures, CNIC expired/expiring, teams w/o type, AICs w/o
+  area map) so the card is one round trip.
+
+### 4.6 Operations
+- **Backups:** free-tier Supabase has daily backups but no PITR. Export `pg_dump` weekly
+  to a private GitHub Actions artefact; the database is the project's only irreplaceable
+  asset.
+- **Staging:** create a second Supabase project (free) for migration dry-runs, and point
+  the workflow at it before touching production.
+- **Monitoring:** the heartbeat workflow only proves the project is awake. Add one query
+  that fails on `rest/v1/daily_reports?select=id&limit=1` with an expired key, and
+  surface a "database unreachable" state in the app's login page (it mostly exists: the
+  `LIB_MISSING` guard).
+
+---
+
+## 5. Suggested order and rough effort
+
+| # | Item | Where | Effort | Why now |
+|---|---|---|---|---|
+| 1 | Apply `0046` to live | back end | 1 h | broken undo + 14 unaudited tables live today |
+| 2 | Record it in `supabase_migrations`, add drift check | back end | 2 h | stops the whole class recurring |
+| 3 | Enforce `login_disabled` in RLS + `requireAuth` | both | 1 h | security hole |
+| 4 | `site_url` off localhost, rotate PAT | ops | 10 min | hygiene |
+| 5 | Reconcile `can_manage()` drift (repo vs live) | back end | 1 h | repo must be source of truth |
+| 6 | The 4 missing indexes | back end | 20 min | cheap, measurable |
+| 7 | Convert the 10 "Select a campaign above" stubs | front end | 1 day | biggest visible loose end |
+| 8 | Offline outbox for Reporting | front end | 1 day | field reliability |
+| 9 | Retire `style.css`, preconnect CDN, 44px targets | front end | half day | polish |
+| 10 | Roster-health card + CNIC-completion queue | both | 1 day | unlocks the 45 missing pictures |
+| 11 | SQL totals view + `roster_health()` | back end | half day | one source for numbers |
+| 12 | SQL/RLS test harness + weekly dump | back end/ops | 1 day | the safety net this audit showed is missing |
+
+**What I would NOT do** (and why): no React/Vue rewrite (the pages are mostly forms and
+tables; vanilla + 15 small modules is 2,100 lines and works), no own server tier (RLS is
+the access control and it is well designed), no microservices, no new UI dependency.
+
+---
+
+## 6. How this was verified
+
+Every "live" statement above comes from the project `zeqbepueevdnhlvoykvz` today:
+`pg_policy` on `missed_children_confirmations` (1 policy: select), `pg_trigger` audit
+check over 22 tables (14 missing), `pg_constraint` for the `campaign_day` / `total_days`
+CHECKs, `supabase_migrations` (46 rows, last `aic_slots_only_for_active_staff`),
+`pg_get_functiondef` for `can_manage`, `team_members_guard`, `staff_deactivate_cascade`,
+`confirm_still_missed`, and `information_schema.columns` for `profiles`/`staff`.
+Repository statements are file/line references as given inline.
