@@ -50,6 +50,25 @@ test("every local asset referenced by a page exists", () => {
   assert.deepEqual(missing, []);
 });
 
+test("a CDN script URL points at a real file, not a package root (jsDelivr adds a banner to those and the SRI hash then blocks the script)", () => {
+  // https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0 serves a generated banner comment
+  // ("Do NOT use SRI with dynamically generated files") before the library, so the bytes the
+  // browser receives never match the hash in the integrity attribute and the script is blocked.
+  // Pin the file itself: .../@supabase/supabase-js@2.121.0/dist/umd/supabase.js
+  const problems = [];
+  for (const f of htmlFiles()) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    for (const tag of html.match(/<script[^>]+src="https:\/\/cdn\.jsdelivr\.net\/npm\/[^"]+"[^>]*>/g) || []) {
+      const url = tag.match(/src="([^"]+)"/)[1].replace(/^https:\/\/cdn\.jsdelivr\.net\/npm\//, "").split("?")[0];
+      // <pkg>@<version> with nothing after the version = package root (dynamic entry point)
+      const afterVersion = url.replace(/^(@[^/]+\/)?[^@]+@[^/]+/, "");
+      if (!afterVersion || afterVersion === "/") problems.push(`${f}: CDN url has no file path — ${url}`);
+      else if (!/\.[a-z0-9]+$/i.test(afterVersion)) problems.push(`${f}: CDN url does not end at a file — ${url}`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
 test("third-party scripts are pinned to an exact version and carry an SRI hash", () => {
   const problems = [];
   for (const f of htmlFiles()) {

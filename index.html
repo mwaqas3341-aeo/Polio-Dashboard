@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign in — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261101a">
-<link rel="stylesheet" href="assets/css/app.css?v=20261101a">
+<link rel="stylesheet" href="assets/css/style.css?v=20261231a">
+<link rel="stylesheet" href="assets/css/app.css?v=20261231a">
 </head>
 <body>
   <div class="login-wrap">
@@ -26,31 +26,43 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-  <script src="assets/js/config.js?v=20261101a"></script>
-  <script src="assets/js/supabaseClient.js?v=20261101a"></script>
-  <script src="assets/js/password.js?v=20261101a"></script>
-  <script src="assets/js/ui.js?v=20261101a"></script>
-  <script src="assets/js/context.js?v=20261101a"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="assets/js/config.js?v=20261231a"></script>
+  <script src="assets/js/supabaseClient.js?v=20261231a"></script>
+  <script src="assets/js/password.js?v=20261231a"></script>
+  <script src="assets/js/ui.js?v=20261231a"></script>
+  <script src="assets/js/context.js?v=20261231a"></script>
   <script>
-    (async () => {
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) window.location.href = "dashboard.html";
-    })();
+    const errorText = document.getElementById("errorText");
+    const LIB_MISSING = "The sign-in library could not be loaded. Check your internet connection and reload this page.";
+
+    if (supabaseClient) {
+      (async () => {
+        try {
+          const { data: { session } } = await supabaseClient.auth.getSession();
+          if (session) window.location.href = "dashboard.html";
+        } catch (e) { /* stay on the login page */ }
+      })();
+    } else {
+      errorText.textContent = LIB_MISSING;
+    }
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       // A CNIC (with or without dashes) is mapped to a synthetic login email (see assets/js/password.js).
       const email = loginEmail(document.getElementById("email").value);
       const password = document.getElementById("password").value;
-      const errorText = document.getElementById("errorText");
       errorText.textContent = "";
+      if (!supabaseClient) { errorText.textContent = LIB_MISSING; return; }
 
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) {
-        errorText.textContent = error.message;
+      let res;
+      try {
+        res = await supabaseClient.auth.signInWithPassword({ email, password });
+      } catch (err) {
+        errorText.textContent = (err && err.message) || "Could not reach the server. Check your connection and try again.";
         return;
       }
+      if (res && res.error) { errorText.textContent = res.error.message || "Sign in failed."; return; }
       window.location.href = "dashboard.html";
     });
   </script>
