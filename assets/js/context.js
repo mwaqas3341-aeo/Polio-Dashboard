@@ -193,7 +193,14 @@ const PDC = (() => {
       <div class="ds-context-right">
         <span class="ds-save" id="pdcSave" aria-live="polite"></span>
         <span class="ds-phase" id="pdcPhase"></span>
+        <button type="button" class="ds-context-out" id="ctxSignOut" aria-label="Sign out" title="Sign out"><i class="bi bi-box-arrow-right"></i></button>
       </div>`;
+
+    const ctxOut = mount.querySelector("#ctxSignOut");
+    if (ctxOut) ctxOut.addEventListener("click", async () => {
+      const ok = await UI.confirm({ title: "Sign out?", body: "You will need to sign in again to continue.", confirmLabel: "Sign out", cancelLabel: "Stay signed in" });
+      if (ok && typeof signOut === "function") signOut();
+    });
 
     const phase = mount.querySelector("#pdcPhase");
     if (camp) phase.innerHTML = `<span class="ds-dot" style="background:${camp.status === "closed" ? "var(--c-text-3)" : "var(--c-ok)"}"></span>${PHASES[camp.status] || camp.status || ""}`;

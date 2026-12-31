@@ -673,6 +673,33 @@ These are the places where I cannot pick for you; everything else in the plan is
 - The 2B is unchanged: it already summed `daily_reports` live.
 - Tests: 41 → **42** (save() must call sync2A; markPrepared / delete / redraw present).
 
+### Phase 14 — desktop regressions fixed (2026-12-31)
+
+The mobile view was signed off; four desktop-only defects found while checking the
+collapsible sidebar and the context bar at 1024px+:
+
+- **Sidebar rail and the collapse button fought each other.** `@media (max-width: 1024px)`
+  already turns the sidebar into an icon rail, but `#railBtn` stayed visible there, so the
+  "Collapse" label described a state the layout was not in and clicking it changed nothing
+  visible. The button is now hidden at that width (`.ds-rail-btn { display: none }`), and the
+  rail's own `.ds-brand-row` borders / `.ds-signout` are dropped so the icon column stays
+  centred.
+- **Clicking a group in rail mode did nothing.** The rail hides `.ds-sub` in CSS, so expanding
+  the sub-list set `aria-expanded` but showed no items. A group click in rail mode now opens
+  that group's first page (`nav.js`), and `.ds-navbtn` / nav links get a `title` while railed
+  so the icons keep an accessible name.
+- **No way to sign out below 1024px.** Sign-out lived only in the sidebar footer, which the
+  rail hides. The context bar now carries `#ctxSignOut`, shown only at <=1024px, wired to the
+  same confirm + `signOut()` as the sidebar button.
+- **The "⋯" overflow menu had no shadow.** `.ds-menu__list` used `var(--sh-2)`, which was never
+  defined (`app.css` defines `--shadow-2`), so the dropdown floated with no separation. Fixed,
+  and a test now fails if `app.css` ever uses an undefined custom property again.
+- Also: the brand row title truncates with an ellipsis instead of pushing the collapse button
+  out of the 232px sidebar, and the skip link is `position: fixed` so it is visible when the
+  page is scrolled.
+
+Tests: 44 pass / 0 fail (two new desktop regression checks). Asset query `?v=20261231e`.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.
