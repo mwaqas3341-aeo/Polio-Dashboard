@@ -576,6 +576,9 @@ These are the places where I cannot pick for you; everything else in the plan is
 - `maps.html`: three tabs (**UC map** / **AIC map** / **Route maps**) with the sheets tagged `data-bucket` and one print button.
 - `logistics`, `area-summary`, `plan-setup`, `pdf-downloads`, `formulas`, `uc-forms`, `supervision-forms`, `report-2b`, `download-micro-plan`: adopted `ds-pagehead` / `ds-toolbar` / `ds-tabs` / `ds-card`.
 - `uc-forms` and `supervision-forms` tabs now set `aria-selected` (CSS in the page stylesheet reads it).
+- `audit-log.html`: toolbar gained **date range** (From / To), a **rows** selector (50 / 100 / 200) and a reload button; each Details cell is now an expandable full diff row (`.ds-diff`) instead of three inline keys.
+- `reporting.html` (2A): **Mobile / CBV** and **Fixed & transit** are now tabs; the duplicate `prepList` / `full` blocks from the earlier pass removed (they were rendering the same panels twice).
+- `fixed-transit-plan.html`, `team-targets.html`, `reporting-history.html`: pagehead + `ds-card` + `ds-btn`.
 - `tests/ui.test.js` still passes (33 checks); all 25 pages boot.
 
 ### Not done / deliberately out of scope

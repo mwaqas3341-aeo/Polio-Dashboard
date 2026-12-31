@@ -282,6 +282,11 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-
 }
 .ds-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--c-text-2); cursor: pointer; }
 
+/* ---- audit-log diff ---- */
+.ds-diff { margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-2); border-radius: var(--r-sm); font-size: var(--fs-xs); line-height: 1.5; word-break: break-word; }
+.ds-diff[hidden] { display: none; }
+.ds-diff b { color: var(--c-text); }
+
 /* ---- overflow (⋯) menu ---- */
 .ds-menu { position: relative; display: inline-block; }
 .ds-menu__list {

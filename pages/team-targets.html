@@ -12,16 +12,21 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-      <div class="topbar"><h1>Team targets</h1></div>
+      <div class="ds-pagehead">
+        <div class="ds-titles">
+          <h1>Team targets</h1>
+          <p class="ds-sub">Set the target for one team and day; the total is summed live.</p>
+        </div>
+      </div>
             
-      <div class="card">
-        <h2>Set a target</h2>
+      <div class="ds-card">
+        <div class="ds-card-head"><h2>Set a target</h2></div>
         <div class="form-grid">
           <div><label for="t_team">Team no.</label><input type="number" id="t_team" required></div>
           <div><label for="t_day">Campaign day</label><input type="number" id="t_day" min="1" required></div>
         </div>
-        <button class="btn secondary" id="pullBtn" style="margin-top:0.75rem;">Pull reference numbers</button>
-        <p class="muted" id="pullNote" style="margin-top:0.5rem;"></p>
+        <button class="ds-btn ds-btn--secondary ds-btn--sm" id="pullBtn" style="margin-top:var(--sp-3);">Pull reference numbers</button>
+        <p class="ds-muted" id="pullNote" style="margin-top:var(--sp-2);"></p>
 
         <form id="targetForm">
           <div class="form-grid" style="margin-top:0.75rem;">
@@ -36,12 +41,12 @@
           </div>
           <div style="margin-top:0.75rem;"><label for="t_notes">Notes (optional)</label><input id="t_notes" placeholder="Why you picked this number, any adjustment made"></div>
           <div class="error-text" id="targetError" style="display:none;"></div>
-          <button class="btn" style="margin-top:1rem;">Save target</button>
+          <button class="ds-btn ds-btn--primary" style="margin-top:var(--sp-4);">Save target</button>
         </form>
       </div>
 
-      <div class="card">
-        <h2>Targets for a campaign</h2>
+      <div class="ds-card ds-card--flush">
+        <div class="ds-card-head"><h2>Targets for a campaign</h2></div>
         <div class="table-wrap" style="margin-top:0.75rem;">
           <table id="table">
             <thead>
@@ -62,7 +67,7 @@
         <summary><i class="bi bi-table"></i> Reference: what the registers add up to
           <span class="muted">— a live cross-check, not a target</span></summary>
         <div class="card">
-          <button class="btn secondary" id="refExportBtn">Export to Excel</button>
+          <button class="ds-btn ds-btn--secondary ds-btn--sm" id="refExportBtn"><i class="bi bi-file-earmark-excel"></i> Export to Excel</button>
           <div class="kpi-row" id="refTotalsRow" style="margin-top:1rem;"></div>
         </div>
         <div class="card">

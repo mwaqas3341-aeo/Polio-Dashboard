@@ -21,29 +21,33 @@
     </div>
 
     <div class="entry">
-      <div class="dl-panel"><div class="dl-row">
-        <div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
-        <div><label for="daySel">Day</label><select id="daySel" aria-label="Campaign day"></select></div>
-      </div><div id="msg" class="muted" style="margin-top:6px"></div></div>
+      <div class="ds-toolbar noprint">
+        <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+        <div class="ds-field"><label for="daySel">Day</label><select id="daySel" aria-label="Campaign day"></select></div>
+        <div class="ds-toolbar-right"><span class="ds-muted" id="msg"></span></div>
+      </div>
+
+      <div class="ds-tabs noprint" id="rgTabs" role="tablist">
+        <button type="button" role="tab" data-tab="mob" aria-selected="true">Mobile / CBV teams</button>
+        <button type="button" role="tab" data-tab="fix" aria-selected="false">Fixed &amp; transit teams</button>
+      </div>
+
+      <div class="ds-card ds-card--flush">
+        <div id="tab-mob" class="table-wrap"><div id="gridM"></div></div>
+        <div id="tab-fix" class="table-wrap" style="display:none;"><div id="gridF"></div></div>
+      </div>
 
       <details class="ds-details noprint">
         <summary><i class="bi bi-file-earmark-pdf"></i> Download / prepare official 2A forms</summary>
         <div class="card">
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn secondary" id="pdfAll"><i class="bi bi-file-earmark-pdf"></i> Download 2A — all days (PDF)</button>
-            <button class="btn secondary" id="pdfDay"><i class="bi bi-file-earmark-check"></i> Prepare &amp; download 2A — this day</button>
-            <button class="btn secondary" id="prevDay"><i class="bi bi-eye"></i> Preview this day (not prepared)</button>
-            <button class="btn secondary" id="prevAll"><i class="bi bi-eye"></i> Preview 2A — all days</button>
+          <div class="ds-actions">
+            <button class="ds-btn ds-btn--secondary ds-btn--sm" id="pdfAll"><i class="bi bi-file-earmark-pdf"></i> Download 2A — all days (PDF)</button>
+            <button class="ds-btn ds-btn--secondary ds-btn--sm" id="pdfDay"><i class="bi bi-file-earmark-check"></i> Prepare &amp; download 2A — this day</button>
+            <button class="ds-btn ds-btn--secondary ds-btn--sm" id="prevDay"><i class="bi bi-eye"></i> Preview this day (not prepared)</button>
+            <button class="ds-btn ds-btn--secondary ds-btn--sm" id="prevAll"><i class="bi bi-eye"></i> Preview 2A — all days</button>
           </div>
         </div>
       </details>
-
-      <div class="card">
-        <div class="section-title"><i class="bi bi-people"></i> Mobile / CBV teams <div class="title-line"></div></div>
-        <div class="table-wrap" id="gridM"></div>
-        <div class="section-title" style="margin-top:14px"><i class="bi bi-geo-alt"></i> Fixed and Transit teams <div class="title-line"></div></div>
-        <div class="table-wrap" id="gridF"></div>
-      </div>
 
       <details class="ds-details noprint">
         <summary><i class="bi bi-file-earmark-check"></i> Prepared 2A forms</summary>
@@ -54,9 +58,8 @@
         <summary><i class="bi bi-file-earmark-text"></i> 2A form — all days of this Area Incharge</summary>
         <div class="card"><div id="full"></div></div>
       </details>
+
       <div id="mcCard"></div>
-      <div class="card"><div class="section-title"><i class="bi bi-file-earmark-check"></i> Prepared 2A forms <div class="title-line"></div></div><div id="prepList" class="table-wrap"></div></div>
-      <div class="section-title"><i class="bi bi-file-earmark-text"></i> 2A form — all days of this Area Incharge <div class="title-line"></div></div><div id="full"></div>
     </div>
     <div id="pp"></div>
   
@@ -81,6 +84,12 @@ const dayInfo = () => { const v = $("daySel").value || "d1"; return { catchup: v
   PDC.onChange(load);              // the context bar owns the campaign
   $("aicSel").onchange = () => { draft = {}; draw(); }; $("daySel").onchange = () => { draft = {}; drawGrid(); };
   document.querySelector(".entry").addEventListener("input", onInput);
+  $("rgTabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]"); if (!b) return;
+    [...$("rgTabs").children].forEach(x => { const on = x === b; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
+    $("tab-mob").style.display = b.dataset.tab === "mob" ? "" : "none";
+    $("tab-fix").style.display = b.dataset.tab === "fix" ? "" : "none";
+  });
   $("saveBtn").onclick = save; $("printBtn").onclick = () => { $("pp").innerHTML = allPages(); setTimeout(() => window.print(), 300); };
   $("pdfDay").onclick = prepare; $("pdfAll").onclick = () => pdf("all"); $("prevDay").onclick = () => previewPdf("day"); $("prevAll").onclick = () => previewPdf("all");
   await PDC.ready();

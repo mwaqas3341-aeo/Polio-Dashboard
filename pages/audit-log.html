@@ -12,31 +12,39 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-      <div class="topbar"><h1>Audit log</h1></div>
-      <p class="muted">Every insert, update and delete, newest first.</p>
-      <div class="card">
-        <div class="form-grid">
-          <div><label for="filterTable">Table</label><select id="filterTable"><option value="">All tables</option></select></div>
-          <div><label for="filterAction">Action</label>
-            <select id="filterAction" aria-label="Filter by action">
-              <option value="">All actions</option>
-              <option value="insert">Insert</option>
-              <option value="update">Update</option>
-              <option value="delete">Delete</option>
-            </select>
-          </div>
+      <div class="ds-pagehead">
+        <div class="ds-titles">
+          <h1>Audit log</h1>
+          <p class="ds-sub">Every insert, update and delete, newest first.</p>
         </div>
       </div>
 
-      <div class="card">
-        <div class="table-wrap">
-          <table id="table">
+      <div class="ds-toolbar">
+        <div class="ds-field"><label for="filterTable">Table</label><select id="filterTable" aria-label="Filter by table"><option value="">All tables</option></select></div>
+        <div class="ds-field"><label for="filterAction">Action</label>
+          <select id="filterAction" aria-label="Filter by action">
+            <option value="">All actions</option>
+            <option value="insert">Insert</option>
+            <option value="update">Update</option>
+            <option value="delete">Delete</option>
+          </select>
+        </div>
+        <div class="ds-field"><label for="filterFrom">From</label><input type="date" id="filterFrom"></div>
+        <div class="ds-field"><label for="filterTo">To</label><input type="date" id="filterTo"></div>
+        <div class="ds-field"><label for="pageSize">Rows</label>
+          <select id="pageSize"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option></select>
+        </div>
+        <div class="ds-toolbar-right"><button class="ds-btn ds-btn--secondary" id="reloadBtn"><i class="bi bi-arrow-clockwise"></i> Reload</button></div>
+      </div>
+
+      <div class="ds-card ds-card--flush">
+        <div class="ds-table-wrap">
+          <table class="ds-table ds-table--cards" id="table">
             <thead><tr><th>When</th><th>Table</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
-            <tbody><tr><td colspan="5">${UI.skeleton(5)}</td></tr></tbody>
+            <tbody><tr><td colspan="5"></td></tr></tbody>
           </table>
         </div>
       </div>
-    
       </div>
     </div>
   </div>
@@ -57,8 +65,9 @@
       await loadTable();
     })();
 
-    document.getElementById("filterTable").addEventListener("change", loadTable);
-    document.getElementById("filterAction").addEventListener("change", loadTable);
+    ["filterTable", "filterAction", "filterFrom", "filterTo", "pageSize"].forEach(id => document.getElementById(id).addEventListener("change", loadTable));
+    document.getElementById("reloadBtn").addEventListener("click", loadTable);
+    document.querySelector("#table tbody").innerHTML = `<tr><td colspan="5">${UI.skeleton(5)}</td></tr>`;
 
     async function loadTable() {
       const tbody = document.querySelector("#table tbody");
@@ -66,12 +75,15 @@
         .from("audit_log")
         .select("created_at, table_name, action, record_id, old_value, new_value")
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(Number(document.getElementById("pageSize").value) || 100);
 
       const tableFilter = document.getElementById("filterTable").value;
       const actionFilter = document.getElementById("filterAction").value;
+      const from = document.getElementById("filterFrom").value, to = document.getElementById("filterTo").value;
       if (tableFilter) query = query.eq("table_name", tableFilter);
       if (actionFilter) query = query.eq("action", actionFilter);
+      if (from) query = query.gte("created_at", from + "T00:00:00");
+      if (to) query = query.lte("created_at", to + "T23:59:59");
 
       const { data, error } = await query;
       if (error) {
@@ -93,19 +105,28 @@
         return;
       }
       tbody.innerHTML = data.map(r => {
-        const badgeClass = r.action === "delete" ? "problem" : r.action === "update" ? "attention" : "ok";
+        const tone = r.action === "delete" ? "bad" : r.action === "update" ? "warn" : "ok";
         const detail = r.action === "delete" ? r.old_value : r.new_value;
-        const preview = detail ? esc(Object.entries(detail).slice(0, 3).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ")) : "—";
+        const entries = detail ? Object.entries(detail) : [];
+        const preview = entries.length ? esc(entries.slice(0, 3).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ")) + (entries.length > 3 ? ` … +${entries.length - 3} more` : "") : "—";
+        const full = entries.length ? entries.map(([k, v]) => `<div><b>${esc(k)}</b>: ${esc(typeof v === "object" ? JSON.stringify(v, null, 2) : String(v))}</div>`).join("") : "<div>No details stored.</div>";
+        const rid = `d${Math.random().toString(36).slice(2, 9)}`;
         return `
           <tr>
-            <td>${esc(new Date(r.created_at).toLocaleString())}</td>
-            <td>${esc(r.table_name)}</td>
-            <td><span class="badge ${badgeClass}">${esc(r.action)}</span></td>
-            <td class="muted">${esc(r.record_id ?? "—")}</td>
-            <td class="muted">${preview}</td>
+            <td data-label="When">${esc(new Date(r.created_at).toLocaleString())}</td>
+            <td data-label="Table">${esc(r.table_name)}</td>
+            <td data-label="Action"><span class="ds-pill ds-pill--${tone}">${esc(r.action)}</span></td>
+            <td data-label="Record" class="ds-muted">${esc(r.record_id ?? "—")}</td>
+            <td data-label="Details"><button class="ds-btn ds-btn--secondary ds-btn--sm" type="button" aria-expanded="false" aria-controls="${rid}" onclick="toggleDiff(this)">${entries.length ? preview : "—"}</button>
+              <div class="ds-diff" id="${rid}" hidden>${full}</div></td>
           </tr>
         `;
       }).join("");
+    }
+    function toggleDiff(btn) {
+      const box = document.getElementById(btn.getAttribute("aria-controls"));
+      const open = box.hidden; box.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
     }
   </script>
 </body>
