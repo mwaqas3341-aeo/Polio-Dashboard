@@ -15,10 +15,10 @@
     <div class="topbar"><h1>Login accounts — Area Incharges &amp; team leaders</h1></div>
         <div class="card">
       <div class="form-grid">
-        <div><label>Union council</label><select id="ucSel" aria-label="Union council"></select></div>
-        <div><label>Show</label><select id="kindSel" aria-label="Account kind"><option value="">Area Incharges and team leaders</option><option value="ucmo">UCMO (administrators only)</option><option value="aic">Area Incharges</option><option value="team_member">Team leaders</option></select></div>
-        <div><label for="ucSel" for="ucSel">Login status</label><select id="stSel"><option value="">All</option><option value="none">No login yet</option><option value="has">Has a login</option><option value="must">Has not changed the first password</option><option value="off">Disabled</option></select></div>
-        <div><label for="stSel" for="stSel">Search name or CNIC</label><input id="q" placeholder="type to filter"></div>
+        <div><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
+        <div><label for="kindSel">Show</label><select id="kindSel" aria-label="Account kind"><option value="">Area Incharges and team leaders</option><option value="ucmo">UCMO (administrators only)</option><option value="aic">Area Incharges</option><option value="team_member">Team leaders</option></select></div>
+        <div><label for="stSel">Login status</label><select id="stSel"><option value="">All</option><option value="none">No login yet</option><option value="has">Has a login</option><option value="must">Has not changed the first password</option><option value="off">Disabled</option></select></div>
+        <div><label for="q">Search name or CNIC</label><input id="q" placeholder="type to filter"></div>
       </div>
       <div class="bar">
         <button class="btn small" onclick="act('create', true)">Create logins for all without one</button>

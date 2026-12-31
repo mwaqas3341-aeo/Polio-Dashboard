@@ -15,28 +15,28 @@
       <div class="topbar"><h1>Calculation formulas</h1></div>
       
       <div class="card">
-        <div class="form-grid"><div><label>Union council</label><select id="ucSel" aria-label="Union council"></select></div></div>
+        <div class="form-grid"><div><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div></div>
         <div id="roleNote" class="muted" style="margin-top:.4rem"></div>
 
         <div class="fcard"><h3>Polio vaccine</h3>
-          <div class="frow"><div><label for="ucSel" for="ucSel">Doses needed per child</label><input type="number" step="0.001" min="0.001" max="10" id="f_dose"></div></div>
+          <div class="frow"><div><label for="f_dose">Doses needed per child</label><input type="number" step="0.001" min="0.001" max="10" id="f_dose"></div></div>
           <p class="muted">The UC's vaccine and Vitamin A rule.</p></div>
 
         <div class="fcard blue"><h3>Blue capsules</h3>
-          <div class="frow"><div><label for="f_dose" for="f_dose">Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_bluen"></div>
-          <div><label for="f_dose" for="f_dose">Counted for</label><select id="f_blueb" aria-label="Blue capsule formula"></select></div></div></div>
+          <div class="frow"><div><label for="f_bluen">Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_bluen"></div>
+          <div><label for="f_blueb">Counted for</label><select id="f_blueb" aria-label="Blue capsule formula"></select></div></div></div>
 
         <div class="fcard red"><h3>Red capsules</h3>
-          <div class="frow"><div><label for="f_bluen" for="f_bluen">Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_redn"></div>
-          <div><label for="f_bluen" for="f_bluen">Counted for</label><select id="f_redb"></select></div></div></div>
+          <div class="frow"><div><label for="f_redn">Capsules per child</label><input type="number" step="0.001" min="0" max="10" id="f_redn"></div>
+          <div><label for="f_redb">Counted for</label><select id="f_redb"></select></div></div></div>
 
                 <div class="error-text" id="fErr" style="display:none"></div>
         <button class="btn" id="saveF">Save formulas</button> <span id="fOk" class="muted"></span>
       </div>
 
       <div class="card"><h2>Try it</h2>
-                <div class="frow"><div><label for="f_redb" for="f_redb">Children under 1 year</label><input type="number" min="0" id="t_u1" value="20"></div><div><label>Household children 1–5 years</label><input type="number" min="0" id="t_hh" value="150"></div>
-          <div><label for="t_u1" for="t_u1">School children</label><input type="number" min="0" id="t_sc" value="30"></div><div><label for="t_u1" for="t_u1">MMP children</label><input type="number" min="0" id="t_mmp" value="10"></div></div>
+                <div class="frow"><div><label for="t_u1">Children under 1 year</label><input type="number" min="0" id="t_u1" value="20"></div><div><label for="t_hh">Household children 1–5 years</label><input type="number" min="0" id="t_hh" value="150"></div>
+          <div><label for="t_sc">School children</label><input type="number" min="0" id="t_sc" value="30"></div><div><label for="t_mmp">MMP children</label><input type="number" min="0" id="t_mmp" value="10"></div></div>
         <div class="res"><div><b id="r_total">0</b>Total children</div><div><b id="r_dose">0</b>Vaccine doses</div><div><b id="r_blue" style="color:#1d5fbf">0</b>Blue capsules</div><div><b id="r_red" style="color:#b3261e">0</b>Red capsules</div></div>
       </div>
     

@@ -17,24 +17,24 @@
       <div class="card">
         <h2>Set a target</h2>
         <div class="form-grid">
-          <div><label>Team no.</label><input type="number" id="t_team" required></div>
-          <div><label for="t_team" for="t_team">Campaign day</label><input type="number" id="t_day" min="1" required></div>
+          <div><label for="t_team">Team no.</label><input type="number" id="t_team" required></div>
+          <div><label for="t_day">Campaign day</label><input type="number" id="t_day" min="1" required></div>
         </div>
         <button class="btn secondary" id="pullBtn" style="margin-top:0.75rem;">Pull reference numbers</button>
         <p class="muted" id="pullNote" style="margin-top:0.5rem;"></p>
 
         <form id="targetForm">
           <div class="form-grid" style="margin-top:0.75rem;">
-            <div><label>Target school children</label><input type="number" id="t_school" min="0" value="0" required></div>
-            <div><label for="t_school" for="t_school">Target household children</label><input type="number" id="t_household" min="0" value="0" required></div>
-            <div><label for="t_school" for="t_school">Target MMP/HRMP children</label><input type="number" id="t_mmp" min="0" value="0" required></div>
-            <div><label for="t_household" for="t_household">Target households (houses)</label><input type="number" id="t_households" min="0" value="0" required></div>
+            <div><label for="t_school">Target school children</label><input type="number" id="t_school" min="0" value="0" required></div>
+            <div><label for="t_household">Target household children</label><input type="number" id="t_household" min="0" value="0" required></div>
+            <div><label for="t_mmp">Target MMP/HRMP children</label><input type="number" id="t_mmp" min="0" value="0" required></div>
+            <div><label for="t_households">Target households (houses)</label><input type="number" id="t_households" min="0" value="0" required></div>
           </div>
           <div class="kpi-row" style="margin-top:0.75rem;">
             <div class="kpi"><div class="value" id="totalPreview">0</div><div class="label">Total target children (auto-summed)</div></div>
             <div class="kpi"><div class="value" id="vaccinePreview">0</div><div class="label" id="vaccineLabel">Vaccine doses needed</div></div>
           </div>
-          <div style="margin-top:0.75rem;"><label>Notes (optional)</label><input id="t_notes" placeholder="Why you picked this number, any adjustment made"></div>
+          <div style="margin-top:0.75rem;"><label for="t_notes">Notes (optional)</label><input id="t_notes" placeholder="Why you picked this number, any adjustment made"></div>
           <div class="error-text" id="targetError" style="display:none;"></div>
           <button class="btn" style="margin-top:1rem;">Save target</button>
         </form>

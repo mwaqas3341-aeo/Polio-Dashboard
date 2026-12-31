@@ -12,21 +12,21 @@
       <h1>Set up your profile</h1>
       <p class="subtitle">One-time step — this decides what you can see and edit.</p>
       <form id="profileForm">
-        <label>Full name</label>
+        <label for="full_name">Full name</label>
         <input id="full_name" required>
 
-        <label style="margin-top:0.75rem;">Role</label>
+        <label style="margin-top:0.75rem;" for="role">Role</label>
         <select id="role" aria-label="Role">
           <option value="aic">Area Incharge (AIC) — own UC only</option>
           <option value="encoder">Encoder — data entry in own UC</option>
           <option value="viewer">Viewer — read-only in own UC</option>
         </select>
 
-        <label style="margin-top:0.75rem;">District</label>
+        <label style="margin-top:0.75rem;" for="district">District</label>
         <input id="district" value="Layyah" required>
-        <label style="margin-top:0.75rem;">Tehsil</label>
+        <label style="margin-top:0.75rem;" for="tehsil">Tehsil</label>
         <input id="tehsil" value="Karor" required>
-        <label style="margin-top:0.75rem;">Union council</label>
+        <label style="margin-top:0.75rem;" for="uc">Union council</label>
         <input id="uc" value="Fateh Pur Urban" required>
         <p class="muted" style="margin-top:0.5rem;">District coordinator and Admin roles are assigned by an existing admin.</p>
 

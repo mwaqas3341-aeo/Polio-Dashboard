@@ -16,7 +16,7 @@
 
     <div class="card">
       <div class="hdr">
-        <div><label>Union council</label><select id="ucSel" aria-label="Union council"></select></div>
+        <div><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
       </div>
       <p class="muted">Staff, Area Incharges, teams and their CNIC pictures.</p>    </div>
 
@@ -28,9 +28,9 @@
     <div class="card">
       <details id="findBox"><summary class="big">Find any staff member</summary>
         <div class="form-grid" style="margin-top:.6rem;">
-          <div><label>Type</label><select id="fDes"><option value="">All</option><option value="ucmo">UCMO</option><option value="aic">Area Incharge</option><option value="team_member">Team Member</option><option value="driver">Driver</option></select></div>
-          <div><label for="fDes" for="fDes">Status</label><select id="fStatus"><option value="">All</option><option value="active">Active</option><option value="reserve">Reserve</option><option value="left_campaign">Left campaign</option><option value="replaced">Replaced</option><option value="transferred">Transferred</option><option value="inactive">Inactive</option></select></div>
-          <div><label for="fStatus" for="fStatus">Name or CNIC</label><input id="fQ" placeholder="search"></div>
+          <div><label for="fDes">Type</label><select id="fDes"><option value="">All</option><option value="ucmo">UCMO</option><option value="aic">Area Incharge</option><option value="team_member">Team Member</option><option value="driver">Driver</option></select></div>
+          <div><label for="fStatus">Status</label><select id="fStatus"><option value="">All</option><option value="active">Active</option><option value="reserve">Reserve</option><option value="left_campaign">Left campaign</option><option value="replaced">Replaced</option><option value="transferred">Transferred</option><option value="inactive">Inactive</option></select></div>
+          <div><label for="fQ">Name or CNIC</label><input id="fQ" placeholder="search"></div>
         </div>
         <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>CNIC</th><th>Cell</th><th>Team</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
         <button class="btn ghost small" id="prevP">‹ Previous</button> <span class="muted" id="pageInfo"></span> <button class="btn ghost small" id="nextP">Next ›</button>
@@ -214,8 +214,8 @@ function teamHtml(t) {
 /* ---------- plan (how many AICs / teams) ---------- */
 function planFields(aics, teams) {
   return `<div class="sect"><h3>Your structure</h3><div class="form-grid">
-    <div><label>Total number of Area Incharges (1–20)</label><input type="number" id="p_aics" min="1" max="20" value="${aics ?? ""}"></div>
-    <div><label>Total number of teams</label><input type="number" id="p_teams" min="1" max="200" value="${teams ?? ""}"></div></div>
+    <div><label for="p_aics">Total number of Area Incharges (1–20)</label><input type="number" id="p_aics" min="1" max="20" value="${aics ?? ""}"></div>
+    <div><label for="p_teams">Total number of teams</label><input type="number" id="p_teams" min="1" max="200" value="${teams ?? ""}"></div></div>
     </div>`;
 }
 function readPlan(errs) {
@@ -325,27 +325,27 @@ function openTeamEdit(teamId) {
 /* ---------- person form ---------- */
 function personFields(p) {
   return `<div class="form-grid">
-    <div><label>Name</label><input id="${p}_name"></div>
-    <div><label>Father name <span class="muted">(can be added later)</span></label><input id="${p}_father"></div>
-    <div><label for="${p}_name" for="${p}_name">CNIC</label><input id="${p}_cnic" placeholder="XXXXX-XXXXXXX-X" inputmode="numeric" maxlength="15"></div>
-    <div><label for="${p}_name" for="${p}_name">Cell number</label><input id="${p}_phone" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
-    <div><label for="${p}_father" for="${p}_father">Payment wallet <span class="muted">(can be added later)</span></label><select id="${p}_wallet"><option value="">Select…</option>${WALLETS.map(w => `<option value="${w[0]}">${w[1]}</option>`).join("")}</select></div>
-    <div><label for="${p}_phone" for="${p}_phone">Original designation (e.g. PST, LHS)</label><input id="${p}_odes"></div>
-    <div><label for="${p}_wallet" for="${p}_wallet">Department (Health / Education / …)</label><input id="${p}_dept"></div>
-    <div><label for="${p}_wallet" for="${p}_wallet">Place of posting</label><input id="${p}_post"></div>
-    <div id="${p}_payrow" style="display:none;"><label for="${p}_odes" for="${p}_odes">Wallet number</label><input id="${p}_pay" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
+    <div><label for="${p}_name">Name</label><input id="${p}_name"></div>
+    <div><label for="${p}_father">Father name <span class="muted">(can be added later)</span></label><input id="${p}_father"></div>
+    <div><label for="${p}_cnic">CNIC</label><input id="${p}_cnic" placeholder="XXXXX-XXXXXXX-X" inputmode="numeric" maxlength="15"></div>
+    <div><label for="${p}_phone">Cell number</label><input id="${p}_phone" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
+    <div><label for="${p}_wallet">Payment wallet <span class="muted">(can be added later)</span></label><select id="${p}_wallet"><option value="">Select…</option>${WALLETS.map(w => `<option value="${w[0]}">${w[1]}</option>`).join("")}</select></div>
+    <div><label for="${p}_odes">Original designation (e.g. PST, LHS)</label><input id="${p}_odes"></div>
+    <div><label for="${p}_dept">Department (Health / Education / …)</label><input id="${p}_dept"></div>
+    <div><label for="${p}_post">Place of posting</label><input id="${p}_post"></div>
+    <div id="${p}_payrow" style="display:none;"><label for="${p}_pay">Wallet number</label><input id="${p}_pay" placeholder="03XX-XXXXXXX" inputmode="numeric" maxlength="12"></div>
   </div>
-  <label for="${p}_post" class="muted" style="display:block;margin:.4rem 0;"><input type="checkbox" id="${p}_same" checked> Wallet number is the same as the cell number</label>
+  <label class="muted" style="display:block;margin:.4rem 0;" for="${p}_same"><input type="checkbox" id="${p}_same" checked> Wallet number is the same as the cell number</label>
   <details class="more"><summary>Bank account (optional)</summary>
-    <div class="form-grid" style="margin-top:.5rem;"><div><label for="${p}_same" for="${p}_same">Bank (type to search)</label><input id="${p}_bank" list="bankList" placeholder="e.g. HBL"></div>
-    <div><label for="${p}_same" for="${p}_same">IBAN</label><input id="${p}_iban" placeholder="PK00XXXX0000000000000000" maxlength="29"></div></div>
+    <div class="form-grid" style="margin-top:.5rem;"><div><label for="${p}_bank">Bank (type to search)</label><input id="${p}_bank" list="bankList" placeholder="e.g. HBL"></div>
+    <div><label for="${p}_iban">IBAN</label><input id="${p}_iban" placeholder="PK00XXXX0000000000000000" maxlength="29"></div></div>
     <div class="chips" id="${p}_chips"></div></details>
   <div class="sect"><h3>CNIC pictures and expiry — can be added later</h3>
     <div class="form-grid">
-      <div><label for="${p}_bank" for="${p}_bank">CNIC front picture</label><input type="file" id="${p}_ffile" accept="image/jpeg,image/png"><div class="muted" id="${p}_fst"></div><img id="${p}_fprev" alt="CNIC front" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
-      <div><label for="${p}_ffile" for="${p}_ffile">CNIC back picture</label><input type="file" id="${p}_bfile" accept="image/jpeg,image/png"><div class="muted" id="${p}_bst"></div><img id="${p}_bprev" alt="CNIC back" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
-      <div><label for="${p}_bfile" for="${p}_bfile">CNIC expiry date</label><input type="date" id="${p}_exp"></div></div>
-    <label for="${p}_exp" class="muted" style="display:block;margin-top:.4rem;"><input type="checkbox" id="${p}_life"> Lifetime CNIC (no expiry date printed on it)</label></div>`;
+      <div><label for="${p}_ffile">CNIC front picture</label><input type="file" id="${p}_ffile" accept="image/jpeg,image/png"><div class="muted" id="${p}_fst"></div><img id="${p}_fprev" alt="CNIC front" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
+      <div><label for="${p}_bfile">CNIC back picture</label><input type="file" id="${p}_bfile" accept="image/jpeg,image/png"><div class="muted" id="${p}_bst"></div><img id="${p}_bprev" alt="CNIC back" style="display:none;width:60mm;max-width:100%;border:1px solid #999;border-radius:3mm;margin-top:.3rem;"></div>
+      <div><label for="${p}_exp">CNIC expiry date</label><input type="date" id="${p}_exp"></div></div>
+    <label class="muted" style="display:block;margin-top:.4rem;" for="${p}_life"><input type="checkbox" id="${p}_life"> Lifetime CNIC (no expiry date printed on it)</label></div>`;
 }
 /* Rotate button next to a picture input: rotates the newly chosen file (uploaded on Save), or — when nothing new is chosen — the picture already stored for this person */
 function rotBtn(input, img, st, kind) {
@@ -494,7 +494,7 @@ async function openPerson(c) {
       <div class="types" id="tmTypeBtns">${TEAM_TYPES.map(t => `<button type="button" data-t="${t[0]}">${t[1]} team</button>`).join("")}</div>
             <div class="numgrid" id="tmGrid"></div><div id="tmTypes" style="margin-top:.6rem;"></div></div>`;
   if (c.kind === "member" && c.replace && !editing) extra += `<div class="sect"><b>This person will replace a member of Team ${team.team_no}.</b>${replaceBlock("nr")}</div>`;
-  if (editing && c.kind !== "member") extra += `<div class="sect"><label>Status</label><select id="f_status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="left_campaign">Left campaign</option></select></div>`;
+  if (editing && c.kind !== "member") extra += `<div class="sect"><label for="f_status">Status</label><select id="f_status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="left_campaign">Left campaign</option></select></div>`;
   openPanel(title, `<div class="sect"><h3>Personal details</h3>${personFields("f")}</div>${extra}${errBox()}
     <div style="margin-top:1rem;"><button class="btn" id="saveBtn">Save</button> <button class="btn ghost" onclick="closePanel()">Cancel</button></div>`);
   if (c.kind === "ucmo") { $("um_file").dataset.existing = editing?.area_map_path || ""; rotBtn($("um_file"), $("um_prev"), $("um_st"), "map"); }
@@ -592,7 +592,7 @@ function replaceBlock(id) {
       <label><input type="radio" name="${id}_disp" value="transfer"> Moves to another team</label>
       <label><input type="radio" name="${id}_disp" value="reserve"> Stays available (reserve)</label>
       <label><input type="radio" name="${id}_disp" value="other"> Something else</label></div>
-    <div id="${id}_dest" style="display:none;"></div><label>Reason (required)</label><input id="${id}_reason" placeholder="why is this change being made?">`;
+    <div id="${id}_dest" style="display:none;"></div><label for="${id}_reason">Reason (required)</label><input id="${id}_reason" placeholder="why is this change being made?">`;
 }
 async function loadReplaceBlock(id, teamId) {
   const { data } = await supabaseClient.from("team_members").select("member_no, staff(id, full_name)").eq("team_id", teamId).eq("active", true).order("member_no");
@@ -600,7 +600,7 @@ async function loadReplaceBlock(id, teamId) {
   document.querySelectorAll(`input[name="${id}_disp"]`).forEach(r => r.onchange = () => {
     const box = $(`${id}_dest`); if (r.value !== "transfer") { box.style.display = "none"; return; }
     const opts = B.teams.filter(t => t.id !== teamId).map(t => `<option value="${t.id}" ${t.active.length >= 2 ? "disabled" : ""}>Team ${t.team_no} · ${typeName(t.team_type)} · ${t.active.length}/2${t.active.length >= 2 ? " (full)" : ""}</option>`).join("");
-    box.style.display = "block"; box.innerHTML = `<label>Move to team</label><select id="${id}_destSel"><option value="">Select…</option>${opts}</select>`; });
+    box.style.display = "block"; box.innerHTML = `<label for="${id}_destSel">Move to team</label><select id="${id}_destSel"><option value="">Select…</option>${opts}</select>`; });
 }
 function readReplaceBlock(id, errs) {
   const who = document.querySelector(`input[name="${id}_who"]:checked`)?.value, disp = document.querySelector(`input[name="${id}_disp"]:checked`)?.value;
@@ -615,7 +615,7 @@ async function openAdjust(id) {
   const { data: s } = await supabaseClient.from("staff").select("id, uc_id, full_name, status, team_members(active, team_id, member_no, teams(team_no, team_type))").eq("id", id).single();
   adjStaff = s; const cur = (s.team_members || []).find(m => m.active);
   openPanel("Move / change — " + s.full_name, `<p>${badge(s.status)} ${cur ? `Team ${cur.teams.team_no} (${typeName(cur.teams.team_type)}), member ${cur.member_no}` : "not on any team"}</p>
-    <label>What happened?</label><select id="adjAct"><option value="">Select…</option>
+    <label for="adjAct">What happened?</label><select id="adjAct"><option value="">Select…</option>
       ${cur ? `<option value="leave">Left Polio / the campaign</option><option value="reserve">Take off the team — keep available (reserve)</option><option value="swap">Swap with a member of another team</option>` : ""}
       <option value="transfer">${cur ? "Move to another team" : "Put on a team"}</option><option value="replace">Put in a full team, replacing a member</option></select>
     <div id="adjFields"></div>${errBox()}<div style="margin-top:.8rem;"><button class="btn" id="adjGo" style="display:none;">Confirm</button> <button class="btn ghost" onclick="closePanel()">Cancel</button></div>
@@ -625,12 +625,12 @@ async function openAdjust(id) {
 function teamOpts(excl, onlyFree) { return B.teams.filter(t => t.id !== excl && (!onlyFree || t.active.length < 2)).map(t => `<option value="${t.id}">Team ${t.team_no} · ${typeName(t.team_type)} · ${t.active.length}/2</option>`).join(""); }
 async function renderAdjFields() {
   const a = $("adjAct").value, cur = (adjStaff.team_members || []).find(m => m.active); $("adjGo").style.display = a ? "inline-block" : "none";
-  const dateF = `<label>Date</label><input type="date" id="adjDate" value="${new Date().toISOString().slice(0, 10)}">`, reasonF = `<label for="adjDate" for="adjDate">Reason ${a === "transfer" ? "(optional)" : "(required)"}</label><input id="adjReason">`; let h = "";
+  const dateF = `<label for="adjDate">Date</label><input type="date" id="adjDate" value="${new Date().toISOString().slice(0, 10)}">`, reasonF = `<label for="adjReason">Reason ${a === "transfer" ? "(optional)" : "(required)"}</label><input id="adjReason">`; let h = "";
   if (a === "leave" || a === "reserve") h = reasonF + dateF;
-  else if (a === "transfer") h = `<label for="adjDate" for="adjDate">Team (only teams with a free place)</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, true)}</select>${reasonF}${dateF}`;
-  else if (a === "replace") h = `<label for="adjReason" for="adjReason">Team</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, false)}</select><div id="adjRep"></div>${dateF}`;
+  else if (a === "transfer") h = `<label for="adjTeam">Team (only teams with a free place)</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, true)}</select>${reasonF}${dateF}`;
+  else if (a === "replace") h = `<label for="adjTeam">Team</label><select id="adjTeam"><option value="">Select…</option>${teamOpts(cur?.team_id, false)}</select><div id="adjRep"></div>${dateF}`;
   else if (a === "swap") { const { data } = await supabaseClient.from("team_members").select("staff_id, teams(team_no), staff(full_name)").eq("active", true).neq("staff_id", adjStaff.id).neq("team_id", cur.team_id);
-    h = `<label for="adjTeam" for="adjTeam">Swap with</label><select id="adjWith"><option value="">Select…</option>${(data || []).map(m => `<option value="${m.staff_id}">${esc(m.staff.full_name)} — Team ${m.teams.team_no}</option>`).join("")}</select>${reasonF}${dateF}`; }
+    h = `<label for="adjWith">Swap with</label><select id="adjWith"><option value="">Select…</option>${(data || []).map(m => `<option value="${m.staff_id}">${esc(m.staff.full_name)} — Team ${m.teams.team_no}</option>`).join("")}</select>${reasonF}${dateF}`; }
   $("adjFields").innerHTML = h;
   if (a === "replace") $("adjTeam").onchange = async () => { const t = $("adjTeam").value; $("adjRep").innerHTML = t ? replaceBlock("ar") : ""; if (t) await loadReplaceBlock("ar", t); };
 }

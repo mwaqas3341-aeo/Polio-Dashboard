@@ -22,8 +22,8 @@
 
     <div class="entry">
       <div class="dl-panel"><div class="dl-row">
-        <div><label>Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
-        <div><label>Day</label><select id="daySel" aria-label="Campaign day"></select></div>
+        <div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+        <div><label for="daySel">Day</label><select id="daySel" aria-label="Campaign day"></select></div>
       </div><div id="msg" class="muted" style="margin-top:6px"></div></div>
 
       <details class="ds-details noprint">
@@ -156,7 +156,7 @@ function mcTeam(t) {
   return `<div style="border:1px solid #cfd6dd;border-radius:8px;padding:.6rem;margin:.6rem 0"><b>Team ${E(t.team_no)}</b> ${cf ? `<span class="badge ok">Confirmed: ${cf.outcome === "none" ? "no children remain missed" : cf.child_count + " still missed"}</span>` : '<span class="badge attention">Not confirmed yet</span>'}
     <div class="table-wrap"><table><thead><tr><th>Child</th><th>Father</th><th>Age (mo)</th><th>Address / house</th><th>Origin</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(x => `<tr><td>${E(x.child_name)}</td><td>${E(x.father_name || "—")}</td><td>${x.age_months ?? "—"}</td><td>${E(x.address || "—")}${x.house_no ? " · H" + x.house_no : ""}</td><td>${tag(x)}</td><td>${x.status === "missed" ? '<span class="badge attention">Still missed</span>' : '<span class="badge ok">Covered</span>'}</td><td>${x.status === "missed" ? `<button class="btn secondary" onclick="mcCovered('${x.id}')">Now covered</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">No missed children recorded for this team yet.</td></tr>'}</tbody></table></div>
     <details><summary>Add a newly missed child</summary><div class="form-grid" style="margin-top:.4rem">
-      <div><label>Child's name</label><input id="mn${t.team_no}"></div><div><label>Father's name</label><input id="mf${t.team_no}"></div><div><label>Age (months)</label><input type="number" min="0" id="ma${t.team_no}"></div><div><label for="mn${t.team_no}" for="mn${t.team_no}">Address</label><input id="mad${t.team_no}"></div><div><label for="mn${t.team_no}" for="mn${t.team_no}">House no.</label><input type="number" min="0" id="mh${t.team_no}"></div>
+      <div><label for="mn${t.team_no}">Child's name</label><input id="mn${t.team_no}"></div><div><label for="mf${t.team_no}">Father's name</label><input id="mf${t.team_no}"></div><div><label for="ma${t.team_no}">Age (months)</label><input type="number" min="0" id="ma${t.team_no}"></div><div><label for="mad${t.team_no}">Address</label><input id="mad${t.team_no}"></div><div><label for="mh${t.team_no}">House no.</label><input type="number" min="0" id="mh${t.team_no}"></div>
       <div style="align-self:end"><button class="btn" onclick="mcAdd(${Number(t.team_no)})">Add child</button></div></div></details>
     <div style="margin-top:.5rem">${open.length ? `<button class="btn" onclick="mcConfirm(${Number(t.team_no)}, false)">Confirm the ${open.length} still-missed child(ren)</button>` : `<input id="mnote${t.team_no}" placeholder="Note, e.g. all children covered" style="max-width:20rem"> <button class="btn" onclick="mcConfirm(${Number(t.team_no)}, true)">No children remain missed</button>`}</div></div>`;
 }

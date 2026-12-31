@@ -14,8 +14,8 @@
 
     <div class="topbar"><h1>2B form — UC report</h1></div>
     <p class="muted">The UC 2B form, built from the AICs' daily 2A reports.</p>    <div class="dl-panel noprint"><div class="dl-row">
-      <div><label>Day</label><select id="daySel" aria-label="Campaign day"></select></div>
-      <div><label>Catch-up day?</label><select id="cuSel" aria-label="Catch-up day"><option value="0">No</option><option value="1">Yes</option></select></div>
+      <div><label for="daySel">Day</label><select id="daySel" aria-label="Campaign day"></select></div>
+      <div><label for="cuSel">Catch-up day?</label><select id="cuSel" aria-label="Catch-up day"><option value="0">No</option><option value="1">Yes</option></select></div>
       <div style="flex:0 0 auto;display:flex;gap:6px"><button class="btn secondary" id="prevBtn"><i class="bi bi-eye"></i> Preview</button><button class="btn" id="pdfBtn"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button><button class="btn secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
     </div><div class="stat" style="margin-top:8px"><span class="dot"></span><span class="muted" id="live">Live</span><span class="newrep" id="newrep"></span></div></div>
     <div id="pdfMsg" class="muted" style="margin:.3rem 0"></div><div id="sheet"></div>

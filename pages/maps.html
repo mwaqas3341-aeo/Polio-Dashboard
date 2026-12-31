@@ -14,8 +14,8 @@
 
     <div class="topbar"><h1>Maps (print)</h1></div>
     <p class="muted">Print the map pictures already uploaded.</p>    <div class="bar">
-      <div><label>Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
-      <label for="aicSel" class="noprint" style="display:flex;gap:.3rem;align-items:center;"><input type="checkbox" id="allAics"> Print all Area Incharges</label>
+      <div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+      <label class="noprint" style="display:flex;gap:.3rem;align-items:center;" for="allAics"><input type="checkbox" id="allAics"> Print all Area Incharges</label>
       <button class="btn" onclick="window.print()">Print / Save as PDF</button>
     </div>
     <div id="out"></div>

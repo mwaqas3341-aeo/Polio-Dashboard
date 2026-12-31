@@ -25,19 +25,19 @@
       <h2>New campaign</h2>
       <form id="campaignForm">
         <div class="form-grid">
-          <div><label>Campaign name</label><input id="n_name" placeholder="NID February 2026" required></div>
-          <div><label>Type</label><select id="n_type"><option>NID</option><option>SNID</option></select></div>
-          <div><label for="n_name" for="n_name">Start date</label><input type="date" id="n_start" required></div>
-          <div><label for="n_name" for="n_name">End date</label><input type="date" id="n_end" required></div>
-          <div><label for="n_name" for="n_name">District</label><input id="n_district" value="Layyah" required></div>
-          <div><label for="n_type" for="n_type">Tehsil</label><input id="n_tehsil" value="Karor" required></div>
-          <div><label for="n_start" for="n_start">Union council</label><input id="n_uc" value="Fateh Pur Urban" required></div>
-          <div><label for="n_end" for="n_end">How many regular days?</label><input type="number" id="n_reg" min="1" max="7" value="3" required></div>
-          <div><label for="n_tehsil" for="n_tehsil">How many catch-up days?</label><input type="number" id="n_catch" min="0" max="5" value="2" required></div>
-          <div><label for="n_uc" for="n_uc">Catch-up starts on which day?</label><select id="n_cstart" aria-label="Start date"></select></div>
-          <div><label for="n_reg" for="n_reg">Will Blue and Red Vitamin A capsules be used in this campaign?</label><select id="n_vit" required aria-label="Vitamin A capsules"><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+          <div><label for="n_name">Campaign name</label><input id="n_name" placeholder="NID February 2026" required></div>
+          <div><label for="n_type">Type</label><select id="n_type"><option>NID</option><option>SNID</option></select></div>
+          <div><label for="n_start">Start date</label><input type="date" id="n_start" required></div>
+          <div><label for="n_end">End date</label><input type="date" id="n_end" required></div>
+          <div><label for="n_district">District</label><input id="n_district" value="Layyah" required></div>
+          <div><label for="n_tehsil">Tehsil</label><input id="n_tehsil" value="Karor" required></div>
+          <div><label for="n_uc">Union council</label><input id="n_uc" value="Fateh Pur Urban" required></div>
+          <div><label for="n_reg">How many regular days?</label><input type="number" id="n_reg" min="1" max="7" value="3" required></div>
+          <div><label for="n_catch">How many catch-up days?</label><input type="number" id="n_catch" min="0" max="5" value="2" required></div>
+          <div><label for="n_cstart">Catch-up starts on which day?</label><select id="n_cstart" aria-label="Start date"></select></div>
+          <div><label for="n_vit">Will Blue and Red Vitamin A capsules be used in this campaign?</label><select id="n_vit" required aria-label="Vitamin A capsules"><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select></div>
         </div>
-        <p class="muted">Create, edit and close campaigns.</p>        <label for="n_copy" style="display:flex;gap:.5rem;align-items:flex-start;margin:.4rem 0"><input type="checkbox" id="n_copy" checked style="width:auto;margin-top:.25rem"> <span>Copy the plan data of the previous campaign of this union council (questionnaire answers, school and MMP lists, operational plans as drafts, maps, AIC figures). Nothing has to be typed again; the Area Incharges only review and re-submit.</span></label>
+        <p class="muted">Create, edit and close campaigns.</p>        <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.4rem 0" for="n_copy"><input type="checkbox" id="n_copy" checked style="width:auto;margin-top:.25rem"> <span>Copy the plan data of the previous campaign of this union council (questionnaire answers, school and MMP lists, operational plans as drafts, maps, AIC figures). Nothing has to be typed again; the Area Incharges only review and re-submit.</span></label>
                 <div class="error-text" id="newErr" style="display:none;"></div>
         <button class="btn" type="submit">Create campaign</button>
         <button class="btn ghost" type="button" onclick="document.getElementById('newCard').style.display='none'">Cancel</button>
@@ -48,23 +48,23 @@
       <div class="card">
         <h2 id="dTitle">Campaign</h2>
         <div class="form-grid">
-          <div><label>Campaign name</label><input id="e_name"></div>
-          <div><label>Type</label><select id="e_type" aria-label="Campaign type"><option>NID</option><option>SNID</option></select></div>
-          <div><label for="e_name" for="e_name">Status</label><select id="e_status"><option value="planning">Planning</option><option value="active">Active</option><option value="catchup">Catch-up</option><option value="completed">Completed (awaiting Missed Children)</option><option value="closed">Closed</option></select></div>
-          <div><label for="e_status" for="e_status">Start date</label><input type="date" id="e_start"></div>
-          <div><label for="e_status" for="e_status">End date</label><input type="date" id="e_end"></div>
-          <div><label for="e_start" for="e_start">Campaign year</label><input id="e_year" disabled></div>
-          <div><label for="e_start" for="e_start">Regular days</label><input type="number" id="e_days" min="1" max="7"></div>
-          <div><label for="e_start" for="e_start">Catch-up days</label><input type="number" id="e_catch" min="0" max="5"></div>
-          <div><label for="e_end" for="e_end">Catch-up starts on day</label><select id="e_cstart"></select></div>
-          <div><label for="e_year" for="e_year">Blue and Red Vitamin A capsules used?</label><select id="e_vit" aria-label="Vitamin A capsules"><option value="">Not answered</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+          <div><label for="e_name">Campaign name</label><input id="e_name"></div>
+          <div><label for="e_type">Type</label><select id="e_type" aria-label="Campaign type"><option>NID</option><option>SNID</option></select></div>
+          <div><label for="e_status">Status</label><select id="e_status"><option value="planning">Planning</option><option value="active">Active</option><option value="catchup">Catch-up</option><option value="completed">Completed (awaiting Missed Children)</option><option value="closed">Closed</option></select></div>
+          <div><label for="e_start">Start date</label><input type="date" id="e_start"></div>
+          <div><label for="e_end">End date</label><input type="date" id="e_end"></div>
+          <div><label for="e_year">Campaign year</label><input id="e_year" disabled></div>
+          <div><label for="e_days">Regular days</label><input type="number" id="e_days" min="1" max="7"></div>
+          <div><label for="e_catch">Catch-up days</label><input type="number" id="e_catch" min="0" max="5"></div>
+          <div><label for="e_cstart">Catch-up starts on day</label><select id="e_cstart"></select></div>
+          <div><label for="e_vit">Blue and Red Vitamin A capsules used?</label><select id="e_vit" aria-label="Vitamin A capsules"><option value="">Not answered</option><option value="yes">Yes</option><option value="no">No</option></select></div>
         </div>
-        <label for="e_cstart" style="margin-top:.8rem;">Campaign days (regular days from the dates, then catch-up days)</label>
+        <label style="margin-top:.8rem;">Campaign days (regular days from the dates, then catch-up days)</label>
         <div class="daychips" id="dayChips"></div>
         <div class="error-text" id="editErr" style="display:none;"></div>
         <button class="btn" id="saveCamp" style="margin-top:.6rem;">Save changes</button>
         <div style="margin-top:1rem;border-top:1px solid #dfe5ea;padding-top:.8rem"><h3 style="margin:.1rem 0">Copy plan data from another campaign</h3>
-                    <div class="form-grid"><div><label>Copy from</label><select id="c_from" aria-label="Copy plan data from"></select></div><div style="align-self:end"><button class="btn secondary" id="copyBtn" type="button">Copy plan data</button></div></div><div id="copyMsg" class="muted" style="white-space:pre-line;margin-top:.4rem"></div></div>
+                    <div class="form-grid"><div><label for="c_from">Copy from</label><select id="c_from" aria-label="Copy plan data from"></select></div><div style="align-self:end"><button class="btn secondary" id="copyBtn" type="button">Copy plan data</button></div></div><div id="copyMsg" class="muted" style="white-space:pre-line;margin-top:.4rem"></div></div>
               </div>
 
       <div class="card">

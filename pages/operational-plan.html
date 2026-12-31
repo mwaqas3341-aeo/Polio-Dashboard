@@ -15,7 +15,7 @@
     <div class="topbar"><h1>Operational Plan — Mobile Teams</h1></div>
     <div class="card">
       <div class="form-grid">
-        <div><label>Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+        <div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
       </div>
       <div class="crumb" id="crumb"></div>
       <div id="mcStatus" style="margin-top:.3rem;"></div>
@@ -24,7 +24,7 @@
     <div id="teams"></div>
 
     <div class="card"><h2>Reports (Excel)</h2>
-      <p class="muted">Each team's day plan, saved by the Area Incharge.</p>      <label class="muted" id="allWrap" style="display:none;"><input type="checkbox" id="allAics"> All Area Incharges of this union council</label><br>
+      <p class="muted">Each team's day plan, saved by the Area Incharge.</p>      <label class="muted" id="allWrap" style="display:none;" for="allAics"><input type="checkbox" id="allAics"> All Area Incharges of this union council</label><br>
       <button class="btn small" onclick="exportReport('plan')">Operational Plan</button>
       <button class="btn small" onclick="exportReport('mmp')">MMP Coverage Plan</button>
       <button class="btn small" onclick="exportReport('school')">School List</button>
@@ -190,15 +190,15 @@ function tabPlan() {
   const p = ed.plan || {}, ro = locked() ? "disabled" : "";
   $("pBody").innerHTML = `${ed.plan?.status === "submitted" ? `<p><span class="tag ok">Submitted ${new Date(ed.plan.submitted_at).toLocaleString("en-GB")}</span> ${MANAGER() ? "" : "— read only. Ask your UCMO to reopen it for corrections."}</p>` : ""}
     <div class="grid3">
-      <div><label>Village / area name <span class="urdu">گاوں / علاقہ کا نام</span></label><input id="f_village" value="${esc(p.village_area || "")}" ${ro}></div>
-      <div><label for="f_village" for="f_village">Community vaccination place <span class="urdu">کمیونیٹی ویکسینیشن کی جگہ</span></label><input id="f_place" value="${esc(p.community_vaccination_place || "")}" ${ro}></div>
-      <div><label for="f_village" for="f_village">Group G1 / G2 / G3</label><select id="f_group" ${ro}><option value="">—</option>${GROUPS.map(g => `<option ${p.team_group === g ? "selected" : ""}>${g}</option>`).join("")}</select></div>
-      <div><label for="f_place" for="f_place">Team working order (as per map) <span class="urdu">ٹیم کے کام کرنے کی ترتیب: نقشہ کے حساب سے</span></label><input id="f_order" value="${esc(p.working_order || "")}" ${ro}></div>
-      <div><label for="f_order" for="f_order">Name of Head of 1st Family <span class="urdu">پہلے گھر کے سربراہ کا نام</span></label><input id="f_first" value="${esc(p.head_first_family || "")}" ${ro}></div>
-      <div><label for="f_order" for="f_order">Name of Head of Last Family <span class="urdu">آخری گھر کے سربراہ کا نام</span></label><input id="f_last" value="${esc(p.head_last_family || "")}" ${ro}></div>
-      <div><label for="f_first" for="f_first">Total households <span class="urdu">کل گھرانے</span></label><input type="number" min="0" id="f_hh" value="${p.total_households ?? ""}" ${ro}></div>
-      <div><label for="f_last" for="f_last">Children in households, 1–5 years <span class="urdu">گھروں کے بچے: 1 تا 5 سال</span></label><input type="number" min="0" id="f_c15" value="${p.children_households_1_5 ?? ""}" ${ro}></div>
-      <div><label for="f_hh" for="f_hh">Children under 1 year <span class="urdu">1 سال سے کم</span></label><input type="number" min="0" id="f_u1" value="${p.children_under_1 ?? ""}" ${ro}></div></div>
+      <div><label for="f_village">Village / area name <span class="urdu">گاوں / علاقہ کا نام</span></label><input id="f_village" value="${esc(p.village_area || "")}" ${ro}></div>
+      <div><label for="f_place">Community vaccination place <span class="urdu">کمیونیٹی ویکسینیشن کی جگہ</span></label><input id="f_place" value="${esc(p.community_vaccination_place || "")}" ${ro}></div>
+      <div><label for="f_group">Group G1 / G2 / G3</label><select id="f_group" ${ro}><option value="">—</option>${GROUPS.map(g => `<option ${p.team_group === g ? "selected" : ""}>${g}</option>`).join("")}</select></div>
+      <div><label for="f_order">Team working order (as per map) <span class="urdu">ٹیم کے کام کرنے کی ترتیب: نقشہ کے حساب سے</span></label><input id="f_order" value="${esc(p.working_order || "")}" ${ro}></div>
+      <div><label for="f_first">Name of Head of 1st Family <span class="urdu">پہلے گھر کے سربراہ کا نام</span></label><input id="f_first" value="${esc(p.head_first_family || "")}" ${ro}></div>
+      <div><label for="f_last">Name of Head of Last Family <span class="urdu">آخری گھر کے سربراہ کا نام</span></label><input id="f_last" value="${esc(p.head_last_family || "")}" ${ro}></div>
+      <div><label for="f_hh">Total households <span class="urdu">کل گھرانے</span></label><input type="number" min="0" id="f_hh" value="${p.total_households ?? ""}" ${ro}></div>
+      <div><label for="f_c15">Children in households, 1–5 years <span class="urdu">گھروں کے بچے: 1 تا 5 سال</span></label><input type="number" min="0" id="f_c15" value="${p.children_households_1_5 ?? ""}" ${ro}></div>
+      <div><label for="f_u1">Children under 1 year <span class="urdu">1 سال سے کم</span></label><input type="number" min="0" id="f_u1" value="${p.children_under_1 ?? ""}" ${ro}></div></div>
     ${totalsHtml()}
         <div class="error-text" id="pErr" style="display:none;white-space:pre-line;"></div>
     <div style="margin-top:.8rem;">${ro ? "" : `<button class="btn" onclick="savePlan()">Save</button> <button class="btn" style="background:#14633f;" onclick="submitPlan()">Submit plan</button>`}
@@ -234,10 +234,10 @@ function tabMmp() {
     ${ed.mmp.map((m, i) => { const c = m.mmp_contacts; return `<tr><td>${i + 1}</td><td>${esc(c.location)}</td><td>${esc(c.full_name)}</td><td>${esc(c.cnic)}</td><td>${esc(c.phone)}</td><td>${m.house_count}</td><td>${m.child_count}</td><td>${esc(c.area_of_origin)}</td><td>${ro ? "" : `<button class="btn small ghost" onclick="delMmp('${m.id}')">Remove</button>`}</td></tr>`; }).join("") || `<tr><td colspan="9" class="muted">No MMP entries for this team and day.</td></tr>`}
     <tr><td></td><td colspan="4"><b>Total</b></td><td><b>${ed.mmp.reduce((n, m) => n + m.house_count, 0)}</b></td><td><b>${ed.mmp.reduce((n, m) => n + m.child_count, 0)}</b></td><td colspan="2"></td></tr></tbody></table>
     ${ro ? "" : `<div class="sect" style="margin-top:.8rem;"><b>Add an MMP entry</b><div class="grid3">
-      <div><label>Location</label><input id="m_loc"></div><div><label>Name (community elder)</label><input id="m_name"></div>
-      <div><label>CNIC</label><input id="m_cnic" placeholder="XXXXX-XXXXXXX-X" maxlength="15"></div><div><label for="m_loc" for="m_loc">Phone no.</label><input id="m_phone" placeholder="03XX-XXXXXXX" maxlength="12"></div>
-      <div><label for="m_loc" for="m_loc">Total houses</label><input type="number" min="0" id="m_house" value="0"></div><div><label for="m_loc" for="m_loc">No. of children</label><input type="number" min="0" id="m_kids" value="0"></div>
-      <div><label for="m_cnic" for="m_cnic">Area of origin</label><input id="m_origin"></div></div>
+      <div><label for="m_loc">Location</label><input id="m_loc"></div><div><label for="m_name">Name (community elder)</label><input id="m_name"></div>
+      <div><label for="m_cnic">CNIC</label><input id="m_cnic" placeholder="XXXXX-XXXXXXX-X" maxlength="15"></div><div><label for="m_phone">Phone no.</label><input id="m_phone" placeholder="03XX-XXXXXXX" maxlength="12"></div>
+      <div><label for="m_house">Total houses</label><input type="number" min="0" id="m_house" value="0"></div><div><label for="m_kids">No. of children</label><input type="number" min="0" id="m_kids" value="0"></div>
+      <div><label for="m_origin">Area of origin</label><input id="m_origin"></div></div>
       <div class="error-text" id="mErr" style="display:none;"></div><button class="btn small" style="margin-top:.6rem;" onclick="addMmp()">Add to MMP list</button></div>`}`;
   if (!ro) { $("m_cnic").oninput = (e) => e.target.value = Validate.formatCnic(e.target.value); $("m_phone").oninput = (e) => e.target.value = Validate.formatMobile(e.target.value); }
 }
@@ -264,8 +264,8 @@ async function tabSchool() {
     ${ed.schools.map((s, i) => `<tr id="sr_${s.id}"><td>${i + 1}</td><td>${ed.t.team_no}</td><td>${ed.day}</td><td>${esc(s.schools.name)}</td><td>${esc(s.schools.head_teacher_name)}</td><td>${esc(s.schools.head_teacher_phone)}</td><td>${s.target_children}</td><td style="white-space:nowrap;">${ro ? "" : `<button class="btn small ghost" onclick="editSchool('${s.id}')">Edit</button> <button class="btn small ghost" onclick="delSchool('${s.id}')">Remove</button>`}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">No schools yet.</td></tr>`}
     <tr><td colspan="6"><b>Total school children</b></td><td><b>${ed.schools.reduce((n, s) => n + s.target_children, 0)}</b></td><td></td></tr></tbody></table>
     ${ro ? "" : `<div class="sect" style="margin-top:.8rem;"><b>Add a school</b><datalist id="schoolDl">${(master || []).map(m => `<option value="${esc(m.name)}">`).join("")}</datalist><div class="grid3">
-      <div><label>Name of school</label><input id="s_name" list="schoolDl"></div><div><label>Head teacher name</label><input id="s_head"></div>
-      <div><label for="s_name" for="s_name">Head teacher cell</label><input id="s_phone" placeholder="03XX-XXXXXXX" maxlength="12"></div><div><label for="s_name" for="s_name">Total children less than 5 years</label><input type="number" min="0" id="s_kids" value="0"></div></div>
+      <div><label for="s_name">Name of school</label><input id="s_name" list="schoolDl"></div><div><label for="s_head">Head teacher name</label><input id="s_head"></div>
+      <div><label for="s_phone">Head teacher cell</label><input id="s_phone" placeholder="03XX-XXXXXXX" maxlength="12"></div><div><label for="s_kids">Total children less than 5 years</label><input type="number" min="0" id="s_kids" value="0"></div></div>
       <div class="error-text" id="sErr" style="display:none;"></div><button class="btn small" style="margin-top:.6rem;" onclick="addSchool()">Add school</button></div>`}`;
   if (!ro) { $("s_phone").oninput = (e) => e.target.value = Validate.formatMobile(e.target.value);
     $("s_name").onchange = () => { const m = window._schoolMaster.find(x => x.name.toLowerCase() === $("s_name").value.trim().toLowerCase()); if (m) { if (!$("s_head").value) $("s_head").value = m.head_teacher_name || ""; if (!$("s_phone").value) $("s_phone").value = m.head_teacher_phone || ""; } }; }
