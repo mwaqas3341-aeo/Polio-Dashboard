@@ -60,6 +60,7 @@ const UI = (() => {
     return new Promise((resolve) => {
       const d = document.createElement("dialog");
       d.className = "ds-" + kind;
+      d.setAttribute("aria-label", title || (kind === "drawer" ? "Drawer" : "Dialog"));
       d.innerHTML = `<div class="ds-dialog-head"><h2>${esc(title)}</h2>
           ${dismissible ? `<button type="button" class="ds-btn ds-btn--ghost ds-btn--icon" data-x aria-label="Close"><i class="bi bi-x-lg"></i></button>` : ""}
         </div>
