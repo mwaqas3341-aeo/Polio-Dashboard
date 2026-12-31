@@ -240,3 +240,14 @@ test("K.table supports sortable columns", () => {
   const users = ["dashboard.html", "pages/schools.html", "pages/mmp.html", "pages/households.html", "pages/missed-children.html"];
   for (const f of users) assert.ok(/sortable:\s*true/.test(read(f)), `${f} should mark at least one column sortable`);
 });
+
+test("a saved daily report refreshes the 2A of that Area Incharge (no separate step needed)", () => {
+  const src = read("pages/reporting.html");
+  const saveFn = src.slice(src.indexOf("async function save()"), src.indexOf("async function sync2A"));
+  assert.ok(/sync2A\(/.test(saveFn), "save() must call sync2A() so the 2A is regenerated from the saved rows");
+  assert.ok(/FS\.markPrepared\(/.test(src.slice(src.indexOf("async function sync2A"))),
+    "sync2A() must mark the 2A prepared when every team has reported");
+  assert.ok(/prepared_forms"\)\.delete\(\)/.test(src), "an incomplete day must drop its prepared mark");
+  assert.ok(/draw\(\);/.test(src.slice(src.indexOf("async function sync2A"), src.indexOf("/* ---- final campaign day"))),
+    "sync2A() must redraw the 2A sheet");
+});

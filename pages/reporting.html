@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Reporting — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231c">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231c"><link rel="stylesheet" href="../assets/css/forms.css?v=20261231c">
-  <link rel="stylesheet" href="../assets/css/pages/reporting.css?v=20261231c"></head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231d">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231d"><link rel="stylesheet" href="../assets/css/forms.css?v=20261231d">
+  <link rel="stylesheet" href="../assets/css/pages/reporting.css?v=20261231d"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -69,10 +69,10 @@
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261231c"></script><script src="../assets/js/supabaseClient.js?v=20261231c"></script><script src="../assets/js/nav.js?v=20261231c"></script>
-  <script src="../assets/js/ui.js?v=20261231c"></script>
-  <script src="../assets/js/kit.js?v=20261231c"></script>
-  <script src="../assets/js/context.js?v=20261231c"></script><script src="../assets/js/forms.js?v=20261231c"></script><script src="../assets/js/pdfx.js?v=20261231c"></script>
+<script src="../assets/js/config.js?v=20261231d"></script><script src="../assets/js/supabaseClient.js?v=20261231d"></script><script src="../assets/js/nav.js?v=20261231d"></script>
+  <script src="../assets/js/ui.js?v=20261231d"></script>
+  <script src="../assets/js/kit.js?v=20261231d"></script>
+  <script src="../assets/js/context.js?v=20261231d"></script><script src="../assets/js/forms.js?v=20261231d"></script><script src="../assets/js/pdfx.js?v=20261231d"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = FS.esc;
 let B = null, me = null, uid = null, draft = {};
@@ -159,10 +159,39 @@ async function save() {
   if (!rows.length) { $("msg").innerHTML = `<span class="error-text">Nothing to save — enter figures for at least one team.</span>`; $("saveBtn").disabled = false; return; }
   const { data, error } = await supabaseClient.from("daily_reports").upsert(rows, { onConflict: "campaign_id,team_no,campaign_day,is_catchup" }).select();
   if (error) $("msg").innerHTML = `<span class="error-text">Could not save: ${E(error.message)}</span>`;
-  else { (data || []).forEach(n => { const i = B.reports.findIndex(x => String(x.team_no) === String(n.team_no) && x.campaign_day === n.campaign_day && !!x.is_catchup === !!n.is_catchup); if (i >= 0) B.reports[i] = n; else B.reports.push(n); }); draft = {}; draw(); const miss = FS.missingReports(B, a, day, catchup);
-    if (miss.length) $("msg").innerHTML = `<span class="saved">Saved ✓ — the UCMO's 2B is updated.</span> <span class="error-text">The 2A form is not prepared yet: no report for team(s) ${E(miss.map(t => t.team_no).join(", "))}. Enter them, then press “Prepare &amp; download 2A”.</span>`;
-    else { $("msg").innerHTML = `<span class="saved">Saved ✓ — the UCMO's 2B is updated. Preparing the 2A form…</span>`; await prepare(true); } }
+  else { (data || []).forEach(n => { const i = B.reports.findIndex(x => String(x.team_no) === String(n.team_no) && x.campaign_day === n.campaign_day && !!x.is_catchup === !!n.is_catchup); if (i >= 0) B.reports[i] = n; else B.reports.push(n); });
+    draft = {}; draw();
+    // Every save refreshes the 2A: it is always generated from the saved daily reports, so it must
+    // never lag behind them. The "prepared" mark is kept only while every team has reported.
+    const miss = FS.missingReports(B, a, day, catchup);
+    await sync2A(a, day, catchup, miss);
+  }
   $("saveBtn").disabled = false;
+}
+
+/* Keep the 2A of this Area Incharge in step with his daily reports after every save.
+   - every team reported -> the day's 2A is prepared (upsert prepared_forms) and the sheet is redrawn
+   - a team is still missing -> the mark is removed (the 2A for that day must not read "prepared")
+   - either way the 2A sheet on the page is redrawn from the rows just saved. */
+async function sync2A(a, day, catchup, miss) {
+  const label = E(FS.dayLabel(B, day, catchup));
+  let notice;
+  if (!miss.length) {
+    const r = await FS.markPrepared(B, a, day, catchup);
+    notice = r.error
+      ? `<span class="saved">Saved ✓ — the UCMO's 2B is updated.</span> <span class="error-text">The 2A was redrawn but could not be marked prepared: ${E(r.error.message)}</span>`
+      : `<span class="saved">Saved ✓ — the 2A for ${label} is updated and prepared, and the UCMO's 2B is updated.</span>`;
+  } else {
+    // the day is no longer complete: take the "prepared" mark away so nobody prints a 2A full of zeros
+    try { await supabaseClient.from("prepared_forms").delete()
+      .eq("campaign_id", B.campaign.id).eq("aic_staff_id", a.id).eq("form_type", "2a")
+      .eq("campaign_day", day).eq("is_catchup", !!catchup); } catch (e) {}
+    // the 2A for the day is still redrawn, from what is saved (the missing teams show 0)
+    notice = `<span class="saved">Saved ✓ — the 2A for ${label} is updated from the saved reports, and the UCMO's 2B is updated.</span>`
+      + ` <span class="error-text">Still missing a report from team(s) ${E(miss.map(t => t.team_no).join(", "))} — the 2A stays marked “not prepared” until they are entered.</span>`;
+  }
+  draw();                      // redraws the 2A sheet (#full) from the reports just saved
+  $("msg").innerHTML = notice; // drawGrid() rewrites #msg, so the confirmation is placed last
 }
 
 /* ---- final campaign day: each team confirms the children who are STILL MISSED (existing missed_children register; nothing is silently left out) ---- */
@@ -206,7 +235,9 @@ async function prepare(afterSave) {
   if (miss.length) { $("msg").innerHTML = `<span class="error-text">Cannot prepare the 2A for ${E(FS.dayLabel(B, day, catchup))}: no saved report for team(s) ${E(miss.map(t => t.team_no).join(", "))}. Enter and save them first.</span>`; return; }
   if (isFinalDay()) { await loadMC(); const open = FS.teamsOf(B, a.id).filter(t => !MC.conf[t.team_no]); if (open.length) { $("msg").innerHTML = `<span class="error-text">Final day: confirm the still-missed children for team(s) ${E(open.map(t => t.team_no).join(", "))} (or confirm that none remain) before preparing the 2A.</span>`; return; } }
   const r = await FS.markPrepared(B, a, day, catchup); if (r.error) { $("msg").innerHTML = `<span class="error-text">Could not record the prepared form: ${E(r.error.message)}</span>`; return; }
-  await pdf("day"); loadPrepared(); }
+  if (!afterSave) await pdf("day");      // an automatic refresh after Save must not start a download
+  loadPrepared(); draw();
+}
 async function loadPrepared() {
   const a = curAic(), el = $("prepList"); if (!a || !el) return;
   const { data, error } = await supabaseClient.from("prepared_forms").select("campaign_day, is_catchup, prepared_at, teams_reported, teams_total").eq("campaign_id", B.campaign.id).eq("aic_staff_id", a.id).order("is_catchup").order("campaign_day");
