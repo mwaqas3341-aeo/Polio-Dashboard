@@ -655,6 +655,28 @@ a.locked { opacity: .55; }
 .ds-table th .ds-th-sort:hover { color: var(--c-accent); }
 @media print { .ds-table th .ds-th-sort { display: inline; } }
 
+/* ---- rail flyout: the sub-pages of a group, opened from the icon rail ---- */
+.ds-flyout {
+  position: fixed; z-index: 120; min-width: 208px; max-width: min(280px, calc(100vw - 96px));
+  padding: var(--sp-2); background: var(--c-surface); border: 1px solid var(--c-line);
+  border-radius: var(--r-md); box-shadow: var(--shadow-2);
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: min(70vh, 520px); overflow-y: auto;
+}
+.ds-flyout__title {
+  padding: 6px 10px 8px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--c-text-3);
+}
+.ds-flyout a {
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px; min-height: 44px;
+  border-radius: var(--r-sm); color: var(--c-text); font-size: .875rem; font-weight: 500;
+}
+.ds-flyout a:hover, .ds-flyout a:focus-visible { background: var(--c-surface-2); text-decoration: none; }
+.ds-flyout a.is-active { background: var(--c-accent-weak); color: var(--c-accent); font-weight: 600; }
+.ds-flyout a i { font-size: 1rem; color: var(--c-text-3); width: 20px; text-align: center; flex: 0 0 20px; }
+.ds-flyout a.is-active i { color: var(--c-accent); }
+.ds-flyout a.is-locked { opacity: .55; }
+
 /* ---- responsive: sidebar -> icon rail -> bottom bar ---- */
 @media (max-width: 1024px) {
   .ds-side { flex-basis: var(--rail-w); width: var(--rail-w); }

@@ -259,9 +259,17 @@ test("the desktop sidebar controls stay usable at every width", () => {
   const railMq = css.slice(css.indexOf("@media (max-width: 1024px)"));
   assert.ok(/\.ds-rail-btn\s*\{\s*display:\s*none;/.test(railMq.slice(0, railMq.indexOf("@media (max-width: 720px)"))),
     "the collapse button should be hidden at rail width (<=1024px)");
-  // the rail has no sub-lists, so a group click there must navigate to its first page
-  assert.ok(/is-rail[\s\S]{0,220}first\.getAttribute\("href"\)/.test(nav),
-    "clicking a nav group in rail mode must open its first page instead of silently expanding nothing");
+  // The rail has no room for an inline sub-list: a group click must open a flyout with that
+  // group's pages. It used to toggle `hidden` on a sub-list CSS had already hidden, so on a
+  // tablet or a phone in Chrome "Desktop site" (~980px) tapping a group did nothing at all.
+  assert.ok(/isRailNow = \(\) => mount\.classList\.contains\("is-rail"\)[\s\S]{0,160}max-width: 1024px/.test(nav),
+    "rail mode must cover the <=1024px band as well as the user-collapsed rail");
+  assert.ok(/function openFlyout|const openFlyout/.test(nav),
+    "clicking a nav group in rail mode must open a flyout listing the group's pages");
+  assert.ok(/if \(isRailNow\(\)\) \{ e\.stopPropagation\(\); openFlyout\(btn\); return; \}/.test(nav),
+    "the rail click handler must open the flyout");
+  assert.ok(/\.ds-flyout\s*\{/.test(css), "app.css must style the rail flyout");
+  assert.ok(/\.ds-flyout a \{[^}]*min-height: 44px/.test(css), "flyout links must keep a 44px touch target");
   // every CSS custom property used must be defined
   const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]));
   const missing = [...new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map(m => m[1]))].filter(v => !defined.has(v));
@@ -382,4 +390,28 @@ test("the context bar tells the pages when it auto-picks a campaign", () => {
   assert.ok(/autoPicked/.test(bar), "buildBar() must remember that it auto-picked a campaign");
   assert.ok(/listeners\.forEach/.test(bar), "buildBar() must notify PDC.onChange() listeners after auto-picking");
   assert.ok(/pushUrl\(\)/.test(bar), "the auto-picked campaign must be written to the URL too");
+});
+
+test("creating a campaign for a union council outside the user's scope explains itself", () => {
+  // campaigns_insert's policy requires uc_id in user_scope_uc_ids(). ensureUnionCouncil()
+  // creates a district/tehsil/UC row when the name is new, so a UCMO or AIC typing a new UC
+  // name got a stray UC row and then a raw "violates row-level security policy" error.
+  const page = read("pages/campaigns.html");
+  const crud = read("assets/js/crud.js");
+  assert.ok(/async function myScopeUcIds/.test(crud), "crud.js must expose myScopeUcIds()");
+  assert.ok(/async function findUnionCouncil/.test(crud), "crud.js must expose findUnionCouncil()");
+  assert.ok(/rpc\("user_scope_uc_ids"\)/.test(crud), "myScopeUcIds() must read user_scope_uc_ids");
+  const submit = page.slice(page.indexOf('addEventListener("submit"'), page.indexOf("saveVitAnswer(data.id"));
+  assert.ok(/findUnionCouncil\(/.test(submit), "the campaign form must look the UC up before writing");
+  assert.ok(/is not one of your union councils/.test(submit), "it must say plainly that the UC is not theirs");
+  assert.ok(/row-level security/i.test(submit), "a raw RLS error on the insert must be translated too");
+});
+
+test("audit_trigger_fn() works on the tables that have no id column", () => {
+  // 0046 added the audit trigger to banks (keyed on `code`) and uc_plans (keyed on `uc_id`),
+  // but the function read new.id — so every write to those two tables failed with
+  // 'record "new" has no field "id"'. 0049 fixes it by reading the key out of the row's JSON.
+  const mig = fs.readFileSync(path.join(ROOT, "supabase/migrations/0049_audit_trigger_tables_without_id.sql"), "utf8");
+  assert.ok(/to_jsonb\(new\) ->> 'id'/.test(mig), "the fix must read id from the row's JSON, not new.id directly");
+  assert.ok(!/values \(actor, 'insert', tg_table_name, new\.id/.test(mig), "it must not reference new.id directly");
 });
