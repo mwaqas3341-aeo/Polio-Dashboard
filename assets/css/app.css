@@ -129,6 +129,9 @@ p { margin: 0 0 var(--sp-3); }
 .ds-nav a.is-active { background: var(--c-accent-weak); color: var(--c-accent); font-weight: 600; }
 .ds-nav a.is-active i { color: var(--c-accent); }
 .ds-nav a.is-locked { opacity: .55; }
+/* a collapsed group still shows which section the current page is inside */
+.ds-nav .ds-navbtn.is-current { color: var(--c-accent); font-weight: 600; }
+.ds-nav .ds-navbtn.is-current i { color: var(--c-accent); }
 .ds-nav .ds-count { margin-left: auto; font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-3); font-variant-numeric: tabular-nums; }
 .ds-nav .ds-sub { margin: 2px 0 6px 30px; border-left: 1px solid var(--c-line); padding-left: var(--sp-3); }
 .ds-nav .ds-sub a { font-size: .8125rem; padding: 6px 8px; }
@@ -166,11 +169,15 @@ p { margin: 0 0 var(--sp-3); }
 .ds-side.is-rail .ds-nav .ds-sub, .ds-side.is-rail .ds-nav .ds-count,
 .ds-side.is-rail .ds-side-camp, .ds-side.is-rail .ds-user-txt, .ds-side.is-rail .ds-signout { display: none; }
 .ds-side.is-rail .ds-brand, .ds-side.is-rail .ds-side-foot { justify-content: center; padding-left: 0; padding-right: 0; }
+/* in the rail the top row is just the expand control (the logo link is still one click away on Dashboard) */
+.ds-side.is-rail .ds-brand-row { justify-content: center; padding: var(--sp-2) 0; }
+.ds-side.is-rail .ds-brand-row .ds-brand { display: none; }
+.ds-side.is-rail .ds-rail-btn { margin: 0; }
+.ds-side.is-rail .ds-side-camp { display: none; }
 .ds-side.is-rail .ds-nav { padding: var(--sp-3) 8px; }
 .ds-side.is-rail .ds-nav a, .ds-side.is-rail .ds-nav button.ds-navbtn { justify-content: center; padding: 10px 0; }
 .ds-side.is-rail .ds-nav a i, .ds-side.is-rail .ds-nav button.ds-navbtn i { flex: 0 0 auto; width: auto; }
 .ds-side.is-rail .ds-nav a i:last-child, .ds-side.is-rail .ds-nav button.ds-navbtn i:last-child { display: none; }
-.ds-side.is-rail .ds-rail-btn { margin: 0 auto; }
 .ds-signout {
   margin-left: auto; flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center;
   border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--c-text-3); cursor: pointer;

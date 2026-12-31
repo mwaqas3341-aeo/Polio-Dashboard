@@ -698,7 +698,13 @@ collapsible sidebar and the context bar at 1024px+:
   out of the 232px sidebar, and the skip link is `position: fixed` so it is visible when the
   page is scrolled.
 
-Tests: 44 pass / 0 fail (two new desktop regression checks). Asset query `?v=20261231e`.
+- **Collapsed groups lost their location.** Collapsing the sidebar showed no hint of which
+  section the open page sat in. The group that contains the current page now gets
+  `.is-current` (navy-blue text/icon) on its button, so the rail still says where you are.
+- **The rail's top row** is now just the expand control: the logo/lockup link and the campaign
+  chip are hidden below 1024px, so the 64px column is a clean stack of icons.
+
+Tests: 44 pass / 0 fail (two new desktop regression checks). Asset query `?v=20261231f`.
 
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
