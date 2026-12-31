@@ -283,6 +283,17 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-
 }
 .ds-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--c-text-2); cursor: pointer; }
 
+/* ---- two-step form ---- */
+.ds-steps { display: flex; gap: var(--sp-2); margin: 0 0 var(--sp-4); flex-wrap: wrap; }
+.ds-steps .ds-step { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--c-text-3); }
+.ds-steps .ds-step-n { width: 20px; height: 20px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--c-surface-2); font-size: 11px; font-weight: 700; }
+.ds-steps .ds-step.is-current { color: var(--c-accent); font-weight: 600; }
+.ds-steps .ds-step.is-current .ds-step-n { background: var(--c-accent); color: #fff; }
+.ds-steps .ds-step.is-done { color: var(--c-ok); }
+.ds-steps .ds-step.is-done .ds-step-n { background: var(--c-ok-bg); }
+.ds-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.ds-fieldset[hidden] { display: none; }
+
 /* ---- audit-log diff ---- */
 .ds-diff { margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-2); border-radius: var(--r-sm); font-size: var(--fs-xs); line-height: 1.5; word-break: break-word; }
 .ds-diff[hidden] { display: none; }

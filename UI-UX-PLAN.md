@@ -581,6 +581,7 @@ These are the places where I cannot pick for you; everything else in the plan is
 - `fixed-transit-plan.html`, `team-targets.html`, `reporting-history.html`: pagehead + `ds-card` + `ds-btn`.
 - `index.html` (login): one card — CNIC/e-mail with a format hint, password, Sign in; the district line and the "forgot password" answer moved to helper lines under the form.
 - `pages/change-password.html`: "Step 2 of 2" subtitle, an 8-character strength hint and a **Show passwords** toggle.
+- `setup-profile.html`: two steps (**Your name** → **Where you work**) with a `.ds-steps` indicator; district → tehsil → union council are now **cascading selects** (the district/tehsil names come from the selects and `ensureGeographyIds` still finds-or-creates the row; the UC stays a typed name with a datalist of that tehsil's UCs).
 - `tests/ui.test.js` still passes (33 checks); all 25 pages boot.
 
 ### Not done / deliberately out of scope

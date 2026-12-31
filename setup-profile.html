@@ -11,26 +11,42 @@
     <div class="login-card" style="max-width: 460px;">
       <h1>Set up your profile</h1>
       <p class="subtitle">One-time step — this decides what you can see and edit.</p>
-      <form id="profileForm">
-        <label for="full_name">Full name</label>
-        <input id="full_name" required>
 
-        <label style="margin-top:0.75rem;" for="role">Role</label>
-        <select id="role" aria-label="Role">
-          <option value="aic">Area Incharge (AIC) — own UC only</option>
-          <option value="encoder">Encoder — data entry in own UC</option>
-          <option value="viewer">Viewer — read-only in own UC</option>
-        </select>
+      <div class="ds-steps" id="stepBar">
+        <span class="ds-step is-current" data-step="1"><span class="ds-step-n">1</span> Your name</span>
+        <span class="ds-step" data-step="2"><span class="ds-step-n">2</span> Where you work</span>
+      </div>
 
-        <label style="margin-top:0.75rem;" for="district">District</label>
-        <input id="district" value="Layyah" required>
-        <label style="margin-top:0.75rem;" for="tehsil">Tehsil</label>
-        <input id="tehsil" value="Karor" required>
-        <label style="margin-top:0.75rem;" for="uc">Union council</label>
-        <input id="uc" value="Fateh Pur Urban" required>
-        <p class="muted" style="margin-top:0.5rem;">District coordinator and Admin roles are assigned by an existing admin.</p>
+      <form id="profileForm" novalidate>
+        <fieldset class="ds-fieldset" id="step1">
+          <label for="full_name">Full name</label>
+          <input id="full_name" required autocomplete="name">
 
-        <button type="submit" class="btn">Save and continue</button>
+          <label style="margin-top:0.75rem;" for="role">Role</label>
+          <select id="role" aria-label="Role">
+            <option value="aic">Area Incharge (AIC) — own UC only</option>
+            <option value="encoder">Encoder — data entry in own UC</option>
+            <option value="viewer">Viewer — read-only in own UC</option>
+          </select>
+          <p class="ds-help">District coordinator and admin roles are assigned by an existing admin.</p>
+        </fieldset>
+
+        <fieldset class="ds-fieldset" id="step2" hidden>
+          <label for="district">District</label>
+          <select id="district" required aria-label="District"></select>
+
+          <label style="margin-top:0.75rem;" for="tehsil">Tehsil</label>
+          <select id="tehsil" required aria-label="Tehsil" disabled></select>
+
+          <label style="margin-top:0.75rem;" for="uc">Union council</label>
+          <input id="uc" required list="ucList" autocomplete="off">
+          <datalist id="ucList"></datalist>
+          <p class="ds-help" id="geoHint">Pick your district and tehsil first.</p>
+        </fieldset>
+
+        <button type="button" class="btn" id="nextBtn">Next</button>
+        <button type="submit" class="btn" id="saveBtn" hidden>Save and continue</button>
+        <button type="button" class="btn ghost" id="backBtn" hidden>Back</button>
         <div class="error-text" id="errorText"></div>
       </form>
     </div>
@@ -41,28 +57,87 @@
   <script src="assets/js/supabaseClient.js?v=20261101a"></script>
   <script src="assets/js/crud.js?v=20261101a"></script>
   <script>
+    const $ = (id) => document.getElementById(id);
+    let step = 1;
+
+    function showStep(n) {
+      step = n;
+      $("step1").hidden = n !== 1;
+      $("step2").hidden = n !== 2;
+      $("nextBtn").hidden = n !== 1;
+      $("saveBtn").hidden = n !== 2;
+      $("backBtn").hidden = n !== 2;
+      document.querySelectorAll("#stepBar .ds-step").forEach(el => {
+        const k = Number(el.dataset.step);
+        el.classList.toggle("is-current", k === n);
+        el.classList.toggle("is-done", k < n);
+      });
+      $("errorText").textContent = "";
+      (n === 1 ? $("full_name") : $("district")).focus();
+    }
+
+    $("nextBtn").onclick = () => {
+      if (!$("full_name").value.trim()) { $("errorText").textContent = "Enter your full name."; return; }
+      showStep(2);
+    };
+    $("backBtn").onclick = () => showStep(1);
+
+    async function loadDistricts() {
+      const { data } = await supabaseClient.from("districts").select("id, name").order("name");
+      $("district").innerHTML = (data || []).map(d => `<option value="${d.id}">${d.name}</option>`).join("")
+        || `<option value="">No district exists yet — ask an admin</option>`;
+      if ((data || []).length) await loadTehsils();
+    }
+    async function loadTehsils() {
+      const dist = $("district").value;
+      $("tehsil").innerHTML = `<option value="">Choose a district first</option>`;
+      if (!dist) { $("tehsil").innerHTML = `<option value="">Choose a district first</option>`; $("tehsil").disabled = true; return; }
+      const { data } = await supabaseClient.from("tehsils").select("id, name").eq("district_id", dist).order("name");
+      $("tehsil").innerHTML = (data || []).map(t => `<option value="${t.id}">${t.name}</option>`).join("")
+        || `<option value="">No tehsil in this district yet</option>`;
+      $("tehsil").disabled = !(data || []).length;
+      await loadUcs();
+    }
+    async function loadUcs() {
+      const th = $("tehsil").value;
+      $("ucList").innerHTML = "";
+      if (!th) { $("geoHint").textContent = "Pick a district and tehsil first."; return; }
+      const { data } = await supabaseClient.from("union_councils").select("name").eq("tehsil_id", th).order("name");
+      $("ucList").innerHTML = (data || []).map(u => `<option value="${u.name}">`).join("");
+      $("geoHint").textContent = (data || []).length
+        ? "Choose one of the union councils in this tehsil, or type a new name to create it."
+        : "This tehsil has no union council yet — type its name to create it.";
+    }
+    $("district").onchange = loadTehsils;
+    $("tehsil").onchange = loadUcs;
+
     (async () => {
       const session = await requireAuth();
       if (!session) return;
       const existing = await loadCurrentProfile();
       if (existing) window.location.href = "dashboard.html";
+      await loadDistricts();
+      showStep(1);
+      $("full_name").focus();
     })();
 
-    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+    $("profileForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const errorEl = document.getElementById("errorText");
+      const errorEl = $("errorText");
       errorEl.textContent = "";
+      const ucName = $("uc").value.trim();
+      if (!ucName) { errorEl.textContent = "Choose or type a union council."; return; }
       try {
-        const { district_id, tehsil_id, uc_id } = await ensureGeographyIds(
-          document.getElementById("district").value,
-          document.getElementById("tehsil").value,
-          document.getElementById("uc").value
-        );
+        // The district and tehsil come from the selects; the union council name is found or created
+        // under that tehsil (ensureGeographyIds matches the existing rows it was given).
+        const dName = $("district").selectedOptions[0]?.textContent?.trim() || "";
+        const tName = $("tehsil").selectedOptions[0]?.textContent?.trim() || "";
+        const { district_id, tehsil_id, uc_id } = await ensureGeographyIds(dName, tName, ucName);
         const { data: { user } } = await supabaseClient.auth.getUser();
-        const role = document.getElementById("role").value;
+        const role = $("role").value;
         const { error } = await supabaseClient.from("profiles").insert({
           id: user.id,
-          full_name: document.getElementById("full_name").value.trim(),
+          full_name: $("full_name").value.trim(),
           role,
           uc_id,
           district_id: role === "district_coordinator" ? district_id : null,
