@@ -21,6 +21,7 @@
     </div>
         <div class="ds-card"><div class="ds-toolbar"><div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div></div>
       <div style="margin-top:12px"><div class="pbar"><i id="pbar"></i></div><div class="muted" id="ptxt" style="margin-top:4px"></div></div>
+      <div class="ds-actions" style="margin-top:var(--sp-3);"><button class="ds-btn ds-btn--secondary ds-btn--sm" id="confirmAll" type="button">Confirm all ready teams</button></div>
       <div id="doneBox"></div></div>
     <h2 class="ds-section"><i class="bi bi-capsule"></i> Campaign question</h2>
     <div class="ds-card" id="capsCard"></div>
@@ -47,6 +48,7 @@ const TYPE = { mobile: "Mobile", fixed: "Fixed", transit: "Transit" };
   PDC.onChange(load); $("aicSel").onchange = draw;     // the context bar owns the campaign
   $("capsCard").addEventListener("click", capsClick); $("capsCard").addEventListener("input", capsInput);
   $("teams").addEventListener("click", teamClick); $("teams").addEventListener("change", teamChange);
+  $("confirmAll").onclick = confirmAllReady;
   await PDC.ready();
   if (PDC.get().campaignId) await load();
 })();
@@ -155,7 +157,7 @@ function reviewBlock(a, t, A) {
 }
 function teamCard(a, t) {
   const A = ansOf(a.id, t.team_no), tn = E(t.team_no), key = (k) => `data-t="${tn}|${a.id}|${k}"`, done = PS.teamDone(A), mp = micro(t);
-  return `<div class="card teamcard ${done ? "done" : ""}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>Team ${tn}</b> <span class="tag">${TYPE[t.team_type] || "Type not set"}</span><div class="muted">${E(B.campaign.name)} · ${E(B.geo.uc)} · AIC ${E(a.aic_no)} — ${E(a.full_name)}</div></div><span class="st ${done ? "ok" : "todo"}">${done ? "✓ Confirmed" : "Questions pending"}</span></div>
+  return `<div class="card teamcard ${done ? "done" : ""}" data-team="${tn}|${a.id}" id="tc-${tn}-${a.id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>Team ${tn}</b> <span class="tag">${TYPE[t.team_type] || "Type not set"}</span><div class="muted">${E(B.campaign.name)} · ${E(B.geo.uc)} · AIC ${E(a.aic_no)} — ${E(a.full_name)}</div></div><span class="st ${done ? "ok" : "todo"}">${done ? "✓ Confirmed" : "Questions pending"}</span></div>
   <div class="q"><div class="qt"><span class="stepno">1</span> Missed children from the previous campaign</div>${missedBlock(t)}</div>
   <div class="q"><div class="qt"><span class="stepno">2</span> Is there a Migrant / Mobile Population (MMP) in this team's area?</div>${yn(key("mmp"), A.mmp)}${A.mmp === "yes" ? covBlock("mmp", a, t, A) : ""}</div>
   <div class="q"><div class="qt"><span class="stepno">3</span> Was any school covered by this team during the campaign?</div>${yn(key("schools"), A.schools)}${A.schools === "yes" ? covBlock("school", a, t, A) : ""}</div>
@@ -166,7 +168,13 @@ function draw() {
   if (!B) return; drawCaps();
   const sel = $("aicSel").value, aics = B.aics.filter(a => !sel || a.id === sel);
   const err = X.err ? `<div class="card error-text">Could not load some lists: ${E(X.err.message || X.err)}</div>` : "";
-  $("teams").innerHTML = err + (aics.map(a => { const ts = FS.teamsOf(B, a.id); return ts.length ? ts.map(t => teamCard(a, t)).join("") : `<div class="card muted">AIC ${E(a.aic_no)} — ${E(a.full_name)} has no teams yet. Add teams in Staff Management.</div>`; }).join("") || `<div class="card muted">No Area Incharges found for this campaign's union council.</div>`);
+  const list = []; aics.forEach(a => FS.teamsOf(B, a.id).forEach(t => list.push({ a, t })));
+  const checklist = list.length ? `<div class="ds-card noprint" id="teamCheck">
+      <div class="ds-card-head"><h2>Team checklist</h2></div>
+      <div class="ds-chips">${list.map(({ a, t }) => { const done = PS.teamDone(ansOf(a.id, t.team_no));
+        return `<button type="button" class="ds-chip ${done ? "is-done" : ""}" data-jump="${E(t.team_no)}|${E(a.id)}">${done ? "✓" : "○"} Team ${E(t.team_no)} · AIC ${E(a.aic_no)}</button>`; }).join("")}</div>
+    </div>` : "";
+  $("teams").innerHTML = err + checklist + (aics.map(a => { const ts = FS.teamsOf(B, a.id); return ts.length ? ts.map(t => teamCard(a, t)).join("") : `<div class="card muted">AIC ${E(a.aic_no)} — ${E(a.full_name)} has no teams yet. Add teams in Staff Management.</div>`; }).join("") || `<div class="card muted">No Area Incharges found for this campaign's union council.</div>`);
   stats();
 }
 const keep = async (fn) => { const y = window.scrollY; await fn(); draw(); window.scrollTo(0, y); };
@@ -175,6 +183,11 @@ const need = (r) => { if (r && r.error) { UI.bad(r.error.message || String(r.err
 
 async function teamClick(e) {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.jump) {
+    const card = [...document.querySelectorAll(".teamcard")].find(c => c.dataset.team === b.dataset.jump);
+    if (card) card.scrollIntoView({ block: "start" });
+    return;
+  }
   if (b.dataset.t) { const [tn, aic, k] = b.dataset.t.split("|"), val = b.dataset.v, t = FS.teamsOf(B, aic).find(x => String(x.team_no) === tn); if (!t) return;
     await keep(async () => {
       if (val === "no") { const kind = k === "mmp" ? "mmp" : "school", ids = (kind === "mmp" ? mmpOf(tn) : schOf(tn)).map(x => x.id), ents = X.cov.filter(c => ids.includes(kind === "mmp" ? c.mmp_assignment_id : c.school_assignment_id));
@@ -202,6 +215,29 @@ async function teamClick(e) {
         if (x.mmp === "yes") { x.mmp_hh = String(sumN(mm, m => m.house_count)); x.mmp_children = String(sumN(mm, m => m.child_count)); }  // master figures, not coverage
         if (x.schools === "yes") { x.school_n = String(schCov.length); x.school_children = String(sumN(schCov, s => covSum("school", s.id))); }
         x.confirmed = true; x.confirmed_at = new Date().toISOString(); }); persist("plan_setup", aic); }); return; }
+}
+async function confirmAllReady() {
+  if (!B) return;
+  const ready = [];
+  B.aics.forEach(a => FS.teamsOf(B, a.id).forEach(t => {
+    const A = ansOf(a.id, t.team_no);
+    if (!PS.teamDone(A) && !problems(t, A).length) ready.push({ a, t });
+  }));
+  if (!ready.length) return UI.bad("No team is ready to confirm — each one still has an unanswered question.");
+  if (!await UI.confirm(`Confirm ${ready.length} team(s) that have every question answered?`)) return;
+  await keep(async () => {
+    for (const { a, t } of ready) {
+      const tn = String(t.team_no), mo = missedOf(tn), mm = mmpOf(tn), sc = schOf(tn), schCov = sc.filter(s => (ansOf(a.id, tn).sch_cov || {})[s.id] === "yes");
+      FS.draft(B, "plan_setup", a.id, d => {
+        const x = (d.teams = d.teams || {})[tn] = (d.teams[tn] || {});
+        x.missed = mo.total > 0 ? "yes" : "no"; x.missed_n = String(mo.total); x.missed_prev_campaign = X.prev ? X.prev.id : null;
+        if (x.mmp === "yes") { x.mmp_hh = String(sumN(mm, m => m.house_count)); x.mmp_children = String(sumN(mm, m => m.child_count)); }
+        if (x.schools === "yes") { x.school_n = String(schCov.length); x.school_children = String(sumN(schCov, s => covSum("school", s.id))); }
+        x.confirmed = true; x.confirmed_at = new Date().toISOString();
+      });
+      persist("plan_setup", a.id);
+    }
+  });
 }
 async function teamChange(e) {
   const id = e.target.dataset.ce; if (!id) return; const n = Number(e.target.value), ent = X.cov.find(c => c.id === id);

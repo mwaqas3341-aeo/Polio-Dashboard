@@ -582,6 +582,9 @@ These are the places where I cannot pick for you; everything else in the plan is
 - `index.html` (login): one card — CNIC/e-mail with a format hint, password, Sign in; the district line and the "forgot password" answer moved to helper lines under the form.
 - `pages/change-password.html`: "Step 2 of 2" subtitle, an 8-character strength hint and a **Show passwords** toggle.
 - `setup-profile.html`: two steps (**Your name** → **Where you work**) with a `.ds-steps` indicator; district → tehsil → union council are now **cascading selects** (the district/tehsil names come from the selects and `ensureGeographyIds` still finds-or-creates the row; the UC stays a typed name with a datalist of that tehsil's UCs).
+- `plan-setup.html`: the questionnaire now opens with a **Team checklist** (one chip per team, ✓ / ○, click to jump to that card) and a **Confirm all ready teams** action, next to the existing progress bar and per-question cards.
+- `reporting.html` (2A): sticky table header on the day grids (`table.fx thead th`).
+- `pdf-downloads.html`: the download kinds are **radio cards** with a one-line description each (the old select stays as the source of truth, the cards drive it), and one primary Download button.
 - `tests/ui.test.js` still passes (33 checks); all 25 pages boot.
 
 ### Not done / deliberately out of scope
