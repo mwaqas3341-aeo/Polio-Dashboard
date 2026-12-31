@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Campaign Details — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231i">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231i">
-  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261231i"></head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231j">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231j">
+  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261231j"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -105,14 +105,14 @@
     </div>
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261231i"></script>
-<script src="../assets/js/supabaseClient.js?v=20261231i"></script>
-<script src="../assets/js/nav.js?v=20261231i"></script>
-  <script src="../assets/js/ui.js?v=20261231i"></script>
-  <script src="../assets/js/kit.js?v=20261231i"></script>
-  <script src="../assets/js/context.js?v=20261231i"></script>
-<script src="../assets/js/crud.js?v=20261231i"></script>
-<script src="../assets/js/validators.js?v=20261231i"></script>
+<script src="../assets/js/config.js?v=20261231j"></script>
+<script src="../assets/js/supabaseClient.js?v=20261231j"></script>
+<script src="../assets/js/nav.js?v=20261231j"></script>
+  <script src="../assets/js/ui.js?v=20261231j"></script>
+  <script src="../assets/js/kit.js?v=20261231j"></script>
+  <script src="../assets/js/context.js?v=20261231j"></script>
+<script src="../assets/js/crud.js?v=20261231j"></script>
+<script src="../assets/js/validators.js?v=20261231j"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -187,10 +187,32 @@ $("campaignForm").addEventListener("submit", async (e) => {
     if (en < s) throw new Error("End date cannot be before the start date.");
     const total = diffDays(s, en); if (total > 7) throw new Error("A campaign can have at most 7 regular days."); const catchN = parseInt($("n_catch").value); if (!(catchN >= 0 && catchN <= 5)) throw new Error("Catch-up days must be between 0 and 5.");
     if (!$("n_vit").value) throw new Error("Please answer whether Blue and Red Vitamin A capsules will be used.");
+    /* Check the union council BEFORE writing anything. ensureUnionCouncil() creates the
+       district/tehsil/UC rows when the name is new, but the campaigns INSERT policy also
+       requires uc_id in user_scope_uc_ids() — so for a UCMO/AIC a brand-new UC name created
+       a stray UC row and then failed with a raw "new row violates row-level security
+       policy" error that said nothing useful. Say it plainly up front instead. */
+    const found = await findUnionCouncil($("n_district").value, $("n_tehsil").value, $("n_uc").value);
+    if (!found) {
+      const scope = await myScopeUcIds();
+      const role = (await loadCurrentProfile().catch(() => null))?.role;
+      if (scope && scope.length && !["admin", "district_coordinator"].includes(role)) {
+        const { data: mine } = await supabaseClient.from("union_councils").select("name").in("id", scope);
+        const names = (mine || []).map(u => u.name).join(", ");
+        throw new Error(`“${$("n_uc").value.trim()}” is not one of your union councils, so a campaign cannot be created for it.` +
+          (names ? ` You can create campaigns for: ${names}.` : "") +
+          " Check the spelling of the District, Tehsil and Union council fields.");
+      }
+    }
     const uc_id = await ensureUnionCouncil($("n_district").value, $("n_tehsil").value, $("n_uc").value);
     const { data: { user } } = await supabaseClient.auth.getUser();
     const { data, error } = await supabaseClient.from("campaigns").insert({ name: $("n_name").value.trim(), campaign_type: $("n_type").value, start_date: s, end_date: en, total_days: total, catchup_days: catchN, uc_id, created_by: user.id }).select().single();
-    if (error) throw error;
+    if (error) {
+      if (/row-level security/i.test(error.message || "")) {
+        throw new Error("This campaign could not be saved: the union council you entered is not one your account covers. Check the District, Tehsil and Union council fields, or ask an administrator to create it.");
+      }
+      throw error;
+    }
     try { await saveVitAnswer(data.id, $("n_vit").value); } catch (e2) { UI.bad("The campaign was created, but the Vitamin A answer could not be saved: " + (e2.message || e2) + "\nOpen Campaign Details or the Plan questionnaire and answer it there."); }
     if ($("n_copy").checked) {
       try { const { data: prev } = await supabaseClient.from("campaigns").select("id, name").eq("uc_id", uc_id).lt("start_date", s).neq("id", data.id).order("start_date", { ascending: false }).limit(1);

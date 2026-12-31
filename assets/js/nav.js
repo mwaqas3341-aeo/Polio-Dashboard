@@ -223,6 +223,12 @@ async function renderSidebar(activeHref) {
     });
   };
   applyRail(sideCollapsed);
+  if (window.matchMedia && window.matchMedia("(max-width: 1024px)").matches) {
+    mount.querySelectorAll(".ds-navbtn, .ds-nav a").forEach(el => {
+      const lbl = el.querySelector(".ds-lbl") || el;
+      el.title = String(lbl.textContent || "").trim();
+    });
+  }
   const railBtn = mount.querySelector("#railBtn");
   if (railBtn) railBtn.addEventListener("click", () => {
     const on = !mount.classList.contains("is-rail");
@@ -244,17 +250,59 @@ async function renderSidebar(activeHref) {
     if (direct) btn.dataset.mobileHref = navHref(direct);
   });
 
+  /* The sidebar is an icon rail for two different reasons: the user collapsed it, or the
+     window is 1024px or narrower — app.css has a @media (max-width:1024px) block that shrinks
+     the sidebar to the rail and hides .ds-sub, and it also hides the collapse button. In that
+     second case the .is-rail class is never set, so this handler only toggled the `hidden`
+     attribute on a sub-list that CSS already forces to display:none: tapping a group did
+     nothing at all (a phone in Chrome "Desktop site" lays out at ~980px, i.e. inside that
+     band). Treat both cases as a rail: a click opens the group's first page. */
+  const isRailNow = () => mount.classList.contains("is-rail") ||
+    !!(window.matchMedia && window.matchMedia("(max-width: 1024px)").matches);
+
+  /* In the rail there is no room for an inline sub-list (app.css hides .ds-sub there), so a
+     click opens a small flyout next to the icon listing the group's pages. Previously the
+     click only toggled the `hidden` attribute on a sub-list CSS had already hidden, so
+     nothing at all happened on a tablet or a phone in Chrome "Desktop site" (~980px). */
+  let flyout = null;
+  const closeFlyout = () => {
+    if (flyout) { flyout.remove(); flyout = null; }
+    mount.querySelectorAll(".ds-navbtn[aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false"));
+  };
+  const openFlyout = (btn) => {
+    const sub = mount.querySelector(`[data-sub="${btn.dataset.group}"]`);
+    if (!sub) return;
+    const already = flyout && flyout.dataset.group === btn.dataset.group;
+    closeFlyout();
+    if (already) return;
+    flyout = document.createElement("div");
+    flyout.className = "ds-flyout";
+    flyout.dataset.group = btn.dataset.group;
+    flyout.innerHTML = `<span class="ds-flyout__title">${adminEscape(btn.querySelector(".ds-lbl").textContent)}</span>` +
+      [...sub.querySelectorAll("a")].map(a => a.outerHTML).join("");
+    document.body.appendChild(flyout);
+    const r = btn.getBoundingClientRect();
+    flyout.style.top = Math.max(8, Math.min(r.top, window.innerHeight - flyout.offsetHeight - 8)) + "px";
+    flyout.style.left = Math.max(8, Math.round(r.right) + 6) + "px";
+    btn.setAttribute("aria-expanded", "true");
+  };
+  document.addEventListener("click", (e) => {
+    if (!flyout) return;
+    // a link inside the flyout is a normal navigation — close the menu as it leaves
+    if (flyout.contains(e.target) && e.target.closest("a")) { closeFlyout(); return; }
+    if (flyout.contains(e.target) || e.target.closest(".ds-navbtn")) return;
+    closeFlyout();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFlyout(); });
+  window.addEventListener("resize", () => { if (flyout && !isRailNow()) closeFlyout(); });
+
   mount.querySelectorAll(".ds-navbtn").forEach(btn => btn.addEventListener("click", (e) => {
     if (window.matchMedia && window.matchMedia("(max-width: 720px)").matches && btn.dataset.mobileHref) {
       e.stopPropagation();
       window.location.href = btn.dataset.mobileHref;
       return;
     }
-    // the icon rail has no room for a sub-list: a click opens the group's first page instead
-    if (mount.classList.contains("is-rail")) {
-      const first = mount.querySelector(`[data-sub="${btn.dataset.group}"] a`);
-      if (first) { e.stopPropagation(); window.location.href = first.getAttribute("href"); return; }
-    }
+    if (isRailNow()) { e.stopPropagation(); openFlyout(btn); return; }
     const key = btn.dataset.group, sub = mount.querySelector(`[data-sub="${key}"]`);
     if (!sub) return;
     const open = sub.hasAttribute("hidden");
@@ -264,7 +312,6 @@ async function renderSidebar(activeHref) {
     if (open) collapsed.delete(key); else collapsed.add(key);
     try { localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify([...collapsed])); } catch (e) {}
   }));
-
   // plan flow ribbon on the dashboard (UI-UX-PLAN.md §4.2)
   if (here === "dashboard.html") renderFlowOnDashboard(gated);
 

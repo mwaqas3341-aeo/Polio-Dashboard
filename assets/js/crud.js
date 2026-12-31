@@ -19,6 +19,30 @@ async function ensureUnionCouncil(districtName, tehsilName, ucName) {
   return (await ensureGeographyIds(districtName, tehsilName, ucName)).uc_id;
 }
 
+/** Union councils the signed-in user is allowed to work in (user_scope_uc_ids()).
+ *  Admins get every UC; a UCMO/AIC gets their own; a district coordinator gets their district.
+ *  Returns null when the answer could not be read, so callers can fall back to letting the
+ *  database decide instead of blocking someone on a failed lookup. */
+async function myScopeUcIds() {
+  try {
+    const { data, error } = await supabaseClient.rpc("user_scope_uc_ids");
+    if (error) return null;
+    return (data || []).map(r => (typeof r === "string" ? r : r.user_scope_uc_ids));
+  } catch (e) { return null; }
+}
+
+/** Resolves a district/tehsil/UC name to its id WITHOUT creating anything, so a page can tell
+ *  the user "that union council is not yours" before it writes a new UC row and then fails. */
+async function findUnionCouncil(districtName, tehsilName, ucName) {
+  const clean = (v) => String(v ?? "").trim();
+  const d = await supabaseClient.from("districts").select("id").eq("name", clean(districtName)).maybeSingle();
+  if (!d.data) return null;
+  const t = await supabaseClient.from("tehsils").select("id").eq("district_id", d.data.id).eq("name", clean(tehsilName)).maybeSingle();
+  if (!t.data) return null;
+  const u = await supabaseClient.from("union_councils").select("id, name").eq("tehsil_id", t.data.id).eq("name", clean(ucName)).maybeSingle();
+  return u.data ? { district_id: d.data.id, tehsil_id: t.data.id, uc_id: u.data.id, uc_name: u.data.name } : null;
+}
+
 /** Finds or creates district → tehsil → union_council and returns all three ids
  *  (the district and tehsil ids are needed when setting up a district_coordinator profile). */
 async function ensureGeographyIds(districtName, tehsilName, ucName) {
