@@ -618,6 +618,21 @@ These are the places where I cannot pick for you; everything else in the plan is
 - **Regression test.** `tests/static.test.js`: a `cdn.jsdelivr.net/npm/...` `<script src>` must end at a file, not a package root. Verified it fails on the old URL.
 - Asset query bumped to `?v=20261231a` so browsers drop the cached broken page.
 
+### Phase 11 — dashboard rendered nothing after login (2026-12-31) — fixed
+- **Symptom.** After signing in, the sidebar drew but the page was blank; the only content was the
+  campaigns table at the bottom with its "Targets" button.
+- **Cause.** `renderSidebar()` builds the context bar and resolves the campaign **asynchronously**,
+  and the dashboard (unlike every other page) called it without `await` and read
+  `PDC.get().campaignId` straight away. That read returned `null`, so `CAMP` was null: the subtitle
+  said "No campaign yet", `loadTodo()` returned early and painted no cards, and the Start button
+  stayed on its static label. The campaigns table still loaded because it does not depend on the
+  context.
+- **Fix.** `dashboard.html` now awaits `PDC.ready()` before reading the context, and falls back to
+  the first non-closed campaign when the bar has not picked one yet (then writes it back with
+  `PDC.set`). The no-campaign state also sets the Start button to "Create the first campaign".
+- **Regression test.** `tests/ui.test.js`: a page that reads `PDC.get()` must await `PDC.ready()`
+  (or handle a null campaign explicitly). All 24 other pages already awaited it.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.
