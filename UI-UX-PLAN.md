@@ -658,6 +658,21 @@ These are the places where I cannot pick for you; everything else in the plan is
 - Still out of scope for a presentation pass: `team_plan.vaccine_needed × 1.11` (needs a migration),
   live migration `0046`, and real-browser print / Lighthouse / usability-testing.
 
+### Phase 13 — 2A is refreshed from the daily reports on every save (2026-12-31)
+- The AIC's 2A form is generated from the saved `daily_reports` rows (`FS.render2AOfficial`), so it must
+  never lag behind them. Saving a day now calls `sync2A()`:
+  * every team has reported → the day's 2A is **marked prepared** (`FS.markPrepared` → `prepared_forms`)
+    and the sheet is redrawn;
+  * a team is still missing → the "prepared" mark for that day is **removed** (so nobody prints a 2A
+    full of zeros) and the message names the missing team(s);
+  * either way the on-page 2A sheet (`#full`) is redrawn from the rows just saved.
+- The message now says which state the 2A is in ("updated and prepared" / "updated … stays marked not
+  prepared"). It is placed after `draw()` because `drawGrid()` rewrites `#msg`.
+- `prepare()` still exists for the explicit "Prepare & download 2A — this day" button; it no longer
+  starts a PDF download when it is called automatically after a save (`afterSave`).
+- The 2B is unchanged: it already summed `daily_reports` live.
+- Tests: 41 → **42** (save() must call sync2A; markPrepared / delete / redraw present).
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.
