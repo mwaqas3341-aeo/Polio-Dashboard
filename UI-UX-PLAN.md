@@ -579,6 +579,8 @@ These are the places where I cannot pick for you; everything else in the plan is
 - `audit-log.html`: toolbar gained **date range** (From / To), a **rows** selector (50 / 100 / 200) and a reload button; each Details cell is now an expandable full diff row (`.ds-diff`) instead of three inline keys.
 - `reporting.html` (2A): **Mobile / CBV** and **Fixed & transit** are now tabs; the duplicate `prepList` / `full` blocks from the earlier pass removed (they were rendering the same panels twice).
 - `fixed-transit-plan.html`, `team-targets.html`, `reporting-history.html`: pagehead + `ds-card` + `ds-btn`.
+- `index.html` (login): one card — CNIC/e-mail with a format hint, password, Sign in; the district line and the "forgot password" answer moved to helper lines under the form.
+- `pages/change-password.html`: "Step 2 of 2" subtitle, an 8-character strength hint and a **Show passwords** toggle.
 - `tests/ui.test.js` still passes (33 checks); all 25 pages boot.
 
 ### Not done / deliberately out of scope

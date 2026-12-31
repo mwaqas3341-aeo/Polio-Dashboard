@@ -225,7 +225,8 @@ p { margin: 0 0 var(--sp-3); }
 /* ---- fields ---- */
 .ds-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--sp-3); min-width: 0; }
 .ds-field > label, label.ds-label { font-size: var(--fs-sm); font-weight: 600; color: var(--c-text-2); margin: 0; }
-.ds-field .ds-help { font-size: var(--fs-xs); color: var(--c-text-3); }
+.ds-field .ds-help, .ds-help { font-size: var(--fs-xs); color: var(--c-text-3); display: block; margin: 4px 0 0; line-height: 1.4; }
+.login-card .ds-help { margin-top: var(--sp-2); }
 .ds-field .ds-err { font-size: var(--fs-xs); color: var(--c-bad); font-weight: 600; }
 .ds-field .ds-req { color: var(--c-bad); }
 input, select, textarea { font: inherit; font-size: var(--fs-md); color: var(--c-text); }

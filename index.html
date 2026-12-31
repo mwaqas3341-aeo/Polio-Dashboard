@@ -11,15 +11,18 @@
   <div class="login-wrap">
     <div class="login-card">
       <h1>Polio Campaign Dashboard</h1>
-      <p class="subtitle">Layyah district school education department</p>
+      <p class="subtitle">Sign in to continue</p>
       <form id="loginForm">
-        <label>CNIC (13 digits) or email</label>
-        <input type="text" id="email" required autocomplete="username" placeholder="3220212345671 or name@example.com">
-        <label style="margin-top:0.75rem;">Password</label>
+        <label for="email">CNIC (13 digits) or email</label>
+        <input type="text" id="email" required autocomplete="username" placeholder="3220212345671" aria-describedby="emailHint">
+        <p class="ds-help" id="emailHint">Thirteen digits, with or without dashes.</p>
+        <label for="password" style="margin-top:0.75rem;">Password</label>
         <input type="password" id="password" required autocomplete="current-password">
         <button type="submit" class="btn">Sign in</button>
         <div class="error-text" id="errorText"></div>
       </form>
+      <p class="ds-help" style="margin-top:var(--sp-3);">Forgot your password? Ask your UCMO or an administrator to reset it to your CNIC.</p>
+      <p class="ds-help" style="margin-top:var(--sp-2);">Layyah district school education department</p>
     </div>
   </div>
 
