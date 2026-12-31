@@ -72,10 +72,13 @@ const K = (() => {
     return el;
   }
 
-  /** columns: [{key, label, align, render(row)}], rows: array. Renders a <table class="ds-table">.
+  /** columns: [{key, label, align, render(row), sortable}], rows: array. Renders a <table class="ds-table">.
    *  selectable: { get(row) -> id, checked: Set|null, onChange(ids:Set) } adds a checkbox column
-   *  with a header select-all, so registers can be acted on in bulk. */
+   *  with a header select-all, so registers can be acted on in bulk.
+   *  A column sorts when it carries `sortable: true` or a `sortValue(row)`; the caller's row
+   *  order is never mutated (the sorted copy is local to this table). */
   function table({ columns, rows, empty, onRowClick, className, selectable }) {
+    let sortKey = null, sortDir = 1;
     const tbody = h("tbody");
     const cols = selectable ? [{ label: "", checkbox: true }, ...columns] : columns;
     const sel = selectable ? (selectable.checked || new Set()) : null;
@@ -91,10 +94,27 @@ const K = (() => {
         if (selectable.onChange) selectable.onChange(sel);
       };
     }
-    if (!rows || !rows.length) {
-      tbody.appendChild(h("tr", null, h("td", { colspan: cols.length }, empty || UI.empty({ title: "Nothing here yet" }))));
-    } else {
-      for (const r of rows) {
+    const sortVal = (c, r) => {
+      if (c.sortValue) return c.sortValue(r);
+      const v = r[c.key];
+      if (v === null || v === undefined) return "";
+      if (typeof v === "number") return v;
+      const t = Date.parse(v);
+      return isNaN(t) ? String(v).toLowerCase() : t;
+    };
+    const paintBody = () => {
+      tbody.innerHTML = "";
+      const list = rows && rows.length ? (sortKey ? [...rows].sort((a, b) => {
+        const c = columns.find(x => (x.key || x.sortKey) === sortKey);
+        const av = c ? sortVal(c, a) : a[sortKey], bv = c ? sortVal(c, b) : b[sortKey];
+        if (typeof av === "number" && typeof bv === "number") return (av - bv) * sortDir;
+        return String(av).localeCompare(String(bv), undefined, { numeric: true }) * sortDir;
+      }) : rows) : [];
+      if (!list.length) {
+        tbody.appendChild(h("tr", null, h("td", { colspan: cols.length }, empty || UI.empty({ title: "Nothing here yet" }))));
+        return;
+      }
+      for (const r of list) {
         const tr = h("tr", onRowClick ? { class: "ds-row-click", onClick: (e) => { if (!e.target.closest("button, a, input, select")) onRowClick(r, e); } } : null);
         if (selectable) {
           const id = selectable.get(r);
@@ -118,12 +138,30 @@ const K = (() => {
         }
         tbody.appendChild(tr);
       }
-    }
-    const headCells = cols.map(c => c.checkbox ? h("th", { class: "ds-td-check" }, headCb)
-      : h("th", { class: (c.align === "right" || c.num ? "num" : "") + (c.className ? " " + c.className : "") }, c.label));
-    return h("table", { class: "ds-table ds-table--cards" + (className ? " " + className : "") },
+    };
+    const headCells = cols.map(c => {
+      if (c.checkbox) return h("th", { class: "ds-td-check" }, headCb);
+      const cls = (c.align === "right" || c.num ? "num" : "") + (c.className ? " " + c.className : "");
+      const sortId = c.sortable ? (c.key || c.sortKey || c.label) : null;
+      if (!sortId) return h("th", { class: cls }, c.label);
+      const th = h("th", { class: cls, "aria-sort": "none" },
+        h("button", { type: "button", class: "ds-th-sort" }, c.label, h("i", { class: "bi bi-arrow-down-up", "aria-hidden": "true" })));
+      th.querySelector("button").addEventListener("click", () => {
+        sortDir = sortKey === sortId ? -sortDir : 1;
+        sortKey = sortId;
+        tbl.querySelectorAll("th").forEach(x => x.setAttribute("aria-sort", "none"));
+        th.setAttribute("aria-sort", sortDir === 1 ? "ascending" : "descending");
+        const ic = th.querySelector("i");
+        if (ic) ic.className = sortDir === 1 ? "bi bi-arrow-up" : "bi bi-arrow-down";
+        paintBody();
+      });
+      return th;
+    });
+    const tbl = h("table", { class: "ds-table ds-table--cards" + (className ? " " + className : "") },
       h("thead", null, h("tr", null, headCells)),
       tbody);
+    paintBody();
+    return tbl;
   }
 
   const card = (title, ...children) => h("section", { class: "ds-card" }, title ? h("div", { class: "ds-card-head" }, h("h2", null, title)) : null, ...children);

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>House registration — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231b">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231b">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231c">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231c">
 </head>
 <body>
   <div class="app-shell ds-shell">
@@ -43,15 +43,15 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-  <script src="../assets/js/config.js?v=20261231b"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261231b"></script>
-  <script src="../assets/js/nav.js?v=20261231b"></script>
-  <script src="../assets/js/ui.js?v=20261231b"></script>
-  <script src="../assets/js/kit.js?v=20261231b"></script>
-  <script src="../assets/js/context.js?v=20261231b"></script>
-  <script src="../assets/js/validators.js?v=20261231b"></script>
-  <script src="../assets/js/crud.js?v=20261231b"></script>
-  <script src="../assets/js/export.js?v=20261231b"></script>
+  <script src="../assets/js/config.js?v=20261231c"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261231c"></script>
+  <script src="../assets/js/nav.js?v=20261231c"></script>
+  <script src="../assets/js/ui.js?v=20261231c"></script>
+  <script src="../assets/js/kit.js?v=20261231c"></script>
+  <script src="../assets/js/context.js?v=20261231c"></script>
+  <script src="../assets/js/validators.js?v=20261231c"></script>
+  <script src="../assets/js/crud.js?v=20261231c"></script>
+  <script src="../assets/js/export.js?v=20261231c"></script>
   <script>
     let ROWS = [], SEL = new Set();
     (async () => {
@@ -116,10 +116,10 @@
       host.appendChild(K.table({
         selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
         columns: [
-          { key: "team_no", label: "Team", num: true }, { key: "campaign_day", label: "Day", num: true },
-          { key: "house_no", label: "House #", num: true }, { key: "head_of_family", label: "Head of family" },
-          { key: "street_muhalla", label: "Street", render: r => r.street_muhalla || "—" },
-          { key: "children_under_12m", label: "<12m", num: true }, { key: "children_12_59m", label: "12–59m", num: true },
+          { key: "team_no", label: "Team", num: true, sortable: true }, { key: "campaign_day", label: "Day", num: true, sortable: true },
+          { key: "house_no", label: "House #", num: true, sortable: true }, { key: "head_of_family", label: "Head of family", sortable: true },
+          { key: "street_muhalla", label: "Street", sortable: true, render: r => r.street_muhalla || "—" },
+          { key: "children_under_12m", label: "<12m", num: true, sortable: true }, { key: "children_12_59m", label: "12–59m", num: true, sortable: true },
         ],
         rows,
         empty: UI.empty({ icon: "bi-search", title: "Nothing matches that search" }),

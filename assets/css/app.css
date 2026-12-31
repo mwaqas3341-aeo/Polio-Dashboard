@@ -16,23 +16,29 @@
 @import url("https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap");
 
 :root {
-  /* ---- colour: 1 accent, 3 semantic, 4 neutrals (UI-UX-PLAN.md §5.1) ---- */
-  --c-accent: #14532d;
-  --c-accent-2: #166534;
-  --c-accent-weak: #ecf5ef;
-  --c-accent-line: #cfe2d6;
-  --c-text: #0f172a;
-  --c-text-2: #475569;
-  --c-text-3: #7c8b9d;
-  --c-bg: #f6f7f8;
+  /* ---- colour: government-administration identity (UI-UX-PLAN.md §5.1) ----
+     navy #172B4D · professional blue #2457A6 · slate #64748B · light #F5F7FA · orange #E58A24
+     One accent (the blue), three semantics, four neutrals. Legacy names at the bottom of this
+     block all point at these, so a page that has not migrated still gets the same product look. */
+  --c-navy: #172b4d;
+  --c-accent: #2457a6;
+  --c-accent-2: #1c468a;
+  --c-accent-weak: #eaf1fb;
+  --c-accent-line: #c7d8f0;
+  --c-orange: #e58a24;
+  --c-orange-weak: #fdf3e3;
+  --c-text: #172b4d;
+  --c-text-2: #4a5b73;
+  --c-text-3: #64748b;
+  --c-bg: #f5f7fa;
   --c-surface: #ffffff;
-  --c-surface-2: #f2f4f5;
-  --c-line: #e3e7ea;
-  --c-line-2: #cfd6db;
-  --c-ok: #067647;      --c-ok-bg: #e7f6ee;
-  --c-warn: #b54708;    --c-warn-bg: #fdf3e5;
-  --c-bad: #b42318;     --c-bad-bg: #fdeceb;
-  --c-info: #175cd3;    --c-info-bg: #eaf1fd;
+  --c-surface-2: #f0f3f7;
+  --c-line: #dfe5ed;
+  --c-line-2: #c9d3e0;
+  --c-ok: #1a7f4b;      --c-ok-bg: #e8f6ee;
+  --c-warn: #b45309;    --c-warn-bg: #fdf3e3;
+  --c-bad: #b42318;     --c-bad-bg: #fdecea;
+  --c-info: #2457a6;    --c-info-bg: #eaf1fb;
 
   /* ---- spacing: 4px grid ---- */
   --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
@@ -132,6 +138,40 @@ p { margin: 0 0 var(--sp-3); }
 .ds-user .ds-user-txt { min-width: 0; line-height: 1.2; }
 .ds-user b { display: block; font-size: .8125rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-user small { color: var(--c-text-3); font-size: .7rem; }
+
+/* ---- collapsible sidebar (desktop) ---- */
+.ds-brand-row { display: flex; align-items: center; border-bottom: 1px solid var(--c-line); min-height: var(--top-h); }
+.ds-brand-row .ds-brand { flex: 1; border-bottom: 0; min-width: 0; }
+.ds-rail-btn {
+  flex: 0 0 32px; width: 32px; height: 32px; margin-right: var(--sp-3); display: grid; place-items: center;
+  border: 1px solid var(--c-line); border-radius: var(--r-sm); background: var(--c-surface);
+  color: var(--c-text-2); cursor: pointer;
+}
+.ds-rail-btn:hover { background: var(--c-surface-2); color: var(--c-text); }
+.ds-rail-btn i { font-size: .95rem; }
+.ds-side.is-rail { flex-basis: var(--rail-w); width: var(--rail-w); }
+.ds-side.is-rail .ds-brand span, .ds-side.is-rail .ds-nav a > span.ds-lbl,
+.ds-side.is-rail .ds-nav .ds-sub, .ds-side.is-rail .ds-nav .ds-count,
+.ds-side.is-rail .ds-side-camp, .ds-side.is-rail .ds-user-txt, .ds-side.is-rail .ds-signout { display: none; }
+.ds-side.is-rail .ds-brand, .ds-side.is-rail .ds-side-foot { justify-content: center; padding-left: 0; padding-right: 0; }
+.ds-side.is-rail .ds-nav { padding: var(--sp-3) 8px; }
+.ds-side.is-rail .ds-nav a, .ds-side.is-rail .ds-nav button.ds-navbtn { justify-content: center; padding: 10px 0; }
+.ds-side.is-rail .ds-nav a i, .ds-side.is-rail .ds-nav button.ds-navbtn i { flex: 0 0 auto; width: auto; }
+.ds-side.is-rail .ds-nav a i:last-child, .ds-side.is-rail .ds-nav button.ds-navbtn i:last-child { display: none; }
+.ds-side.is-rail .ds-rail-btn { margin: 0 auto; transform: scaleX(-1); }
+.ds-signout {
+  margin-left: auto; flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center;
+  border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--c-text-3); cursor: pointer;
+}
+.ds-signout:hover { background: var(--c-bad-bg); color: var(--c-bad); border-color: var(--c-bad-bg); }
+.ds-signout i { font-size: .95rem; }
+/* keyboard skip link: visible only once focused */
+.ds-skip {
+  position: absolute; left: var(--sp-4); top: -60px; z-index: 200; padding: 10px 16px;
+  background: var(--c-navy); color: #fff; border-radius: 0 0 var(--r-sm) var(--r-sm); font-weight: 600;
+  transition: top .12s ease;
+}
+.ds-skip:focus { top: 0; text-decoration: none; outline: 2px solid var(--c-orange); outline-offset: 2px; }
 
 /* ---- main column ---- */
 .ds-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -579,6 +619,17 @@ tbody tr:hover { background: #fafbfb; }
 .login-card input { height: 42px; }
 .login-card .btn { width: 100%; height: 42px; margin-top: var(--sp-4); }
 a.locked { opacity: .55; }
+
+/* ---- sortable column headers ---- */
+.ds-table th .ds-th-sort {
+  display: inline-flex; align-items: center; gap: 6px; width: 100%; padding: 0; border: 0;
+  background: none; font: inherit; font-weight: 600; color: inherit; text-align: inherit; cursor: pointer;
+}
+.ds-table th.num .ds-th-sort { justify-content: flex-end; }
+.ds-table th .ds-th-sort i { font-size: .7rem; opacity: .45; }
+.ds-table th[aria-sort="ascending"] .ds-th-sort i, .ds-table th[aria-sort="descending"] .ds-th-sort i { opacity: 1; color: var(--c-accent); }
+.ds-table th .ds-th-sort:hover { color: var(--c-accent); }
+@media print { .ds-table th .ds-th-sort { display: inline; } }
 
 /* ---- responsive: sidebar -> icon rail -> bottom bar ---- */
 @media (max-width: 1024px) {

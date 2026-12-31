@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Missed children — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231b">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231b">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231c">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231c">
 </head>
 <body>
   <div class="app-shell ds-shell">
@@ -44,14 +44,14 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-  <script src="../assets/js/config.js?v=20261231b"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261231b"></script>
-  <script src="../assets/js/nav.js?v=20261231b"></script>
-  <script src="../assets/js/ui.js?v=20261231b"></script>
-  <script src="../assets/js/kit.js?v=20261231b"></script>
-  <script src="../assets/js/context.js?v=20261231b"></script>
-  <script src="../assets/js/validators.js?v=20261231b"></script>
-  <script src="../assets/js/crud.js?v=20261231b"></script>
+  <script src="../assets/js/config.js?v=20261231c"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261231c"></script>
+  <script src="../assets/js/nav.js?v=20261231c"></script>
+  <script src="../assets/js/ui.js?v=20261231c"></script>
+  <script src="../assets/js/kit.js?v=20261231c"></script>
+  <script src="../assets/js/context.js?v=20261231c"></script>
+  <script src="../assets/js/validators.js?v=20261231c"></script>
+  <script src="../assets/js/crud.js?v=20261231c"></script>
   <script>
     let ROWS = [], CAMP_ID = null;
 
@@ -132,11 +132,11 @@
       host.appendChild(K.table({
         selectable: { get: r => r.id, checked: SEL, onChange: syncBulk },
         columns: [
-          { key: "child_name", label: "Name", render: r => K.h("span", null, r.child_name,
+          { key: "child_name", label: "Name", sortable: true, render: r => K.h("span", null, r.child_name,
               (r.source !== "entered" || r.carried_from_campaign_id) ? K.h("span", { class: "ds-pill ds-pill--warn" },
                 r.source === "import" ? "restored" : "carried") : null) },
-          { key: "father_name", label: "Father", render: r => r.father_name || "—" },
-          { key: "age_months", label: "Age (mo)", num: true, render: r => r.age_months ?? "—" },
+          { key: "father_name", label: "Father", sortable: true, render: r => r.father_name || "—" },
+          { key: "age_months", label: "Age (mo)", num: true, sortable: true, sortValue: r => r.age_months ?? -1, render: r => r.age_months ?? "—" },
           { key: "address", label: "Address", render: r => r.address || "—" },
           { key: "assign", label: "Team / day", render: r => r.team_no != null
               ? K.h("span", null, `Team ${r.team_no} · Day ${r.campaign_day ?? "—"}`)

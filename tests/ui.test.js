@@ -218,3 +218,25 @@ test("a page that reads PDC.get() waits for PDC.ready() first (dashboard race, 2
     }
   }
 });
+
+test("the design system keeps the government palette and the sidebar has its controls", () => {
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  const tokens = css.slice(css.indexOf(":root {"), css.indexOf("/* ---------- base ---------- */"));
+  for (const [name, value] of [["--c-navy", "#172b4d"], ["--c-accent", "#2457a6"], ["--c-bg", "#f5f7fa"],
+                               ["--c-text-3", "#64748b"], ["--c-orange", "#e58a24"]]) {
+    assert.ok(new RegExp(`${name}:\\s*${value}`, "i").test(tokens), `design-system token ${name} should be ${value}`);
+  }
+  const nav = fs.readFileSync(path.join(ROOT, "assets/js/nav.js"), "utf8");
+  assert.ok(/id="railBtn"/.test(nav), "the desktop sidebar needs its collapse control (#railBtn)");
+  assert.ok(/id="signOutBtn"/.test(nav), "the sidebar needs a sign-out control (#signOutBtn)");
+  assert.ok(/ds-skip/.test(nav), "a keyboard skip link is missing");
+  assert.ok(/\.ds-side\.is-rail/.test(css), "the collapsed sidebar style (.ds-side.is-rail) is missing");
+});
+
+test("K.table supports sortable columns", () => {
+  const kit = fs.readFileSync(path.join(ROOT, "assets/js/kit.js"), "utf8");
+  assert.ok(/ds-th-sort/.test(kit), "kit.table should render a sort button in sortable headers");
+  assert.ok(/aria-sort/.test(kit), "sortable headers need aria-sort for screen readers");
+  const users = ["dashboard.html", "pages/schools.html", "pages/mmp.html", "pages/households.html", "pages/missed-children.html"];
+  for (const f of users) assert.ok(/sortable:\s*true/.test(read(f)), `${f} should mark at least one column sortable`);
+});

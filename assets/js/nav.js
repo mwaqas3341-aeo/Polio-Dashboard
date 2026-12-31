@@ -150,6 +150,15 @@ async function renderSidebar(activeHref) {
     return;
   }
 
+  // keyboard users land on the sidebar first otherwise: add a skip link once per page
+  if (!document.querySelector(".ds-skip")) {
+    const body = document.querySelector(".ds-main-body") || document.querySelector(".ds-main");
+    if (body && !body.id) body.id = "dsContent";
+    const skip = document.createElement("a");
+    skip.className = "ds-skip"; skip.href = "#" + (body ? body.id : "dsContent"); skip.textContent = "Skip to content";
+    document.body.insertBefore(skip, document.body.firstChild);
+  }
+
   const here = activeHref || window.location.pathname.split("/").pop() || "dashboard.html";
   const me = await navProfile();
   const role = me && me.role ? me.role : null;
@@ -174,15 +183,48 @@ async function renderSidebar(activeHref) {
 
   const initials = String((me && me.full_name) || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
   mount.className = "ds-side";
+  const sideCollapsed = (() => { try { return localStorage.getItem("pdc.nav.rail") === "1"; } catch (e) { return false; } })();
   mount.innerHTML = `
-    <a class="ds-brand" href="${navHref("dashboard.html")}"><i class="bi bi-shield-plus"></i>
-      <span>Polio Dashboard<small>Layyah district</small></span></a>
+    <div class="ds-brand-row">
+      <a class="ds-brand" href="${navHref("dashboard.html")}"><i class="bi bi-shield-plus"></i>
+        <span>Polio Dashboard<small>Layyah district</small></span></a>
+      <button type="button" class="ds-rail-btn" id="railBtn" aria-label="Collapse the menu" aria-expanded="${!sideCollapsed}" title="Collapse the menu">
+        <i class="bi bi-layout-sidebar-inset"></i></button>
+    </div>
     <div class="ds-side-camp" id="sideCamp" aria-live="polite"></div>
     <nav class="ds-nav" aria-label="Main">${groupsHtml}</nav>
     <div class="ds-side-foot">
       <div class="ds-user"><span class="ds-avatar" aria-hidden="true">${adminEscape(initials)}</span>
-        <span class="ds-user-txt"><b>${adminEscape((me && me.full_name) || "Signed in")}</b><small>${adminEscape(adminRoleLabel(role))}</small></span></div>
+        <span class="ds-user-txt"><b>${adminEscape((me && me.full_name) || "Signed in")}</b><small>${adminEscape(adminRoleLabel(role))}</small></span>
+        <button type="button" class="ds-signout" id="signOutBtn" aria-label="Sign out" title="Sign out"><i class="bi bi-box-arrow-right"></i></button></div>
     </div>`;
+
+  // remembered sidebar width: expanded (232px) or the icon rail (64px); the phone bar ignores it
+  const applyRail = (on) => {
+    mount.classList.toggle("is-rail", on);
+    const b = mount.querySelector("#railBtn");
+    if (b) { b.setAttribute("aria-expanded", String(!on)); b.setAttribute("aria-label", on ? "Expand the menu" : "Collapse the menu"); b.title = b.getAttribute("aria-label"); }
+    if (on) mount.querySelectorAll(".ds-sub").forEach(x => x.setAttribute("hidden", ""));   // the rail has no room for sub-lists
+    else mount.querySelectorAll(".ds-navbtn").forEach(btn => {
+      const key = btn.dataset.group, sub = mount.querySelector(`[data-sub="${key}"]`);
+      if (!sub) return;
+      const open = !collapsed.has(key) || [...sub.querySelectorAll("a")].some(a => a.classList.contains("is-active"));
+      if (open) sub.removeAttribute("hidden"); else sub.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", String(open));
+    });
+  };
+  applyRail(sideCollapsed);
+  const railBtn = mount.querySelector("#railBtn");
+  if (railBtn) railBtn.addEventListener("click", () => {
+    const on = !mount.classList.contains("is-rail");
+    applyRail(on);
+    try { localStorage.setItem("pdc.nav.rail", on ? "1" : "0"); } catch (e) {}
+  });
+  const out = mount.querySelector("#signOutBtn");
+  if (out) out.addEventListener("click", async () => {
+    const ok = await UI.confirm({ title: "Sign out?", body: "You will need to sign in again to continue.", confirmLabel: "Sign out", cancelLabel: "Stay signed in" });
+    if (ok) signOut();
+  });
 
   // group open/close, remembered
   /* the phone bottom bar: priority items first, and the two hubs that matter in the field
