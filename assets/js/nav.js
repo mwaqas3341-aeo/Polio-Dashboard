@@ -167,6 +167,8 @@ async function renderSidebar(activeHref) {
   const collapsed = (() => { try { return new Set(JSON.parse(localStorage.getItem(NAV_COLLAPSE_KEY) || "[]")); } catch (e) { return new Set(); } })();
 
   const top = NAV.filter(g => roleAllows(g.roles, role));
+  /** the group whose sub-list holds the page we are on (used to highlight a collapsed group) */
+  const isCurrent = (g) => (g.sub || []).some(l => roleAllows(l.roles, role) && navFile(l.href) === here);
   const groupsHtml = top.map(g => {
     if (g.href) {
       const active = navFile(g.href) === here;
@@ -176,7 +178,7 @@ async function renderSidebar(activeHref) {
     if (!sub.length) return "";
     const open = !collapsed.has(g.key) || sub.some(l => navFile(l.href) === here);
     const counts = sub.map(l => (l.gate ? 1 : 0)).reduce((a, b) => a + b, 0);
-    return `<button type="button" class="ds-navbtn" data-group="${g.key}" aria-expanded="${open}"${g.mobile ? ` data-mobile="${g.mobile}"` : ""}>
+    return `<button type="button" class="ds-navbtn${isCurrent(g) ? " is-current" : ""}" data-group="${g.key}" aria-expanded="${open}"${isCurrent(g) ? ' aria-current="true"' : ""}${g.mobile ? ` data-mobile="${g.mobile}"` : ""}>
         <i class="bi ${g.icon}"></i><span class="ds-lbl">${adminEscape(g.label)}</span>
         <i class="bi bi-chevron-${open ? "down" : "right"}" style="margin-left:auto;font-size:.65rem"></i></button>
       <div class="ds-sub" data-sub="${g.key}" ${open ? "" : "hidden"}>${sub.map(l => navLink(l, here, role, gated)).join("")}</div>`;
