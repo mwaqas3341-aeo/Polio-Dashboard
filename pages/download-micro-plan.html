@@ -19,9 +19,12 @@
       </div>
     </div>
     <div class="ds-card">
+      <div class="ds-card-head"><h2>Area Incharges</h2></div>
       <div id="aicList" class="aic-list"></div>
-      <button class="btn dlbtn" id="dlAll" style="display:none"><i class="bi bi-download"></i> Download all completed AICs (one PDF)</button>
-      <div class="prog" id="prog"><div id="progBar"></div></div>
+      <div class="ds-actions" style="margin-top:var(--sp-4);">
+        <button class="ds-btn ds-btn--primary" id="dlAll" style="display:none"><i class="bi bi-download"></i> Download all completed AICs (one PDF)</button>
+      </div>
+      <div class="prog" id="prog" aria-hidden="true"><div id="progBar"></div></div>
       <div id="msg" class="ds-muted" role="status" aria-live="polite"></div>
     </div>
     <div class="pv" id="pv"><div class="pv-in"><div class="pv-top"><b id="pvTitle">Plan preview</b><div style="display:flex;gap:8px"><button class="btn" id="pvDl"><i class="bi bi-download"></i> Download PDF</button><button class="btn" id="pvClose">Close</button></div></div><div class="pv-body" id="pvBody"></div></div></div>
@@ -46,6 +49,7 @@ const isManager = () => me && ["admin", "ucmo"].includes(me.role), isAic = () =>
   const session = await requireAuth(); if (!session) return; renderSidebar("download-micro-plan.html");
   { const { data: pr } = await supabaseClient.from("profiles").select("role, staff_id").eq("id", session.user.id).single(); me = pr || { role: "viewer" }; }
   if (!isManager() && !isAic()) { say("This download is for administrators, UCMOs and Area Incharges.", "err"); return; }
+  $("dlAll").addEventListener("click", () => UI.busy($("dlAll"), true));
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name, status").order("start_date", { ascending: false });
   PDC.onChange(loadCampaign); $("dlAll").onclick = () => download(B.aics.filter(a => a.done), true);
   await PDC.ready();                      // the context bar picks the open campaign
@@ -135,7 +139,7 @@ async function download(aics, all) {
     await PDFX.download({ filename, say: (t, err) => { if (err) throw new Error(t); }, makeBytes: async () => { const b = await PDFX.assemble(parts, { onProgress: (d, n) => { tick(d, n); say(`Assembling the PDF… ${d} of ${n} parts`); } }); pages = parts.length; return b; } });
     say(`Downloaded <b>${E(filename)}</b> — ${stats.aics} Area Incharge(s), ${stats.teams} team(s), ${stats.maps} map page(s).` + (stats.missing.length ? `<br><span class="err">Not uploaded yet (shown as marked placeholder pages): ${E(stats.missing.join("; "))}</span>` : ""), stats.missing.length ? "muted" : "ok");
   } catch (e) { say("The download did not complete: " + E(e.message || e) + " Please try again.", "err"); }
-  finally { busy = false; document.querySelectorAll("#aicList button[data-aic], #aicList button[data-view]").forEach(x => x.disabled = !B.aics.find(a => a.id === (x.dataset.aic || x.dataset.view)).done); $("dlAll").disabled = false; tick(1, 1); setTimeout(() => $("prog").style.display = "none", 800); }
+  finally { busy = false; UI.busy($("dlAll"), false); document.querySelectorAll("#aicList button[data-aic], #aicList button[data-view]").forEach(x => x.disabled = !B.aics.find(a => a.id === (x.dataset.aic || x.dataset.view)).done); $("dlAll").disabled = false; tick(1, 1); setTimeout(() => $("prog").style.display = "none", 800); }
 }
 </script>
 </body>

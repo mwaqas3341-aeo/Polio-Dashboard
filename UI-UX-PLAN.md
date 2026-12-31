@@ -585,6 +585,7 @@ These are the places where I cannot pick for you; everything else in the plan is
 - `plan-setup.html`: the questionnaire now opens with a **Team checklist** (one chip per team, ✓ / ○, click to jump to that card) and a **Confirm all ready teams** action, next to the existing progress bar and per-question cards.
 - `reporting.html` (2A): sticky table header on the day grids (`table.fx thead th`).
 - `pdf-downloads.html`: the download kinds are **radio cards** with a one-line description each (the old select stays as the source of truth, the cards drive it), and one primary Download button.
+- `download-micro-plan.html`: AIC list inside a `ds-card` with a primary **Download all** button; the download buttons use `UI.busy` while generating and the progress bar is marked `aria-hidden` decoration.
 - `tests/ui.test.js` still passes (33 checks); all 25 pages boot.
 
 ### Not done / deliberately out of scope
