@@ -80,7 +80,12 @@ It is only read on the *Accounts* page for display. Nothing enforces it:
 
 - `requireAuth()` (`assets/js/supabaseClient.js`) never selects `login_disabled`;
 - `loadCurrentProfile()` selects `full_name, role, uc_id, staff_id, must_change_password` — not `login_disabled`;
-- no RLS helper (`app_user_role()`, `can_manage()`, `can_enter_data()`, `user_scope_uc_ids()`) checks it.
+- ~~no RLS helper (`app_user_role()`, `can_manage()`, `can_enter_data()`, `user_scope_uc_ids()`) checks it.~~
+  **FIXED 2026-12-31 (migration 0047).** `app_user_role()` now returns NULL and
+  `user_scope_uc_ids()` returns no rows for a disabled profile, so every policy that calls
+  `can_manage()` / `can_enter_data()` stops granting anything — with no policy rewritten.
+  `requireAuth()` also reads the flag (it was not even selected before) and signs the account
+  out. No disabled account existed, so nothing changed for any current user. **Done.**
 
 So an account marked *Disabled* in Accounts can still sign in and keep writing. Clean fix
 in two places: add `not coalesce((select login_disabled from profiles where id = auth.uid()), false)`
@@ -241,10 +246,10 @@ than client code, both cheap:
 |---|---|---|---|---|
 | 1 | Apply `0046` to live | back end | 1 h | broken undo + 14 unaudited tables live today |
 | 2 | Record it in `supabase_migrations`, add drift check | back end | 2 h | stops the whole class recurring |
-| 3 | Enforce `login_disabled` in RLS + `requireAuth` | both | 1 h | security hole |
+| 3 | ~~Enforce `login_disabled` in RLS + `requireAuth`~~ — **done 2026-12-31** (0047) | both | 1 h | ✅ |
 | 4 | `site_url` off localhost, rotate PAT | ops | 10 min | hygiene |
 | 5 | ~~Reconcile `can_manage()` drift~~ — retracted, repo and live already agree | — | 0 | — |
-| 6 | The 4 missing indexes | back end | 20 min | cheap, measurable |
+| 6 | ~~The 4 missing indexes~~ — **done 2026-12-31** (0048, 9 indexes) | back end | 20 min | ✅ |
 | 7 | Convert the 10 "Select a campaign above" stubs | front end | 1 day | biggest visible loose end |
 | 8 | Offline outbox for Reporting | front end | 1 day | field reliability |
 | 9 | Retire `style.css`, preconnect CDN, 44px targets | front end | half day | polish |

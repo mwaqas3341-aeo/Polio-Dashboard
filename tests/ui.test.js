@@ -356,3 +356,18 @@ test("the phone bottom bar keeps its group labels visible", () => {
   assert.ok(/\.ds-nav button\.ds-navbtn > span\.ds-lbl\s*\{\s*display:\s*block/.test(mq.slice(0, mq.indexOf("@media (max-width: 640px)"))),
     "the <=720px bottom bar must re-show the group-button labels it inherits hidden from the <=1024px rule");
 });
+
+test("a login_disabled account is signed out and loses its database access", () => {
+  // DB side: the access helpers must treat a disabled profile like a missing one
+  const mig = fs.readFileSync(path.join(ROOT, "supabase/migrations/0047_enforce_login_disabled.sql"), "utf8");
+  assert.ok(/app_user_role[\s\S]{0,300}not coalesce\(login_disabled, false\)/.test(mig),
+    "app_user_role() must return NULL for a disabled profile");
+  assert.ok(/user_scope_uc_ids[\s\S]{0,400}coalesce\(r\.login_disabled, false\)/.test(mig),
+    "user_scope_uc_ids() must return no rows for a disabled profile");
+  assert.ok(/team_member/.test(mig), "user_scope_uc_ids() must keep its team_member branch");
+  // Client side: requireAuth() must read the flag and sign the account out
+  const js = fs.readFileSync(path.join(ROOT, "assets/js/supabaseClient.js"), "utf8");
+  assert.ok(/must_change_password, login_disabled/.test(js), "loadCurrentProfile() must select login_disabled");
+  assert.ok(/profile\.login_disabled\)\s*\{\s*\n?\s*await signOut\(\)/.test(js),
+    "requireAuth() must sign out a disabled account");
+});

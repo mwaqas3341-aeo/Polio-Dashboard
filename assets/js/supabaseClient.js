@@ -39,6 +39,12 @@ async function requireAuth() {
       window.location.href = inPages ? "../setup-profile.html" : "setup-profile.html";
       return null;
     }
+    // An account switched off in Accounts must not keep using an existing session.
+    // (The database enforces this too since migration 0047 — every policy stops granting.)
+    if (profile.login_disabled) {
+      await signOut();
+      return null;
+    }
     // A first password (the person's CNIC) must be replaced before anything else is shown.
     if (profile.must_change_password && page !== "change-password.html") {
       const inPages = window.location.pathname.includes("/pages/");
@@ -66,7 +72,7 @@ async function loadCurrentProfile() {
   if (!user) return null;
   const { data, error } = await supabaseClient
     .from("profiles")
-    .select("full_name, role, uc_id, staff_id, must_change_password")
+    .select("full_name, role, uc_id, staff_id, must_change_password, login_disabled")
     .eq("id", user.id)
     .maybeSingle();
   if (error) {
