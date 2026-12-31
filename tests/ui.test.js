@@ -308,3 +308,51 @@ test("removing a member from a team never deletes their CNIC pictures", () => {
     /removeFilesIfUnused\(\[s\.cnic_pic_front_path, s\.cnic_pic_back_path, s\.area_map_path\]\)/.test(staff),
     "picture files are removed with the person record, through removeFilesIfUnused()");
 });
+
+test("the legacy .app-shell re-theme does not break the modern .ds-shell layout", () => {
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  // Every page has <div class="app-shell ds-shell">. If .app-shell declares display:block for
+  // that element it has the same specificity as .ds-shell and, being later in the file, wins —
+  // the shell stops being a flex row and the sidebar/main stack vertically (mobile screenshot).
+  const legacy = [...css.matchAll(/^\.app-shell[^{]*\{([^}]*)\}/gm)];
+  assert.ok(legacy.length > 0, ".app-shell should still style legacy pages");
+  for (const m of legacy) {
+    const sel = m[0].slice(0, m[0].indexOf("{"));
+    if (/display\s*:\s*block/.test(m[1])) {
+      assert.ok(/:not\(\.ds-shell\)/.test(sel),
+        "a .app-shell rule that sets display must be scoped with :not(.ds-shell) — otherwise it overrides .ds-shell on every page");
+    }
+  }
+  // and the shell really is a flex row
+  assert.ok(/\.ds-shell\s*\{\s*display:\s*flex/.test(css), ".ds-shell must be the flex shell");
+});
+
+test("the sidebar rail hides the group-button labels too, not only the link labels", () => {
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  const nav = fs.readFileSync(path.join(ROOT, "assets/js/nav.js"), "utf8");
+  // group rows are <button class="ds-navbtn"><i/><span class="ds-lbl">…</span></button>
+  // the label sits on the next template line, so allow any whitespace between them
+  assert.ok(/class="ds-navbtn[\s\S]{0,400}?<span class="ds-lbl">/.test(nav),
+    "group rows keep their label inside a <span class=ds-lbl> child of the button");
+  // so any rule that collapses the sidebar to icons must match the button label as well
+  // only look at rail rules that hide the link labels — those must hide the button label too
+  const collapseRules = [...css.matchAll(/\.ds-side\.is-rail[^{]*\{[^}]*display:\s*none/g)]
+    .map(m => m[0].slice(0, m[0].indexOf("{")))
+    .filter(sel => /a\s*>\s*span\.ds-lbl/.test(sel));
+  assert.ok(collapseRules.length > 0, "the rail label-collapse rule is missing");
+  for (const sel of collapseRules) {
+    assert.ok(/button\.ds-navbtn\s*>\s*span\.ds-lbl/.test(sel),
+      "a rail rule hides link labels but not the <button class=ds-navbtn> label: " + sel.slice(0, 120));
+  }
+  // and the <=1024px block must do the same
+  const mq = css.slice(css.indexOf("@media (max-width: 1024px)"), css.indexOf("@media (max-width: 720px)"));
+  assert.ok(/\.ds-nav button\.ds-navbtn > span\.ds-lbl/.test(mq),
+    "the <=1024px sidebar rule must hide the group-button labels as well");
+});
+
+test("the phone bottom bar keeps its group labels visible", () => {
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  const mq = css.slice(css.indexOf("@media (max-width: 720px)"));
+  assert.ok(/\.ds-nav button\.ds-navbtn > span\.ds-lbl\s*\{\s*display:\s*block/.test(mq.slice(0, mq.indexOf("@media (max-width: 640px)"))),
+    "the <=720px bottom bar must re-show the group-button labels it inherits hidden from the <=1024px rule");
+});
