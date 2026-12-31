@@ -5,6 +5,13 @@
 -- Everything here is ADDITIVE (new policies, new triggers, relaxed CHECKs) or a restriction on
 -- a direct write that the app does not use. No row is deleted and no stored value is rewritten.
 -- Run it whole. Every statement is safe to run again.
+--
+-- Applied to Supabase project zeqbepueevdnhlvoykvz on 2026-12-31.
+-- BEFORE applying, section 4 was re-verified against the live database: its first draft carried
+-- reconstructed bodies of team_members_guard() and operational_plans_biu() that were OLDER than
+-- production (they had lost the inactive-staff / team-full / duplicate checks, the aic_staff_id
+-- re-point and the submitted_at / submitted_by stamps). Section 4 now states exactly what
+-- production runs, so applying this file restores rather than regresses those two functions.
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -105,34 +112,36 @@ begin
   end loop;
 end $$;
 
--- ------------------------------------------------------------
--- 4. Live definitions that were changed straight in the dashboard and never written back to
---    this repo (migrations 0023 and 0041/0044 say "see the live definitions"). After this
---    file, the repo is the source of truth for both triggers.
---
---    NOTE: 4a is reconstructed from 0018 + 0023 ("a person can be placed on a team before
---    CNIC pictures / expiry exist"). Compare it against the live function once before you rely
---    on it:
---       select pg_get_functiondef('public.team_members_guard()'::regprocedure);
--- ------------------------------------------------------------
-
--- 4a. team_members_guard() — do not block a placement for a missing CNIC picture / expiry.
+-- 4a. team_members_guard() — restated from the LIVE definition (verified with
+--     pg_get_functiondef on 2026-12-31). The first draft of this migration carried a
+--     reconstructed body that had LOST the inactive-staff / team-full / already-on-a-team
+--     checks and the aic_staff_id re-point; running that draft would have let one person
+--     join two teams and would have rejected every transfer between Area Incharges.
+--     THIS body is what production runs; the repo is now the source of truth for it.
 create or replace function team_members_guard() returns trigger language plpgsql security definer set search_path = public as $$
-declare s staff%rowtype; t teams%rowtype;
+declare s staff%rowtype; t teams%rowtype; n int;
 begin
+  if not new.active then return new; end if;
   select * into s from staff where id = new.staff_id;
-  if not found then raise exception 'Staff member not found'; end if;
   select * into t from teams where id = new.team_id;
-  if not found then raise exception 'Team not found'; end if;
-  if t.uc_id is distinct from s.uc_id then raise exception 'The person belongs to a different union council than the team'; end if;
-  if t.aic_staff_id is distinct from s.aic_staff_id then raise exception 'The person reports to a different Area Incharge than the team'; end if;
-  if s.designation = 'driver' then raise exception 'A driver cannot be a team member'; end if;
-  -- missing CNIC pictures / expiry are shown as "incomplete" on the Staff page; they are not blocked here
+  if s.designation is distinct from 'team_member' then raise exception 'Only staff with designation Team Member can be placed on a team'; end if;
+  if s.status <> 'active' then raise exception 'Inactive staff cannot be placed on a team'; end if;
+  if t.aic_staff_id is null then raise exception 'This team has no Area Incharge assigned'; end if;
+  select count(*) into n from team_members where team_id = new.team_id and active and id is distinct from new.id;
+  if n >= 2 then raise exception 'A team can have at most 2 members'; end if;
+  if exists (select 1 from team_members where staff_id = new.staff_id and active and id is distinct from new.id) then
+    raise exception 'This person is already an active member of another team';
+  end if;
+  if s.aic_staff_id is distinct from t.aic_staff_id then
+    update staff set aic_staff_id = t.aic_staff_id where id = s.id;
+  end if;
   return new;
 end $$;
 
--- 4b. operational_plans_biu() — identical to migration 0044 (the picture-count check is gone;
---     only the day-wise route map is required to submit). Restated here so the two agree.
+-- 4b. operational_plans_biu() — restated from the LIVE definition (verified 2026-12-31).
+--     The first draft dropped the submitted_at / submitted_by stamps (and their reset when a
+--     plan reverts to draft); 15 submitted plans rely on those columns. The picture-count
+--     rule is gone (migration 0044) and the day map + AIC area map are still required.
 CREATE OR REPLACE FUNCTION public.operational_plans_biu()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -171,11 +180,13 @@ begin
     if new.children_households_1_5 is null or new.children_under_1 is null or new.total_households is null then raise exception 'Households and children figures must be filled in (enter 0 if there are none) before final submission'; end if;
     if tg_op = 'INSERT' then raise exception 'Save the plan before submitting'; end if;
     if not exists (select 1 from team_day_maps where campaign_id = new.campaign_id and team_id = new.team_id and campaign_day = new.campaign_day) then
-      raise exception 'Upload the route map for this team and day before submitting';
+      raise exception 'The Day % map of Team % has not been uploaded', new.campaign_day, t.team_no;
     end if;
     select area_map_path into a_map from staff where id = t.aic_staff_id;
-    if coalesce(a_map, '') = '' then raise exception 'The Area Incharge must upload an area map (Staff page) before the plan can be submitted'; end if;
+    if a_map is null then raise exception 'The Area Incharge''s Area Map has not been uploaded yet'; end if;
+    new.submitted_at := now(); new.submitted_by := auth.uid();
   end if;
+  if new.status = 'draft' and tg_op = 'UPDATE' and old.status = 'submitted' then new.submitted_at := null; new.submitted_by := null; end if;
   return new;
 end $function$;
 

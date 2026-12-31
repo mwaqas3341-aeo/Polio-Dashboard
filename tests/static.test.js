@@ -156,3 +156,34 @@ test("no inline event handler interpolates a value without escaping it", () => {
   }
   assert.deepEqual(bad, []);
 });
+
+test("migration 0046 keeps the live team_members_guard and operational_plans_biu checks", () => {
+  // 0046 was authored with reconstructed function bodies that were OLDER than production:
+  // they had lost the team capacity / inactive-staff / duplicate-member checks and the
+  // submitted_at stamp. Applying that draft would have let one person join two teams and
+  // would have rejected every transfer between Area Incharges. Keep the live bodies.
+  const sql = fs.readFileSync(path.join(ROOT, "supabase/migrations/0046_hardening_access_audit_days.sql"), "utf8");
+  const guard = sql.slice(sql.indexOf("create or replace function team_members_guard()"), sql.indexOf("create or replace function team_members_guard()") + 2500);
+  for (const needle of ["n >= 2", "Inactive staff cannot be placed on a team",
+                        "already an active member of another team",
+                        "update staff set aic_staff_id = t.aic_staff_id"]) {
+    assert.ok(guard.includes(needle), `team_members_guard() lost: ${needle}`);
+  }
+  const biu = sql.slice(sql.indexOf("operational_plans_biu()"));
+  for (const needle of ["new.submitted_at := now()", "new.submitted_by := auth.uid()",
+                        "new.submitted_at := null", "team_day_maps"]) {
+    assert.ok(biu.includes(needle), `operational_plans_biu() lost: ${needle}`);
+  }
+});
+
+test("migration 0046 has the missed-children write policies, audit triggers and day limits", () => {
+  const sql = fs.readFileSync(path.join(ROOT, "supabase/migrations/0046_hardening_access_audit_days.sql"), "utf8");
+  for (const p of ["mcc_insert", "mcc_update", "mcc_delete"]) assert.ok(new RegExp(`create policy ${p} `).test(sql), `missing policy ${p}`);
+  for (const t of ["team_day_maps", "operational_day_maps", "campaign_roster_snapshots", "staff_adjustment_history", "profiles"]) {
+    assert.ok(sql.includes(`'${t}'`), `audit trigger list should include ${t}`);
+  }
+  for (const t of ["operational_plans", "operational_day_maps", "fixed_transit_plans", "campaigns"]) {
+    assert.ok(new RegExp(`${t}[\\s\\S]{0,80}campaign_day between 1 and 7|${t}[\\s\\S]{0,120}total_days between 1 and 7`).test(sql),
+      `day limit for ${t} should be 1..7`);
+  }
+});
