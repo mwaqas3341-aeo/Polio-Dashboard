@@ -54,3 +54,6 @@ const DESIGNATIONS = { ucmo: "UCMO", aic: "Area Incharge", team_member: "Team Me
 const STATUS_LABEL = { active: "Active", left_campaign: "Left campaign", replaced: "Replaced", transferred: "Transferred", reserve: "Reserve", inactive: "Inactive" };
 const TEAM_TYPES = [["fixed", "Fixed"], ["transit", "Transit"], ["mobile", "Mobile"]];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Node (tests): expose the shared helpers; in the browser everything is a global already.
+if (typeof module !== "undefined") module.exports = { Validate, WALLETS, DESIGNATIONS, STATUS_LABEL, TEAM_TYPES, esc };

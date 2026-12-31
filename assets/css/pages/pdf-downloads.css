@@ -1,0 +1,4 @@
+/* pdf-downloads.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.big { padding:.8rem 1.4rem; font-size:1rem; } .prog { height:10px; background:var(--s2); border-radius:99px; overflow:hidden; margin-top:10px; display:none; } .prog i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--brand),var(--ok)); transition:width .2s; }
+ details.miss summary { cursor:pointer; font-weight:700; } details.miss ul { margin:.4rem 0 0 1rem; font-size:.85rem; } 

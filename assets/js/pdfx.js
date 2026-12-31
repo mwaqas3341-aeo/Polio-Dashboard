@@ -13,11 +13,15 @@
      PDFX.preview({title, filename, makeBytes})  modal: generate -> verify -> show every page -> Download button (same bytes)
      PDFX.textImage(str, opts)               canvas rendering of Urdu / non-Latin text for jsPDF documents                  */
 const PDFX = (() => {
-  const CFG = { pdfjs: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" };
+  const CFG = { pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js" };
   class NoData extends Error { constructor(m) { super(m || "There is nothing to put in this PDF yet."); this.name = "NoData"; } }
   const FONT = '"Jameel Noori Nastaleeq","Noto Nastaliq Urdu","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
 
-  const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("Could not load the PDF viewer library. Check your internet connection and reload.")); document.head.appendChild(s); });
+  const SRI = {
+    "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js": "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e",
+    "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js": "sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI",
+  };
+  const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; if (SRI[src]) { s.integrity = SRI[src]; s.crossOrigin = "anonymous"; } s.onerror = () => no(new Error("Could not load the PDF viewer library. Check your internet connection and reload.")); document.head.appendChild(s); });
   let libP = null;
   const pdfjs = () => libP || (libP = (window.pdfjsLib ? Promise.resolve() : loadScript(CFG.pdfjs)).then(() => { if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = CFG.worker; return pdfjsLib; }).catch(e => { libP = null; throw e; }));
 
@@ -25,7 +29,7 @@ const PDFX = (() => {
   // Landscape: microplan sheets, 2A and 2B.  Everything else (maps, UC / supervision / social-mobilization forms, lists) is portrait.
   const isLandscape = (h) => /fx-2a|class=["']sheet[ "']|data-landscape/.test(String(h));
   let libL = null;
-  const pdfLib = () => libL || (libL = (window.PDFLib ? Promise.resolve() : loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js")).then(() => window.PDFLib).catch(e => { libL = null; throw e; }));
+  const pdfLib = () => libL || (libL = (window.PDFLib ? Promise.resolve() : loadScript("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js")).then(() => window.PDFLib).catch(e => { libL = null; throw e; }));
   /* ONE-PAGE MODE (landscape sheets: operational plan, AIC summary, 2A, 2B): the sheet is measured and laid out just wide enough that all of it fits ONE A4 landscape page,
      nothing clipped and nothing spilling onto a second page. The wider the layout has to be, the smaller the type prints, so 2A gets a compact layout first. */
   const FIT_CSS = `.pdf-fit .scroll,.pdf-fit .fx-wrap{overflow:visible!important} .pdf-fit .fx-page{margin:0;box-sizing:border-box}

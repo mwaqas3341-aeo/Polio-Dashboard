@@ -1,0 +1,9 @@
+{
+  "name": "polio-dashboard",
+  "private": true,
+  "description": "Static dashboard (HTML + vanilla JS) over Supabase. Tests only — nothing here is needed to serve the site.",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "engines": { "node": ">=20" }
+}

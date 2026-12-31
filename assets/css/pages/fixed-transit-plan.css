@@ -1,0 +1,12 @@
+/* fixed-transit-plan.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.grp { margin-top:1.2rem; } .grp > h2 { border-bottom:2px solid #1a7f5a; padding-bottom:.25rem; }
+.tcard { border:1px solid var(--line); border-radius:8px; padding:.7rem .9rem; margin:.7rem 0; background:#fff; }
+.tcard h3 { margin:0 0 .4rem; } .tag { display:inline-block; padding:.1rem .5rem; border-radius:99px; background:#e8f3ee; font-size:.8rem; }
+.dayrow { display:grid; grid-template-columns:5.5rem 1.4fr 1.6fr 8rem 8rem 5.5rem; gap:.4rem; align-items:center; margin:.25rem 0; }
+.dayrow input { width:100%; box-sizing:border-box; } .dayhead { font-weight:bold; font-size:.85rem; color:#555; }
+.st { font-size:.8rem; } .st.sub { color:#1a7f5a; font-weight:bold; } .st.dr { color:#a66a00; }
+.btn.small { padding:.3rem .8rem; } .msg { font-size:.85rem; margin-left:.5rem; }
+@media (max-width:760px){ .dayrow { grid-template-columns:1fr 1fr; } .dayhead { display:none; } }
+@page { size: A4 portrait; margin: 8mm; }
+@media print { .sidebar, .topbar .noprint, .noprint, .btn { display:none !important; } .tcard { break-inside:avoid; } }

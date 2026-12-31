@@ -3,27 +3,78 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Desk review, validation and tour plan — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h"><link rel="stylesheet" href="../assets/css/forms.css?v=20261014h">
-<style> .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; } .tabs button { border:1.5px solid var(--b0); background:#fff; border-radius:999px; padding:7px 16px; font-weight:800; font-size:.82rem; cursor:pointer; color:var(--t2); } .tabs button.on { background:var(--brand); border-color:var(--brand); color:#fff; } .saved { color:var(--ok); font-weight:700; font-size:.85rem; } </style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a"><link rel="stylesheet" href="../assets/css/forms.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/supervision-forms.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
     <div class="topbar"><h1>Desk Review · Field Validation · Tour Plan</h1></div>
-    <p class="muted">Official 2026 formats. Choose the Area Incharge, fill the form for each team, then Save. Scores and totals are calculated automatically. Print gives a clean A4 landscape page you can save as PDF.</p>
-    <div class="dl-panel noprint"><div class="dl-row">
-      <div><label>Campaign</label><select id="campSel"></select></div>
-      <div><label>Area Incharge</label><select id="aicSel"></select></div>
+    <p class="muted">Official 2026 supervision formats.</p>    <div class="dl-panel noprint"><div class="dl-row">
+      <div><label>Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
       <div style="flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="saveBtn"><i class="bi bi-save"></i> Save</button><button class="btn secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print / PDF</button><button class="btn secondary" id="xlsBtn"><i class="bi bi-file-earmark-excel"></i> Excel</button></div>
     </div><div id="msg" class="muted" style="margin-top:6px"></div></div>
-    <div class="tabs noprint" id="tabs"><button data-t="desk" class="on">Desk Review</button><button data-t="fv">Field Validation</button><button data-t="tour">Tour Plan</button></div>
-    <div id="sheet"><p class="muted">Loading…</p></div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="../assets/js/config.js?v=20261014h"></script><script src="../assets/js/supabaseClient.js?v=20261014h"></script><script src="../assets/js/nav.js?v=20261014h"></script><script src="../assets/js/forms.js?v=20261014h"></script>
+    <div class="tabs noprint" id="tabs"><button data-t="desk" class="on">Desk Review</button><button data-t="fv">Field Validation</button><button data-t="tour">Tour Plan</button><button data-t="visits">Supervision visits</button></div>
+    <div id="sheet"></div>
+    <!-- Supervision visits register (was pages/supervision.html, merged into this page — UI-UX-PLAN.md §3.2) -->
+    <div id="visitsView" style="display:none;">
+      <div class="card">
+        <h2>Record a supervision visit</h2>
+        <form id="visitForm">
+          <div class="form-grid">
+            <div><label for="v_type">Form type</label>
+              <select id="v_type">
+                <option value="tour_plan">AIC tour plan</option>
+                <option value="field_validation">Field validation</option>
+                <option value="desk_review">Desk review</option>
+              </select>
+            </div>
+            <div><label for="v_team">Team no.</label><input type="number" id="v_team" required></div>
+            <div><label for="v_date">Visit date</label><input type="date" id="v_date" required></div>
+            <div><label for="v_time">Visit time</label><input type="time" id="v_time"></div>
+            <div><label for="v_reviewer">Reviewer name</label><input id="v_reviewer"></div>
+          </div>
+          <div style="margin-top:0.75rem;"><label for="v_purpose">Purpose</label><input id="v_purpose" placeholder="e.g. verify house-to-house coverage"></div>
+          <div style="margin-top:0.75rem;"><label for="v_feedback">Feedback / findings</label><textarea id="v_feedback" rows="3"></textarea></div>
+          <div class="error-text" id="visitError" style="display:none;"></div>
+          <button class="btn" style="margin-top:1rem;">Save visit</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Visits for this campaign</h2>
+        <div class="form-grid" style="margin-bottom:0.75rem;">
+          <div><label for="filterType">Form type</label>
+            <select id="filterType">
+              <option value="">All types</option>
+              <option value="tour_plan">AIC tour plan</option>
+              <option value="field_validation">Field validation</option>
+              <option value="desk_review">Desk review</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="visitsTable">
+            <thead><tr><th>Date</th><th>Team</th><th>Type</th><th>Reviewer</th><th>Purpose</th><th>Feedback</th></tr></thead>
+            <tbody><tr><td colspan="6" class="empty-state">No visits recorded yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script><script src="../assets/js/supabaseClient.js?v=20261101a"></script><script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script><script src="../assets/js/forms.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let B = null, tab = "desk", me = null, canEdit = false;
@@ -33,25 +84,35 @@ const curAic = () => B.aics.find(a => a.id === $("aicSel").value);
   const session = await requireAuth(); if (!session) return; renderSidebar("supervision-forms.html");
   { const { data: pr } = await supabaseClient.from("profiles").select("role, staff_id, uc_id").eq("id", session.user.id).single(); me = pr || { role: "viewer" }; } canEdit = ["admin", "district_coordinator", "ucmo", "aic", "encoder"].includes(me?.role); if (!canEdit) $("saveBtn").style.display = "none";
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name").order("start_date", { ascending: false });
-  $("campSel").innerHTML = (cs || []).map(c => `<option value="${c.id}">${FS.esc(c.name)}</option>`).join("") || `<option value="">No campaign yet</option>`;
-  $("campSel").onchange = load; $("aicSel").onchange = draw;
-  $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; [...$("tabs").children].forEach(x => x.classList.toggle("on", x === b)); draw(); };
+  PDC.onChange(load); $("aicSel").onchange = draw;      // the context bar owns the campaign
+  $("tabs").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    tab = b.dataset.t;
+    [...$("tabs").children].forEach(x => x.classList.toggle("on", x === b));
+    // the supervision-visits register is a separate view inside this page (§3.2 merge)
+    const visits = tab === "visits";
+    $("visitsView").style.display = visits ? "" : "none";
+    $("sheet").style.display = visits ? "none" : "";
+    document.querySelector(".dl-panel.noprint").style.display = visits ? "none" : "";
+    if (visits) loadVisits(); else draw();
+  };
   $("saveBtn").onclick = save; $("xlsBtn").onclick = xls;
-  $("sheet").addEventListener("click", (e) => { const b = e.target.closest("[data-fvall]"); if (!b) return; const a = curAic(), tn = b.dataset.fvall;
-    if (!confirm(`Mark all 10 checks as Yes for Team ${tn}?\n\nOnly do this after you have actually verified them in the field.`)) return;
+  $("sheet").addEventListener("click", async (e) => { const b = e.target.closest("[data-fvall]"); if (!b) return; const a = curAic(), tn = b.dataset.fvall;
+    if (!await UI.confirm(`Mark all 10 checks as Yes for Team ${tn}?\n\nOnly do this after you have actually verified them in the field.`)) return;
     FS.draft(B, "field_validation", a.id, d => { d.teams = d.teams || {}; const t = (d.teams[tn] = d.teams[tn] || { a: {} }); t.a = t.a || {}; FS.FV.forEach((_, i) => t.a[i] = "Yes"); if (!t.day) { const ts = FS.teamsOf(B, a.id); t.day = String((ts.findIndex(x => x.team_no === tn) % Math.min(Math.max(parseInt(B.campaign.total_days) || 3, 1), 5)) + 1); } }); $("msg").textContent = "Unsaved changes"; draw(); });
   $("sheet").addEventListener("change", onChange); $("sheet").addEventListener("input", (e) => { if (e.target.matches("[data-dh],[data-fh],[data-tp]") && e.target.tagName !== "SELECT") onChange(e, true); });
-  if ($("campSel").value) await load(); else $("sheet").innerHTML = `<p class="muted">Create a campaign first.</p>`;
+  await PDC.ready();
+  if (PDC.get().campaignId) await load(); else $("sheet").innerHTML = `<p class="muted">Create a campaign first.</p>`;
 })();
 async function load() {
-  $("sheet").innerHTML = `<p class="muted">Loading…</p>`;
-  B = await FS.loadBase($("campSel").value);
+  $("sheet").innerHTML = UI.skeleton(4);
+  B = await FS.loadBase(PDC.get().campaignId);
   $("aicSel").innerHTML = B.aics.map(a => `<option value="${a.id}">AIC ${FS.esc(a.aic_no)} — ${FS.esc(a.full_name)}</option>`).join("") || `<option value="">No Area Incharge</option>`;
   if (me?.role === "aic" && me.staff_id) { $("aicSel").value = me.staff_id; $("aicSel").disabled = true; }
   draw();
 }
 function draw() {
-  const a = curAic(); if (!a) { $("sheet").innerHTML = `<p class="muted">No Area Incharge found for this campaign's union council.</p>`; return; }
+  const a = curAic(); if (!a) { $("sheet").innerHTML = ``; return; }
   $("sheet").innerHTML = tab === "desk" ? FS.renderDesk(B, a, canEdit) : tab === "fv" ? FS.renderFV(B, a, canEdit) : FS.renderTour(B, a, canEdit);
 }
 let t0; function onChange(e, typing) {
@@ -85,6 +146,74 @@ function xls() {
     for (let d = 1; d <= days; d++) ts.forEach((t, i) => { const c = { ...FS.tourDefault(B, t, d, i), ...(((D.days || {})[d] || {})[t.team_no] || {}) }; rows.push([d, t.team_no, c.area, c.t1, c.t2, c.reason, c.remark]); }); }
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), TYPE[tab].slice(0, 28)); XLSX.writeFile(wb, `${TYPE[tab]}_AIC${a.aic_no}.xlsx`);
 }
+
+    (async () => {
+      const session = await requireAuth();
+      if (!session) return;
+      renderSidebar("supervision-forms.html");
+      await PDC.ready();                                  // the context bar owns the campaign
+    })();
+
+    document.getElementById("visitForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("visitError");
+      clearFormError(err);
+      const campaignId = PDC.get().campaignId;
+      const { error } = await supabaseClient.from("supervision_visits").insert({
+        campaign_id: campaignId,
+        form_type: document.getElementById("v_type").value,
+        team_no: Number(document.getElementById("v_team").value),
+        visit_date: document.getElementById("v_date").value,
+        visit_time: document.getElementById("v_time").value || null,
+        reviewer_name: document.getElementById("v_reviewer").value.trim() || null,
+        purpose: document.getElementById("v_purpose").value.trim() || null,
+        feedback: document.getElementById("v_feedback").value.trim() || null,
+      });
+      if (error) return showFormError(err, error);
+      document.getElementById("visitForm").reset();
+      await loadVisits();
+    });
+
+    // visits reload through the tab switcher and the type filter
+    document.getElementById("filterType").addEventListener("change", () => { if (tab === "visits") loadVisits(); });
+
+    async function loadVisits() {
+      const tbody = document.querySelector("#visitsTable tbody");
+      const campaignId = PDC.get().campaignId;
+      if (!campaignId) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Select a campaign above.</td></tr>`;
+        return;
+      }
+      let query = supabaseClient
+        .from("supervision_visits")
+        .select("visit_date, visit_time, team_no, form_type, reviewer_name, purpose, feedback")
+        .eq("campaign_id", campaignId)
+        .order("visit_date", { ascending: false });
+      const typeFilter = document.getElementById("filterType").value;
+      if (typeFilter) query = query.eq("form_type", typeFilter);
+
+      const { data, error } = await query;
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">${esc(error.message)}</td></tr>`;
+        return;
+      }
+      if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No visits recorded yet.</td></tr>`;
+        return;
+      }
+      const typeLabel = { tour_plan: "AIC tour plan", field_validation: "Field validation", desk_review: "Desk review" };
+      tbody.innerHTML = data.map(r => `
+        <tr>
+          <td>${r.visit_date}${r.visit_time ? " " + r.visit_time : ""}</td>
+          <td>${r.team_no}</td>
+          <td>${typeLabel[r.form_type] || r.form_type}</td>
+          <td>${r.reviewer_name ?? "—"}</td>
+          <td>${r.purpose ?? "—"}</td>
+          <td class="muted">${r.feedback ?? "—"}</td>
+        </tr>
+      `).join("");
+    }
+  
 </script>
 </body>
 </html>

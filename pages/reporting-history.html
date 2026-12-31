@@ -3,22 +3,29 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Previous reporting — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h"><link rel="stylesheet" href="../assets/css/forms.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a"><link rel="stylesheet" href="../assets/css/forms.css?v=20261101a">
 </head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
     <div class="topbar"><h1>Form 2A — prepared forms</h1></div>
-    <p class="muted">Only 2A forms that were actually prepared appear here. Viewing or downloading always uses the latest saved team reports.</p>
-    <div class="dl-panel"><div class="dl-row"><div><label>Campaign</label><select id="campSel"></select></div><div><label>Area Incharge</label><select id="aicSel"></select></div></div><div id="msg" class="muted" style="margin-top:6px"></div></div>
-    <div class="card"><div class="table-wrap" id="list"><p class="muted">Loading…</p></div>
+    <p class="muted">2A forms that were already prepared.</p>    <div class="dl-panel"><div class="dl-row"><div><label>Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div></div><div id="msg" class="muted" style="margin-top:6px"></div></div>
+    <div class="card"><div class="table-wrap" id="list"></div>
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="prevAllBtn"><i class="bi bi-eye"></i> Preview all prepared forms</button><button class="btn" id="allBtn"><i class="bi bi-file-earmark-pdf"></i> Download all prepared forms (one PDF)</button></div></div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="../assets/js/config.js?v=20261014h"></script><script src="../assets/js/supabaseClient.js?v=20261014h"></script><script src="../assets/js/nav.js?v=20261014h"></script><script src="../assets/js/forms.js?v=20261014h"></script><script src="../assets/js/pdfx.js?v=20261014h"></script>
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script><script src="../assets/js/supabaseClient.js?v=20261101a"></script><script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script><script src="../assets/js/forms.js?v=20261101a"></script><script src="../assets/js/pdfx.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = FS.esc; let B = null, me = null, camps = [];
 const curAic = () => B.aics.find(a => a.id === $("aicSel").value);
@@ -26,12 +33,12 @@ const curAic = () => B.aics.find(a => a.id === $("aicSel").value);
   const session = await requireAuth(); if (!session) return; renderSidebar("reporting-history.html");
   { const { data: pr } = await supabaseClient.from("profiles").select("role, staff_id").eq("id", session.user.id).single(); me = pr || { role: "viewer" }; }
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name, status").order("start_date", { ascending: false }); camps = cs || [];
-  $("campSel").innerHTML = camps.map(c => `<option value="${c.id}">${E(c.name)}${c.status === "closed" ? " (closed)" : ""}</option>`).join("") || `<option value="">No campaign yet</option>`;
-  $("campSel").onchange = load; $("aicSel").onchange = async () => { await loadPF(); draw(); }; $("allBtn").onclick = () => pdf(allDays()); $("prevAllBtn").onclick = () => previewPdf(allDays());
+  PDC.onChange(load); $("aicSel").onchange = async () => { await loadPF(); draw(); }; $("allBtn").onclick = () => pdf(allDays()); $("prevAllBtn").onclick = () => previewPdf(allDays());
   $("list").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (!b) return; const one = [{ d: Number(b.dataset.d), cu: b.dataset.cu === "1" }]; if (b.dataset.act === "prev") previewPdf(one); else pdf(one); });
-  if ($("campSel").value) await load(); else $("list").innerHTML = `<p class="muted">No campaign yet.</p>`;
+  await PDC.ready();
+  if (PDC.get().campaignId) await load(); else $("list").innerHTML = `<p class="muted">No campaign yet.</p>`;
 })();
-async function load() { $("list").innerHTML = `<p class="muted">Loading…</p>`; B = await FS.loadBase($("campSel").value);
+async function load() { $("list").innerHTML = UI.skeleton(4); B = await FS.loadBase(PDC.get().campaignId);
   $("aicSel").innerHTML = B.aics.map(a => `<option value="${a.id}">AIC ${E(a.aic_no)} — ${E(a.full_name)}</option>`).join("") || `<option value="">No Area Incharge</option>`;
   if (me.role === "aic" && me.staff_id) { $("aicSel").value = me.staff_id; $("aicSel").disabled = true; } await loadPF(); draw(); }
 let PF = [];
@@ -41,7 +48,7 @@ function rows() { const a = curAic(); if (!a) return []; const ids = new Set(FS.
     return { d: x.campaign_day, cu: x.is_catchup, n: x.teams_reported, of: x.teams_total, last: x.prepared_at, stale: !!(last && last > x.prepared_at), label: FS.dayLabel(B, x.campaign_day, x.is_catchup), date: FS.dayDate(B, x.is_catchup ? nd + x.campaign_day : x.campaign_day) }; }); }
 const allDays = () => rows().map(r => ({ d: r.d, cu: r.cu }));
 function draw() { const r = rows();
-  $("list").innerHTML = r.length ? `<table><thead><tr><th>Day</th><th>Date</th><th>Teams reported</th><th>Prepared</th><th></th></tr></thead><tbody>${r.map(x => `<tr><td><b>${x.label}</b></td><td>${x.date}</td><td>${x.n} of ${x.of}</td><td>${x.last ? new Date(x.last).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}${x.stale ? ' <span class="badge attention">reports edited since — re-prepare on the Reporting page</span>' : ""}</td><td style="white-space:nowrap"><button class="btn small secondary" data-act="prev" data-d="${x.d}" data-cu="${x.cu ? 1 : 0}"><i class="bi bi-eye"></i> Preview</button> <button class="btn small" data-d="${x.d}" data-cu="${x.cu ? 1 : 0}"><i class="bi bi-download"></i> 2A PDF</button></td></tr>`).join("")}</tbody></table>` : `<p class="muted">No 2A form has been prepared for this campaign yet.</p>`;
+  $("list").innerHTML = r.length ? `<table><thead><tr><th>Day</th><th>Date</th><th>Teams reported</th><th>Prepared</th><th></th></tr></thead><tbody>${r.map(x => `<tr><td><b>${x.label}</b></td><td>${x.date}</td><td>${x.n} of ${x.of}</td><td>${x.last ? new Date(x.last).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}${x.stale ? ' <span class="badge attention">reports edited since — re-prepare on the Reporting page</span>' : ""}</td><td style="white-space:nowrap"><button class="btn small secondary" data-act="prev" data-d="${x.d}" data-cu="${x.cu ? 1 : 0}"><i class="bi bi-eye"></i> Preview</button> <button class="btn small" data-d="${x.d}" data-cu="${x.cu ? 1 : 0}"><i class="bi bi-download"></i> 2A PDF</button></td></tr>`).join("")}</tbody></table>` : ``;
   $("allBtn").style.display = $("prevAllBtn").style.display = r.length ? "" : "none"; }
 function pdfJob(list) {
   const a = curAic(); if (!a || !list.length) return null;

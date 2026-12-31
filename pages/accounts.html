@@ -3,27 +3,22 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Login accounts — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
-<style>
-  .btn.small { padding:.3rem .8rem; } .btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }
-  .badge2 { display:inline-block; padding:.05rem .5rem; border-radius:99px; font-size:.78rem; background:#eee; }
-  .badge2.ok { background:#dff3e8; color:#14633f; } .badge2.warn { background:#fff1d6; color:#8a5a00; } .badge2.off { background:#fde0e0; color:#9b1c1c; }
-  .bar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.6rem 0; }
-  #results .ok { color:#14633f; } #results .bad { color:#9b1c1c; } #results div { margin:.15rem 0; font-size:.9rem; }
-</style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/accounts.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
     <div class="topbar"><h1>Login accounts — Area Incharges &amp; team leaders</h1></div>
-    <p class="muted">Each person signs in with their <b>13-digit CNIC</b> as the username and the <b>same CNIC as the first password</b>. Passwords are not changed by users; only an administrator can reset them. Only an administrator or the UCMO of the union council can create, reset or disable these logins. Each team has <b>one login only — its team leader</b> (the leader set in Staff Management); other team members do not get logins. If a team's leader is changed, disable the old leader's login and create one for the new leader. A login needs a valid 13-digit CNIC in Staff Management.</p>
-    <div class="card">
+        <div class="card">
       <div class="form-grid">
-        <div><label>Union council</label><select id="ucSel"></select></div>
-        <div><label>Show</label><select id="kindSel"><option value="">Area Incharges and team leaders</option><option value="ucmo">UCMO (administrators only)</option><option value="aic">Area Incharges</option><option value="team_member">Team leaders</option></select></div>
-        <div><label>Login status</label><select id="stSel"><option value="">All</option><option value="none">No login yet</option><option value="has">Has a login</option><option value="must">Has not changed the first password</option><option value="off">Disabled</option></select></div>
-        <div><label>Search name or CNIC</label><input id="q" placeholder="type to filter"></div>
+        <div><label>Union council</label><select id="ucSel" aria-label="Union council"></select></div>
+        <div><label>Show</label><select id="kindSel" aria-label="Account kind"><option value="">Area Incharges and team leaders</option><option value="ucmo">UCMO (administrators only)</option><option value="aic">Area Incharges</option><option value="team_member">Team leaders</option></select></div>
+        <div><label for="ucSel" for="ucSel">Login status</label><select id="stSel"><option value="">All</option><option value="none">No login yet</option><option value="has">Has a login</option><option value="must">Has not changed the first password</option><option value="off">Disabled</option></select></div>
+        <div><label for="stSel" for="stSel">Search name or CNIC</label><input id="q" placeholder="type to filter"></div>
       </div>
       <div class="bar">
         <button class="btn small" onclick="act('create', true)">Create logins for all without one</button>
@@ -37,13 +32,18 @@
     </div>
     <div class="card"><div class="table-wrap"><table>
       <thead><tr><th><input type="checkbox" id="all"></th><th>Name</th><th>CNIC (username)</th><th>Type</th><th>Area Incharge / team</th><th>Login</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody></table></div></div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../assets/js/config.js?v=20261014h"></script>
-<script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-<script src="../assets/js/nav.js?v=20261014h"></script>
+      <tbody id="rows"><tr><td colspan="6">${UI.skeleton(4)}</td></tr></tbody></table></div></div>
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+<script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -64,7 +64,7 @@ let P = [], ME;   // people rows for the chosen UC
 
 async function load() {
   const uc = $("ucSel").value; if (!uc) { $("rows").innerHTML = `<tr><td colspan="6" class="empty-state">No union council available.</td></tr>`; return; }
-  $("rows").innerHTML = `<tr><td colspan="6" class="empty-state">Loading…</td></tr>`;
+  $("rows").innerHTML = `<tr><td colspan="6">${UI.skeleton(4)}</td></tr>`;
   if (ME === undefined) ME = (await loadCurrentProfile())?.role || null;
   const kinds = ME === "admin" ? ["ucmo", "aic", "team_member"] : ["aic", "team_member"];
   const { data: staff, error } = await supabaseClient.from("staff").select("id, full_name, cnic, designation, status, aic_no, aic_staff_id").eq("uc_id", uc).in("designation", kinds).eq("status", "active");
@@ -99,9 +99,9 @@ function draw() {
 
 async function act(action, allMissing) {
   let ids = allMissing ? P.filter(p => !p.prof).map(p => p.id) : [...document.querySelectorAll(".pick:checked")].map(c => c.value);
-  if (!ids.length) { alert(allMissing ? "Everyone listed already has a login." : "Tick at least one person first."); return; }
+  if (!ids.length) { UI.bad(allMissing ? "Everyone listed already has a login." : "Tick at least one person first."); return; }
   const text = { create: `Create ${ids.length} login(s)? Username and first password will be each person's CNIC.`, reset: `Reset ${ids.length} password(s) to the CNIC?`, disable: `Disable ${ids.length} login(s)? They will not be able to sign in.`, enable: `Enable ${ids.length} login(s)?` }[action];
-  if (!confirm(text)) return;
+  if (!await UI.confirm(text)) return;
   $("busy").textContent = "Working…"; const out = [];
   for (let i = 0; i < ids.length; i += 50) {
     const { data, error } = await supabaseClient.functions.invoke("staff-accounts", { body: { action, staff_ids: ids.slice(i, i + 50) } });

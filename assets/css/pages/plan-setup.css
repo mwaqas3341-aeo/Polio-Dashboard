@@ -1,0 +1,17 @@
+/* plan-setup.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.yn { display:inline-flex; gap:6px; } .yn button { border:1.5px solid var(--b0); background:#fff; border-radius:999px; padding:5px 18px; font-weight:800; cursor:pointer; font-size:.85rem; color:var(--t2); }
+.yn button.on-yes { background:var(--ok); border-color:var(--ok); color:#fff; } .yn button.on-no { background:var(--t2); border-color:var(--t2); color:#fff; }
+.q { padding:10px 0; border-bottom:1px dashed var(--b0); } .q:last-child { border-bottom:0; } .q .qt { font-weight:700; margin-bottom:6px; }
+.sub { margin:8px 0 2px 14px; padding:10px 12px; background:var(--brand-light); border-radius:var(--r2); display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px 12px; }
+.teamcard { border-top:4px solid var(--accent); } .teamcard.done { border-top-color:var(--ok); }
+.pbar { height:10px; background:var(--s2); border-radius:99px; overflow:hidden; } .pbar i { display:block; height:100%; background:linear-gradient(90deg,var(--brand),var(--ok)); width:0; transition:width .3s; }
+.st { font-size:.8rem; font-weight:700; } .st.ok { color:var(--ok); } .st.todo { color:var(--warn); }
+.auto { background:#eef6ff; border:1px solid #cfe3fb; border-radius:var(--r2); padding:10px 12px; margin:6px 0; }
+.auto .big { font-size:1.4rem; font-weight:800; } .stepno { display:inline-block; min-width:22px; height:22px; line-height:22px; text-align:center; border-radius:99px; background:var(--brand); color:#fff; font-size:.75rem; margin-right:6px; }
+.item { border:1px solid var(--b0); border-radius:var(--r2); padding:8px 10px; margin:8px 0; background:#fff; } .item .nm { font-weight:700; }
+.cvrow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0; } .cvrow input[type=number] { width:110px; } .cvrow select { width:auto; }
+.master { color:#555; font-size:.85rem; } .actual { color:var(--ok); font-weight:700; } .warnt { color:var(--warn); font-weight:700; }
+.review { border:2px solid var(--brand); border-radius:var(--r2); padding:10px 12px; margin-top:10px; } .review table { width:100%; border-collapse:collapse; font-size:.9rem; } .review td, .review th { padding:4px 6px; border-bottom:1px solid var(--b0); text-align:left; }
+.scrollx { overflow-x:auto; } details.mc summary { cursor:pointer; color:var(--brand); font-weight:700; }
+@media (max-width:640px) { .cvrow input[type=number] { width:90px; } .sub { margin-left:0; } }

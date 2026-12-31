@@ -1,0 +1,4 @@
+/* report-2b.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.stat { display:flex; gap:10px; flex-wrap:wrap; align-items:center; } .dot { width:9px; height:9px; border-radius:50%; background:var(--ok); display:inline-block; animation:pulse 2s infinite; } @keyframes pulse { 50% { opacity:.3; } }
+ .newrep { background:var(--warn-bg); border:1px solid var(--warn); border-radius:8px; padding:6px 10px; font-weight:700; font-size:.85rem; display:none; } 

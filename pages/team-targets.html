@@ -3,31 +3,22 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Team targets — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>Team targets</h1></div>
-      <p class="muted">Targets are prepared automatically: when an Area Incharge submits a team's Operational Plan for a day and has confirmed that team's questionnaire, the team's target for that day is filled in from the plan. A target you type here by hand is kept and never overwritten.</p>
-      <p class="muted">
-        These are <strong>your</strong> plan numbers — set them here as the Area
-        Incharge. The total is always the sum of three parts —
-        <strong>school children</strong> (from the School list), <strong>household
-        children</strong> (from House registration), and <strong>MMP/HRMP
-        children</strong> (from the MMP/CNIC list) — so none of the three can be
-        left out by mistake. Pick a campaign, team, and day, then "Pull reference
-        numbers" to bring in what's already in your registers as a starting
-        point — adjust any of the three before saving if your own plan differs.
-      </p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
+      <div class="topbar"><h1>Team targets</h1></div>
+            
       <div class="card">
         <h2>Set a target</h2>
         <div class="form-grid">
-          <div><label>Campaign</label><select id="t_campaign" required></select></div>
           <div><label>Team no.</label><input type="number" id="t_team" required></div>
-          <div><label>Campaign day</label><input type="number" id="t_day" min="1" required></div>
+          <div><label for="t_team" for="t_team">Campaign day</label><input type="number" id="t_day" min="1" required></div>
         </div>
         <button class="btn secondary" id="pullBtn" style="margin-top:0.75rem;">Pull reference numbers</button>
         <p class="muted" id="pullNote" style="margin-top:0.5rem;"></p>
@@ -35,13 +26,13 @@
         <form id="targetForm">
           <div class="form-grid" style="margin-top:0.75rem;">
             <div><label>Target school children</label><input type="number" id="t_school" min="0" value="0" required></div>
-            <div><label>Target household children</label><input type="number" id="t_household" min="0" value="0" required></div>
-            <div><label>Target MMP/HRMP children</label><input type="number" id="t_mmp" min="0" value="0" required></div>
-            <div><label>Target households (houses)</label><input type="number" id="t_households" min="0" value="0" required></div>
+            <div><label for="t_school" for="t_school">Target household children</label><input type="number" id="t_household" min="0" value="0" required></div>
+            <div><label for="t_school" for="t_school">Target MMP/HRMP children</label><input type="number" id="t_mmp" min="0" value="0" required></div>
+            <div><label for="t_household" for="t_household">Target households (houses)</label><input type="number" id="t_households" min="0" value="0" required></div>
           </div>
           <div class="kpi-row" style="margin-top:0.75rem;">
             <div class="kpi"><div class="value" id="totalPreview">0</div><div class="label">Total target children (auto-summed)</div></div>
-            <div class="kpi"><div class="value" id="vaccinePreview">0</div><div class="label">Vaccine doses needed (×1.11)</div></div>
+            <div class="kpi"><div class="value" id="vaccinePreview">0</div><div class="label" id="vaccineLabel">Vaccine doses needed</div></div>
           </div>
           <div style="margin-top:0.75rem;"><label>Notes (optional)</label><input id="t_notes" placeholder="Why you picked this number, any adjustment made"></div>
           <div class="error-text" id="targetError" style="display:none;"></div>
@@ -51,44 +42,83 @@
 
       <div class="card">
         <h2>Targets for a campaign</h2>
-        <label>Show campaign</label>
-        <select id="filterCampaign" style="max-width:320px;"></select>
         <div class="table-wrap" style="margin-top:0.75rem;">
           <table id="table">
             <thead>
               <tr>
                 <th>Team</th><th>Day</th>
                 <th>School target</th><th>Household target</th><th>MMP/HRMP target</th><th>Total children</th>
-                <th>Target houses</th><th>Vaccine needed</th><th>Notes</th>
+                <th>Target houses</th><th>Vaccine needed</th><th>Source</th><th>Notes</th>
               </tr>
             </thead>
-            <tbody><tr><td colspan="9" class="empty-state">Select a campaign above.</td></tr></tbody>
+            <tbody><tr><td colspan="10" class="empty-state">Select a campaign above.</td></tr></tbody>
           </table>
         </div>
       </div>
-    </main>
+    
+
+      <!-- Register totals reference (was pages/team-plan.html, folded in as a collapsible panel — UI-UX-PLAN.md §3.2) -->
+      <details class="ds-details" id="refPanel">
+        <summary><i class="bi bi-table"></i> Reference: what the registers add up to
+          <span class="muted">— a live cross-check, not a target</span></summary>
+        <div class="card">
+          <button class="btn secondary" id="refExportBtn">Export to Excel</button>
+          <div class="kpi-row" id="refTotalsRow" style="margin-top:1rem;"></div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="refTable">
+              <thead>
+                <tr>
+                  <th>Team</th><th>Day</th>
+                  <th>School children</th><th>Household children</th><th>Total children</th>
+                  <th>Vaccine doses needed</th><th>Target households</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7" class="empty-state">Nothing to compute yet — add schools, households, or MMP contacts for this campaign first.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
-  <script src="../assets/js/crud.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+  <script src="../assets/js/validators.js?v=20261101a"></script>
+  <script src="../assets/js/crud.js?v=20261101a"></script>
+  <script src="../assets/js/export.js?v=20261101a"></script>
   <script>
+    let DOSE = 1.11;          // doses per child from the Calculation formulas page (1.11 until it is changed there)
+    const COLSPAN = 10;
+
+    /* The formula belongs to the campaign's union council; read it whenever a campaign is chosen. */
+    async function loadDose(campaignId) {
+      if (!campaignId) { DOSE = 1.11; paintDose(); return; }
+      const { data: c } = await supabaseClient.from("campaigns").select("uc_id").eq("id", campaignId).maybeSingle();
+      const f = await loadFormula(c && c.uc_id);
+      DOSE = Number(f.doses_per_child) || 1.11;
+      paintDose();
+      updatePreview();
+    }
+    function paintDose() { document.getElementById("vaccineLabel").textContent = `Vaccine doses needed (×${DOSE})`; }
+
     (async () => {
       const session = await requireAuth();
       if (!session) return;
       renderSidebar("team-targets.html");
-      await Promise.all([
-        populateCampaignSelect(document.getElementById("t_campaign"), { includeBlank: false }),
-        populateCampaignSelect(document.getElementById("filterCampaign")),
-      ]);
+      paintDose();
+      // the context bar (nav.js + context.js) owns the campaign
       const preselect = new URLSearchParams(window.location.search).get("campaign");
-      if (preselect) {
-        document.getElementById("filterCampaign").value = preselect;
-        document.getElementById("t_campaign").value = preselect;
-        await loadTable(preselect);
-      }
+      if (preselect && PDC.get().campaignId !== preselect) PDC.set({ campaignId: preselect });
+      const s0 = await PDC.ready();
+      if (s0.campaignId) { await loadDose(s0.campaignId); await loadTable(s0.campaignId); }
     })();
 
     function updatePreview() {
@@ -97,7 +127,7 @@
       const mmp = Number(document.getElementById("t_mmp").value) || 0;
       const total = school + household + mmp;
       document.getElementById("totalPreview").textContent = total;
-      document.getElementById("vaccinePreview").textContent = (total * 1.11).toFixed(2);
+      document.getElementById("vaccinePreview").textContent = (total * DOSE).toFixed(2);
     }
     ["t_school", "t_household", "t_mmp"].forEach(id =>
       document.getElementById(id).addEventListener("input", updatePreview)
@@ -105,7 +135,7 @@
 
     document.getElementById("pullBtn").addEventListener("click", async () => {
       const note = document.getElementById("pullNote");
-      const campaignId = document.getElementById("t_campaign").value;
+      const campaignId = PDC.get().campaignId;
       const teamNo = Number(document.getElementById("t_team").value);
       const day = Number(document.getElementById("t_day").value);
       if (!campaignId || !teamNo || !day) {
@@ -113,8 +143,11 @@
         return;
       }
       const { data, error } = await supabaseClient
-        .from("team_day_plan").select("*")
-        .eq("campaign_id", campaignId).eq("team_no", teamNo).eq("campaign_day", day)
+        .from("team_day_plan")
+        .select("school_children, household_children, mmp_children, household_houses")
+        .eq("campaign_id", campaignId)
+        .eq("team_no", teamNo)
+        .eq("campaign_day", day)
         .maybeSingle();
       if (error) { note.textContent = error.message; return; }
       if (!data) {
@@ -133,7 +166,7 @@
       e.preventDefault();
       const err = document.getElementById("targetError");
       clearFormError(err);
-      const campaignId = document.getElementById("t_campaign").value;
+      const campaignId = PDC.get().campaignId;
       const { data: { user } } = await supabaseClient.auth.getUser();
       const { error } = await supabaseClient.from("team_targets").upsert({
         campaign_id: campaignId,
@@ -145,49 +178,107 @@
         target_households: Number(document.getElementById("t_households").value),
         notes: document.getElementById("t_notes").value.trim() || null,
         set_by: user.id,
+        auto_from_plan: false,       // typed by hand: the automatic plan sync (migration 0042) must never overwrite it
+        source_plan_id: null,
         updated_at: new Date().toISOString(),
       }, { onConflict: "campaign_id,team_no,campaign_day" });
       if (error) return showFormError(err, error);
       document.getElementById("targetForm").reset();
       updatePreview();
       document.getElementById("pullNote").textContent = "";
-      if (document.getElementById("filterCampaign").value === campaignId) await loadTable(campaignId);
+      await loadTable(campaignId);
     });
 
-    document.getElementById("filterCampaign").addEventListener("change", (e) => loadTable(e.target.value));
+    PDC.onChange(async (st) => {
+      if (!st.campaignId) return;
+      await loadDose(st.campaignId);
+      await loadTable(st.campaignId);
+    });
 
     async function loadTable(campaignId) {
       const tbody = document.querySelector("#table tbody");
       if (!campaignId) {
-        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">Select a campaign above.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${COLSPAN}" class="empty-state">Select a campaign above.</td></tr>`;
         return;
       }
-      const { data, error } = await supabaseClient
-        .from("team_plan")
-        .select("*")
-        .eq("campaign_id", campaignId)
-        .order("team_no").order("campaign_day");
+      /* team_plan (migration 0043) does NOT expose auto_from_plan, so read it separately and merge by team/day. */
+      const [{ data, error }, flagsRes] = await Promise.all([
+        supabaseClient
+          .from("team_plan")
+          .select("*")
+          .eq("campaign_id", campaignId)
+          .order("team_no").order("campaign_day"),
+        supabaseClient
+          .from("team_targets")
+          .select("team_no, campaign_day, auto_from_plan")
+          .eq("campaign_id", campaignId),
+      ]);
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">${error.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${COLSPAN}" class="empty-state">${esc(error.message)}</td></tr>`;
         return;
       }
+      // flagsRes is the {data, error} of the second query — the array lives in flagsRes.data
+      const auto = new Map(((flagsRes && flagsRes.data) || []).map(f => [`${f.team_no}:${f.campaign_day}`, f.auto_from_plan]));
       if (!data.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No targets set yet for this campaign — add one above.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${COLSPAN}" class="empty-state">No targets set yet for this campaign — add one above.</td></tr>`;
         return;
       }
       tbody.innerHTML = data.map(r => `
         <tr>
-          <td>${r.team_no}</td><td>${r.campaign_day}</td>
-          <td>${r.target_school_children}${r.target_school_children !== r.computed_school_children ? ` <span class="badge attention" title="Registers say ${r.computed_school_children}">≠ reg</span>` : ""}</td>
-          <td>${r.target_household_children}${r.target_household_children !== r.computed_household_children ? ` <span class="badge attention" title="Registers say ${r.computed_household_children}">≠ reg</span>` : ""}</td>
-          <td>${r.target_mmp_children}${r.target_mmp_children !== r.computed_mmp_children ? ` <span class="badge attention" title="Registers say ${r.computed_mmp_children}">≠ reg</span>` : ""}</td>
-          <td><strong>${r.target_children}</strong></td>
-          <td>${r.target_households}</td>
-          <td>${r.vaccine_needed}</td>
-          <td class="muted">${r.notes ?? ""}</td>
+          <td>${esc(r.team_no)}</td><td>${esc(r.campaign_day)}</td>
+          <td>${esc(r.target_school_children)}${r.target_school_children !== r.computed_school_children ? ` <span class="badge attention" title="Registers say ${esc(r.computed_school_children)}">≠ reg</span>` : ""}</td>
+          <td>${esc(r.target_household_children)}${r.target_household_children !== r.computed_household_children ? ` <span class="badge attention" title="Registers say ${esc(r.computed_household_children)}">≠ reg</span>` : ""}</td>
+          <td>${esc(r.target_mmp_children)}${r.target_mmp_children !== r.computed_mmp_children ? ` <span class="badge attention" title="Registers say ${esc(r.computed_mmp_children)}">≠ reg</span>` : ""}</td>
+          <td><strong>${esc(r.target_children)}</strong></td>
+          <td>${esc(r.target_households)}</td>
+          <td>${esc(r.vaccine_needed)}</td>
+          <td>${auto.get(`${r.team_no}:${r.campaign_day}`) ? '<span class="badge ok">from plan</span>' : '<span class="badge">typed</span>'}</td>
+          <td class="muted">${esc(r.notes ?? "")}</td>
         </tr>
       `).join("");
     }
+
+    /* ---------- register totals (folded in from team-plan.html) ---------- */
+    let refRows = [];
+    async function loadRef(campaignId) {
+      const tbody = document.querySelector("#refTable tbody");
+      const totalsRow = document.getElementById("refTotalsRow");
+      if (!campaignId) { tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Select a campaign above.</td></tr>`; totalsRow.innerHTML = ""; return; }
+      const { data, error } = await supabaseClient.from("team_day_plan").select("*").eq("campaign_id", campaignId).order("team_no").order("campaign_day");
+      if (error) { tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${esc(error.message)}</td></tr>`; return; }
+      if (!data.length) { tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Nothing to compute yet — add schools, households, or MMP contacts for this campaign first.</td></tr>`; totalsRow.innerHTML = ""; refRows = []; return; }
+      refRows = data;
+      tbody.innerHTML = data.map(r => `
+        <tr>
+          <td>${esc(r.team_no)}</td><td>${esc(r.campaign_day)}</td>
+          <td>${esc(r.school_children)}</td><td>${esc(r.household_children)}</td>
+          <td><strong>${esc(r.total_children)}</strong></td>
+          <td>${esc(r.vaccine_needed)}</td><td>${esc(r.target_households)}</td>
+        </tr>`).join("");
+      const totals = data.reduce((acc, r) => {
+        acc.children += Number(r.total_children) || 0;
+        acc.vaccine += Number(r.vaccine_needed) || 0;
+        acc.houses += Number(r.target_households) || 0;
+        return acc;
+      }, { children: 0, vaccine: 0, houses: 0 });
+      totalsRow.innerHTML = `
+        <div class="kpi"><div class="value">${data.length}</div><div class="label">Team-day plans generated</div></div>
+        <div class="kpi"><div class="value">${totals.children}</div><div class="label">Total children (all teams/days)</div></div>
+        <div class="kpi"><div class="value">${totals.vaccine.toFixed(2)}</div><div class="label">Vaccine doses needed (×<span id="refDoseFactor">${DOSE}</span>)</div></div>
+        <div class="kpi"><div class="value">${totals.houses}</div><div class="label">Target households</div></div>`;
+    }
+    document.getElementById("refExportBtn").addEventListener("click", () => {
+      if (!refRows.length) return;
+      const headers = ["SR NO.", "TEAM NO.", "DAY", "SCHOOL CHILDREN", "HOUSE HOLD CHILDREN", "TOTAL CHILDREN", "VACCINE NEEDED", "TARGET HOUSEHOLDS"];
+      const rows = refRows.map((r, i) => [i + 1, r.team_no, r.campaign_day, r.school_children, r.household_children, r.total_children, r.vaccine_needed, r.target_households]);
+      exportSheetToExcel(`Team_Micro_Plan.xlsx`, "Team Micro Plan Summaries", headers, rows);
+    });
+
+    /* the reference panel follows the same campaign as everything else */
+    document.getElementById("refPanel").addEventListener("toggle", (e) => {
+      if (e.target.open) loadRef(PDC.get().campaignId);
+    });
+    PDC.onChange((st) => { if (st.campaignId && document.getElementById("refPanel").open) loadRef(st.campaignId); });
   </script>
 </body>
 </html>

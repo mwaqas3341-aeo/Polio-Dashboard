@@ -1,0 +1,38 @@
+/* staff.html — page-specific styles (moved out of an inline <style> block, UI-UX-PLAN.md §1).
+   Loaded after app.css, so these rules win over the shared components where they overlap. */
+.hdr { display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-end; }
+.hdr > div { min-width:14rem; flex:1; }
+.board .ucmo { border:2px solid #1a7f5a; border-radius:var(--radius); padding:.8rem 1rem; background:#f2faf6; }
+.big { font-size:1.05rem; font-weight:600; }
+.bar { height:.5rem; background:#e3e8e6; border-radius:99px; overflow:hidden; margin:.2rem 0 .5rem; } .bar i { display:block; height:100%; background:#1a7f5a; }
+.aic { border:1px solid var(--line); border-radius:var(--radius); margin:.7rem 0; padding:.7rem .9rem; background:#fff; }
+.aic.empty { background:#fafafa; border-style:dashed; display:flex; justify-content:space-between; align-items:center; color:#666; }
+.team { border-top:1px dashed var(--line); padding:.5rem 0; }
+.cnicpics { display:inline-flex; gap:6px; flex-wrap:wrap; vertical-align:middle; margin:.25rem 0; }
+.cnicpics img { height:74px; border:1px solid #9aa5a0; border-radius:5px; cursor:zoom-in; background:#fff; }
+#cnicBox { position:fixed; inset:0; background:rgba(15,23,42,.8); z-index:2000; display:none; align-items:center; justify-content:center; padding:14px; }
+#cnicBox .inner { background:#fff; border-radius:14px; max-width:1100px; width:100%; max-height:94vh; overflow:auto; padding:14px 16px; }
+#cnicBox .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; } #cnicBox .pair img { width:100%; border:1px solid #9aa5a0; border-radius:8px; }
+@media (max-width:700px) { #cnicBox .pair { grid-template-columns:1fr; } }
+.team .slots { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-top:.3rem; }
+@media (max-width:640px) { .team .slots { grid-template-columns:1fr; } }
+.slot { border:1px solid var(--line); border-radius:8px; padding:.45rem .6rem; background:#fbfcfc; font-size:.92rem; }
+.slot.free { border-style:dashed; color:#777; display:flex; justify-content:space-between; align-items:center; }
+.tag { display:inline-block; padding:.1rem .5rem; border-radius:99px; font-size:.75rem; background:#e8efed; margin-left:.3rem; }
+.btn.small { padding:.25rem .65rem; font-size:.85rem; } .btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }
+.overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); overflow:auto; padding:1rem; z-index:50; }
+.panel { background:#fff; max-width:760px; margin:0 auto; padding:1rem 1.2rem 1.4rem; border-radius:12px; }
+.panel h2 { margin-top:0; }
+.sect { border:1px solid var(--line); border-radius:var(--radius); padding:.8rem; margin-top:.9rem; background:#fbfcfc; }
+.sect h3 { margin:0 0 .5rem; font-size:1rem; }
+.chips span { display:inline-block; margin:.15rem .3rem .15rem 0; padding:.15rem .55rem; border-radius:999px; font-size:.8rem; background:#eee; }
+.chips .good { background:#dff3e8; color:#14633f; } .chips .bad { background:#fde2e1; color:#9b1c1c; } .chips .na { background:#eef0f2; color:#555; }
+.types { display:flex; gap:.6rem; flex-wrap:wrap; } .types button { flex:1; min-width:6rem; padding:.7rem; border:2px solid var(--line); border-radius:10px; background:#fff; cursor:pointer; font-size:1rem; }
+.types button.sel { border-color:#1a7f5a; background:#e6f5ee; font-weight:600; }
+.numgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(3rem,1fr)); gap:.3rem; }
+.numgrid button { padding:.4rem 0; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+.numgrid button.taken { background:#f1d6d6; color:#888; cursor:not-allowed; text-decoration:line-through; } .numgrid button.sel { background:#1a7f5a; color:#fff; }
+.docbox { display:inline-block; vertical-align:top; margin:.4rem 1rem .4rem 0; min-width:15rem; }
+.docbox img { max-width:100%; width:85.6mm; height:auto; border:1px solid #999; border-radius:3mm; display:block; margin:.3rem 0; }
+.radios label { display:block; font-weight:normal; margin:.25rem 0; }
+details.more { margin-top:.6rem; } details.more summary { cursor:pointer; color:#1a7f5a; }

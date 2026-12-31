@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Set up your profile — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="assets/css/app.css?v=20261101a">
 </head>
 <body>
   <div class="login-wrap">
@@ -15,7 +16,7 @@
         <input id="full_name" required>
 
         <label style="margin-top:0.75rem;">Role</label>
-        <select id="role">
+        <select id="role" aria-label="Role">
           <option value="aic">Area Incharge (AIC) — own UC only</option>
           <option value="encoder">Encoder — data entry in own UC</option>
           <option value="viewer">Viewer — read-only in own UC</option>
@@ -35,10 +36,10 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/config.js?v=20261014h"></script>
-  <script src="assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="assets/js/crud.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="assets/js/config.js?v=20261101a"></script>
+  <script src="assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="assets/js/crud.js?v=20261101a"></script>
   <script>
     (async () => {
       const session = await requireAuth();

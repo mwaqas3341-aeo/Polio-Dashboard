@@ -3,26 +3,31 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>UC summary and social mobilization — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h"><link rel="stylesheet" href="../assets/css/forms.css?v=20261014h">
-<style> .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; } .tabs button { border:1.5px solid var(--b0); background:#fff; border-radius:999px; padding:7px 16px; font-weight:800; font-size:.82rem; cursor:pointer; color:var(--t2); } .tabs button.on { background:var(--brand); border-color:var(--brand); color:#fff; } .saved { color:var(--ok); font-weight:700; font-size:.85rem; } </style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a"><link rel="stylesheet" href="../assets/css/forms.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/uc-forms.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
     <div class="topbar"><h1>UC Summary · Social Mobilization Plan</h1></div>
-    <p class="muted">UC Summary totals are calculated from the AIC figures, operational plans, teams and missed-children records. Only the few blue boxes (names, dates, phone numbers) are typed. The Social Mobilization Plan is typed by the UCMO. Only the UCMO or an admin can save these two forms.</p>
-    <div class="dl-panel noprint"><div class="dl-row">
-      <div><label>Campaign</label><select id="campSel"></select></div>
+    <p class="muted">UC summary and social mobilisation plan.</p>    <div class="dl-panel noprint"><div class="dl-row">
       <div style="flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="saveBtn"><i class="bi bi-save"></i> Save</button><button class="btn secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print / PDF</button><button class="btn secondary" id="xlsBtn"><i class="bi bi-file-earmark-excel"></i> Excel</button></div>
     </div><div id="msg" class="muted" style="margin-top:6px"></div></div>
     <div class="tabs noprint" id="tabs"><button data-t="uc" class="on">UC Summary</button><button data-t="sm">Social Mobilization Plan</button></div>
-    <div id="sheet"><p class="muted">Loading…</p></div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="../assets/js/config.js?v=20261014h"></script><script src="../assets/js/supabaseClient.js?v=20261014h"></script><script src="../assets/js/nav.js?v=20261014h"></script><script src="../assets/js/forms.js?v=20261014h"></script>
+    <div id="sheet"></div>
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script><script src="../assets/js/supabaseClient.js?v=20261101a"></script><script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script><script src="../assets/js/forms.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let B = null, tab = "uc", me = null, canEdit = false;
@@ -32,14 +37,14 @@ const TYPE = { uc: "uc_summary", sm: "sm_plan" };
   { const { data: pr } = await supabaseClient.from("profiles").select("role, staff_id, uc_id").eq("id", session.user.id).single(); me = pr || { role: "viewer" }; } canEdit = ["admin", "district_coordinator", "ucmo"].includes(me?.role);
   if (!canEdit) { $("saveBtn").style.display = "none"; }
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name").order("start_date", { ascending: false });
-  $("campSel").innerHTML = (cs || []).map(c => `<option value="${c.id}">${FS.esc(c.name)}</option>`).join("") || `<option value="">No campaign yet</option>`;
-  $("campSel").onchange = load;
+  PDC.onChange(load);
   $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; [...$("tabs").children].forEach(x => x.classList.toggle("on", x === b)); draw(); };
   $("saveBtn").onclick = save; $("xlsBtn").onclick = xls;
   $("sheet").addEventListener("change", (e) => onChange(e)); $("sheet").addEventListener("input", (e) => onChange(e, true)); $("sheet").addEventListener("click", (e) => { const b = e.target.closest("[data-smadd]"); if (!b) return; FS.draft(B, "sm_plan", null, d => { d.rows = d.rows || {}; const k = b.dataset.smadd, n = Math.max(FS.SM.find(s => s.k === k).rows, (d.rows[k] || []).length) + 1; d.rows[k] = d.rows[k] || []; d.rows[k][n - 1] = d.rows[k][n - 1] || []; }); draw(); });
-  if ($("campSel").value) await load(); else $("sheet").innerHTML = `<p class="muted">Create a campaign first.</p>`;
+  await PDC.ready();
+  if (PDC.get().campaignId) await load(); else $("sheet").innerHTML = `<p class="muted">Create a campaign first.</p>`;
 })();
-async function load() { $("sheet").innerHTML = `<p class="muted">Loading…</p>`; B = await FS.loadBase($("campSel").value); draw(); }
+async function load() { $("sheet").innerHTML = UI.skeleton(4); B = await FS.loadBase(PDC.get().campaignId); draw(); }
 function draw() { $("sheet").innerHTML = tab === "uc" ? FS.renderUcSummary(B, canEdit) : FS.renderSm(B, canEdit); }
 function onChange(e, typing) {
   const ds = e.target.dataset; if (!canEdit || !B) return; if (typing && e.target.tagName === "SELECT") return;

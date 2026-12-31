@@ -3,28 +3,21 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Campaign Details — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
-<style>
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:.6rem; margin:.5rem 0; }
-  .kpi { border:1px solid var(--line); border-radius:var(--radius); padding:.6rem .8rem; background:#fff; }
-  .kpi b { display:block; font-size:1.5rem; } .kpi span { font-size:.8rem; color:#666; }
-  details.uc { border:1px solid var(--line); border-radius:var(--radius); margin:.5rem 0; padding:.5rem .8rem; background:#fff; }
-  details.uc summary { cursor:pointer; font-weight:600; }
-  .daychips span { display:inline-block; margin:.2rem .3rem .2rem 0; padding:.25rem .6rem; border-radius:6px; background:#eef4f1; font-size:.85rem; }
-  .btn.small { padding:.25rem .6rem; font-size:.85rem; }
-  .btn.ghost { background:#fff; color:inherit; border:1px solid var(--line); }
-</style>
-</head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
+  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261101a"></head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar-mount"></aside>
-  <main class="main">
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
     <div class="topbar"><h1>Campaign Details</h1></div>
 
     <div class="card">
       <h2>Campaigns</h2>
       <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th></th></tr></thead>
-      <tbody id="list"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody></table></div>
+      <tbody id="list"><tr><td colspan="6">${UI.skeleton(4)}</td></tr></tbody></table></div>
       <button class="btn" id="newBtn" style="margin-top:.7rem;">+ New campaign</button>
     </div>
 
@@ -34,20 +27,18 @@
         <div class="form-grid">
           <div><label>Campaign name</label><input id="n_name" placeholder="NID February 2026" required></div>
           <div><label>Type</label><select id="n_type"><option>NID</option><option>SNID</option></select></div>
-          <div><label>Start date</label><input type="date" id="n_start" required></div>
-          <div><label>End date</label><input type="date" id="n_end" required></div>
-          <div><label>District</label><input id="n_district" value="Layyah" required></div>
-          <div><label>Tehsil</label><input id="n_tehsil" value="Karor" required></div>
-          <div><label>Union council</label><input id="n_uc" value="Fateh Pur Urban" required></div>
-          <div><label>How many regular days?</label><input type="number" id="n_reg" min="1" max="7" value="3" required></div>
-          <div><label>How many catch-up days?</label><input type="number" id="n_catch" min="0" max="5" value="2" required></div>
-          <div><label>Catch-up starts on which day?</label><select id="n_cstart"></select></div>
-          <div><label>Will Blue and Red Vitamin A capsules be used in this campaign?</label><select id="n_vit" required><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+          <div><label for="n_name" for="n_name">Start date</label><input type="date" id="n_start" required></div>
+          <div><label for="n_name" for="n_name">End date</label><input type="date" id="n_end" required></div>
+          <div><label for="n_name" for="n_name">District</label><input id="n_district" value="Layyah" required></div>
+          <div><label for="n_type" for="n_type">Tehsil</label><input id="n_tehsil" value="Karor" required></div>
+          <div><label for="n_start" for="n_start">Union council</label><input id="n_uc" value="Fateh Pur Urban" required></div>
+          <div><label for="n_end" for="n_end">How many regular days?</label><input type="number" id="n_reg" min="1" max="7" value="3" required></div>
+          <div><label for="n_tehsil" for="n_tehsil">How many catch-up days?</label><input type="number" id="n_catch" min="0" max="5" value="2" required></div>
+          <div><label for="n_uc" for="n_uc">Catch-up starts on which day?</label><select id="n_cstart" aria-label="Start date"></select></div>
+          <div><label for="n_reg" for="n_reg">Will Blue and Red Vitamin A capsules be used in this campaign?</label><select id="n_vit" required aria-label="Vitamin A capsules"><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select></div>
         </div>
-        <p class="muted">If Yes, the Blue and Red capsules each team needs are calculated automatically from the Calculation formulas page.</p>
-        <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.4rem 0"><input type="checkbox" id="n_copy" checked style="width:auto;margin-top:.25rem"> <span>Copy the plan data of the previous campaign of this union council (questionnaire answers, school and MMP lists, operational plans as drafts, maps, AIC figures). Nothing has to be typed again; the Area Incharges only review and re-submit.</span></label>
-        <p class="muted">Regular days run from the start date; the End date is the last regular day and follows the number of regular days. Catch-up days come straight after, starting on the day you choose here. All staff, Area Incharges and teams carry over into the new campaign automatically.</p>
-        <div class="error-text" id="newErr" style="display:none;"></div>
+        <p class="muted">Create, edit and close campaigns.</p>        <label for="n_copy" style="display:flex;gap:.5rem;align-items:flex-start;margin:.4rem 0"><input type="checkbox" id="n_copy" checked style="width:auto;margin-top:.25rem"> <span>Copy the plan data of the previous campaign of this union council (questionnaire answers, school and MMP lists, operational plans as drafts, maps, AIC figures). Nothing has to be typed again; the Area Incharges only review and re-submit.</span></label>
+                <div class="error-text" id="newErr" style="display:none;"></div>
         <button class="btn" type="submit">Create campaign</button>
         <button class="btn ghost" type="button" onclick="document.getElementById('newCard').style.display='none'">Cancel</button>
       </form>
@@ -58,61 +49,60 @@
         <h2 id="dTitle">Campaign</h2>
         <div class="form-grid">
           <div><label>Campaign name</label><input id="e_name"></div>
-          <div><label>Type</label><select id="e_type"><option>NID</option><option>SNID</option></select></div>
-          <div><label>Status</label><select id="e_status"><option value="planning">Planning</option><option value="active">Active</option><option value="catchup">Catch-up</option><option value="completed">Completed (awaiting Missed Children)</option><option value="closed">Closed</option></select></div>
-          <div><label>Start date</label><input type="date" id="e_start"></div>
-          <div><label>End date</label><input type="date" id="e_end"></div>
-          <div><label>Campaign year</label><input id="e_year" disabled></div>
-          <div><label>Regular days</label><input type="number" id="e_days" min="1" max="7"></div>
-          <div><label>Catch-up days</label><input type="number" id="e_catch" min="0" max="5"></div>
-          <div><label>Catch-up starts on day</label><select id="e_cstart"></select></div>
-          <div><label>Blue and Red Vitamin A capsules used?</label><select id="e_vit"><option value="">Not answered</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+          <div><label>Type</label><select id="e_type" aria-label="Campaign type"><option>NID</option><option>SNID</option></select></div>
+          <div><label for="e_name" for="e_name">Status</label><select id="e_status"><option value="planning">Planning</option><option value="active">Active</option><option value="catchup">Catch-up</option><option value="completed">Completed (awaiting Missed Children)</option><option value="closed">Closed</option></select></div>
+          <div><label for="e_status" for="e_status">Start date</label><input type="date" id="e_start"></div>
+          <div><label for="e_status" for="e_status">End date</label><input type="date" id="e_end"></div>
+          <div><label for="e_start" for="e_start">Campaign year</label><input id="e_year" disabled></div>
+          <div><label for="e_start" for="e_start">Regular days</label><input type="number" id="e_days" min="1" max="7"></div>
+          <div><label for="e_start" for="e_start">Catch-up days</label><input type="number" id="e_catch" min="0" max="5"></div>
+          <div><label for="e_end" for="e_end">Catch-up starts on day</label><select id="e_cstart"></select></div>
+          <div><label for="e_year" for="e_year">Blue and Red Vitamin A capsules used?</label><select id="e_vit" aria-label="Vitamin A capsules"><option value="">Not answered</option><option value="yes">Yes</option><option value="no">No</option></select></div>
         </div>
-        <label style="margin-top:.8rem;">Campaign days (regular days from the dates, then catch-up days)</label>
+        <label for="e_cstart" style="margin-top:.8rem;">Campaign days (regular days from the dates, then catch-up days)</label>
         <div class="daychips" id="dayChips"></div>
         <div class="error-text" id="editErr" style="display:none;"></div>
         <button class="btn" id="saveCamp" style="margin-top:.6rem;">Save changes</button>
         <div style="margin-top:1rem;border-top:1px solid #dfe5ea;padding-top:.8rem"><h3 style="margin:.1rem 0">Copy plan data from another campaign</h3>
-          <p class="muted">Brings the plans, questionnaire answers, school/MMP lists and maps of an earlier campaign into this one, so nothing is typed again. Existing items are never overwritten.</p>
-          <div class="form-grid"><div><label>Copy from</label><select id="c_from"></select></div><div style="align-self:end"><button class="btn secondary" id="copyBtn" type="button">Copy plan data</button></div></div><div id="copyMsg" class="muted" style="white-space:pre-line;margin-top:.4rem"></div></div>
-        <p class="muted">Editing never creates a second campaign; reports, targets and DDM cards stay linked by day number, so they follow the new dates.</p>
-      </div>
+                    <div class="form-grid"><div><label>Copy from</label><select id="c_from" aria-label="Copy plan data from"></select></div><div style="align-self:end"><button class="btn secondary" id="copyBtn" type="button">Copy plan data</button></div></div><div id="copyMsg" class="muted" style="white-space:pre-line;margin-top:.4rem"></div></div>
+              </div>
 
       <div class="card">
         <h2>Operational structure (calculated live)</h2>
         <div class="kpis" id="kpis"></div>
         <h3>By union council</h3>
-        <p class="muted">Open a union council to see its UCMO, Area Incharges, teams and active members.</p>
-        <div id="ucList"></div>
+                <div id="ucList"></div>
       </div>
 
       <div class="card" id="completionCard" style="display:none;">
         <h2>Campaign completion</h2>
-        <p class="muted">Campaign → Operational Plan → Day 1 → Day 2 → Day 3 → <b>Campaign completed</b> → <b>Missed Children</b> → Final closure.</p>
-        <p>Missed Children Report: <span id="mcBadge" class="badge attention">Pending</span> <span id="mcCount" class="muted"></span></p>
+                <p>Missed Children Report: <span id="mcBadge" class="badge attention">Pending</span> <span id="mcCount" class="muted"></span></p>
         <p class="muted" id="mcNote"></p>
         <a class="btn small" href="missed-children.html">Enter / review missed children</a>
         <button class="btn small" id="mcSubmit">Submit the missed children list</button>
         <button class="btn small ghost" id="mcNone">No children were missed…</button>
-        <p class="muted">The campaign cannot be set to <b>Closed</b> while this report is pending.</p>
-        <div class="error-text" id="mcErr" style="display:none;"></div>
+                <div class="error-text" id="mcErr" style="display:none;"></div>
       </div>
 
       <div class="card">
         <h2>Saved rosters of this campaign</h2>
-        <p class="muted">Staff and teams carry over into the next campaign automatically. When a campaign is closed, its final roster is saved here so you can always look back at who worked in it.</p>
-        <button class="btn small" id="snapBtn">Save the current roster now</button>
+                <button class="btn small" id="snapBtn">Save the current roster now</button>
         <div id="snapList" style="margin-top:.6rem;"></div>
       </div>
     </div>
-  </main>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../assets/js/config.js?v=20261014h"></script>
-<script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-<script src="../assets/js/nav.js?v=20261014h"></script>
-<script src="../assets/js/crud.js?v=20261014h"></script>
-<script src="../assets/js/validators.js?v=20261014h"></script>
+  
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261101a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+<script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+<script src="../assets/js/crud.js?v=20261101a"></script>
+<script src="../assets/js/validators.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -162,11 +152,11 @@ $("campaignForm").addEventListener("submit", async (e) => {
     const { data: { user } } = await supabaseClient.auth.getUser();
     const { data, error } = await supabaseClient.from("campaigns").insert({ name: $("n_name").value.trim(), campaign_type: $("n_type").value, start_date: s, end_date: en, total_days: total, catchup_days: catchN, uc_id, created_by: user.id }).select().single();
     if (error) throw error;
-    try { await saveVitAnswer(data.id, $("n_vit").value); } catch (e2) { alert("The campaign was created, but the Vitamin A answer could not be saved: " + (e2.message || e2) + "\nOpen Campaign Details or the Plan questionnaire and answer it there."); }
+    try { await saveVitAnswer(data.id, $("n_vit").value); } catch (e2) { UI.bad("The campaign was created, but the Vitamin A answer could not be saved: " + (e2.message || e2) + "\nOpen Campaign Details or the Plan questionnaire and answer it there."); }
     if ($("n_copy").checked) {
       try { const { data: prev } = await supabaseClient.from("campaigns").select("id, name").eq("uc_id", uc_id).lt("start_date", s).neq("id", data.id).order("start_date", { ascending: false }).limit(1);
-        if (prev && prev.length) { const { data: r, error: ce } = await supabaseClient.rpc("carry_over_campaign_data", { p_from: prev[0].id, p_to: data.id }); if (ce) throw ce; alert("Plan data copied from " + prev[0].name + ":\n" + describeCarry(r)); } }
-      catch (e3) { alert("The campaign was created, but the plan data could not be copied: " + (e3.message || e3) + "\nYou can copy it later from Campaign Details."); }
+        if (prev && prev.length) { const { data: r, error: ce } = await supabaseClient.rpc("carry_over_campaign_data", { p_from: prev[0].id, p_to: data.id }); if (ce) throw ce; UI.ok("Plan data copied from " + prev[0].name + ":\n" + describeCarry(r)); } }
+      catch (e3) { UI.bad("The campaign was created, but the plan data could not be copied: " + (e3.message || e3) + "\nYou can copy it later from Campaign Details."); }
     }
     $("campaignForm").reset(); $("newCard").style.display = "none"; await loadList(); openCampaign(data.id);
   } catch (err) { showFormError($("newErr"), err); }
@@ -174,7 +164,7 @@ $("campaignForm").addEventListener("submit", async (e) => {
 
 async function openCampaign(id) {
   const { data, error } = await supabaseClient.from("campaigns").select("*").eq("id", id).single();
-  if (error) return alert(error.message);
+  if (error) return UI.bad(error.message);
   current = data; $("detail").style.display = "block";
   $("dTitle").textContent = data.name; $("e_name").value = data.name; $("e_type").value = data.campaign_type; $("e_status").value = data.status;
   $("e_start").value = data.start_date; $("e_end").value = data.end_date; $("e_catch").value = data.catchup_days ?? 3; refreshDays();
@@ -197,7 +187,7 @@ $("e_start").oninput = $("e_end").oninput = () => refreshDays();
 
 $("copyBtn").onclick = async () => {
   const from = $("c_from").value, out = $("copyMsg"); if (!from) { out.textContent = "Choose the campaign to copy from."; return; }
-  if (!confirm("Copy the plan data of the chosen campaign into this campaign? Existing items here are not overwritten.")) return;
+  if (!await UI.confirm("Copy the plan data of the chosen campaign into this campaign? Existing items here are not overwritten.")) return;
   $("copyBtn").disabled = true; const { data, error } = await supabaseClient.rpc("carry_over_campaign_data", { p_from: from, p_to: current.id }); $("copyBtn").disabled = false;
   out.textContent = error ? error.message : describeCarry(data);
 };
@@ -218,11 +208,11 @@ $("saveCamp").onclick = async () => {
       if (n) lines.push(`WARNING: ${used.daily_reports} daily report(s), ${used.team_targets} team target(s) and ${used.ddm_cards} DDM card(s) belong to days after the new last day. Nothing is deleted, but they will fall outside the campaign until you extend it again.`);
     }
     if ($("e_status").value === "closed" && current.status !== "closed") lines.push("Closing the campaign saves a copy of its final roster. Staff and teams stay in the system and carry over to the next campaign.");
-    if (lines.length && !confirm("Apply these changes to this campaign?\n\n" + lines.join("\n\n"))) return;
+    if (lines.length && !await UI.confirm("Apply these changes to this campaign?\n\n" + lines.join("\n\n"))) return;
     const { data, error } = await supabaseClient.from("campaigns").update({ name, campaign_type: $("e_type").value, status: $("e_status").value, start_date: s, end_date: en, total_days: total, catchup_days: catchN }).eq("id", current.id).select().single();
     if (error) throw error;
     if ($("e_vit").value && $("e_vit").value !== (current.vit || "")) await saveVitAnswer(current.id, $("e_vit").value);
-    current = { ...data, vit: $("e_vit").value }; $("dTitle").textContent = data.name; await loadList(); alert("Campaign updated.");
+    current = { ...data, vit: $("e_vit").value }; $("dTitle").textContent = data.name; await loadList(); UI.ok("Campaign updated.");
   } catch (e) { showFormError(err, e); err.style.whiteSpace = "pre-line"; } finally { btn.disabled = false; }
 };
 
@@ -237,15 +227,28 @@ async function loadCompletion() {
 }
 $("mcSubmit").onclick = async () => {
   const err = $("mcErr"); clearFormError(err);
-  if (!confirm("Submit the missed children list for this campaign as complete?")) return;
+  if (!await UI.confirm("Submit the missed children list for this campaign as complete?")) return;
   const { error } = await supabaseClient.rpc("submit_missed_children_report", { p_campaign: current.id, p_mode: "submitted" });
-  if (error) return showFormError(err, error); await openCampaign(current.id); alert("Missed Children Report submitted.");
+  if (error) return showFormError(err, error); await openCampaign(current.id); UI.ok("Missed Children Report submitted.");
 };
 $("mcNone").onclick = async () => {
   const err = $("mcErr"); clearFormError(err);
-  const note = prompt("Write a short note confirming that no children were missed (for example: 'All tally sheets checked — none missed'):"); if (note === null) return;
+  const field = document.createElement("div");
+  field.innerHTML = `<label class="ds-field"><span>Short note</span>
+    <textarea id="mcNoneNote" rows="2" maxlength="300" placeholder="All tally sheets checked — none missed"></textarea></label>`;
+  const ans = await UI.modal({
+    title: "No children were missed",
+    body: field,
+    actions: [
+      { label: "Cancel", value: false, variant: "secondary" },
+      { label: "Record", value: true },
+    ],
+  });
+  if (!ans) return;
+  const note = (field.querySelector("#mcNoneNote").value || "").trim();
+  if (!note) return UI.bad("Write a short note first — it is stored with the report.");
   const { error } = await supabaseClient.rpc("submit_missed_children_report", { p_campaign: current.id, p_mode: "none_reported", p_note: note });
-  if (error) return showFormError(err, error); await openCampaign(current.id); alert("Recorded: no missed children.");
+  if (error) return showFormError(err, error); await openCampaign(current.id); UI.ok("Recorded: no missed children.");
 };
 
 /* ---- saved rosters (frozen copies, loaded only for the open campaign) ---- */
@@ -261,9 +264,9 @@ async function loadSnapshots() {
         <div class="table-wrap"><table><thead><tr><th>Team</th><th>Type</th><th>Members</th></tr></thead><tbody>${(a.teams || []).map(t => `<tr><td>${t.team_no}</td><td>${t.type}</td><td>${(t.members || []).map(m => esc(m.name)).join(", ") || "—"}</td></tr>`).join("") || `<tr><td colspan="3">No teams</td></tr>`}</tbody></table></div></div>`).join("")}</details>`; }).join("");
 }
 $("snapBtn").onclick = async () => {
-  if (!current) return; if (!confirm("Save a copy of the current roster for this campaign?")) return;
+  if (!current) return; if (!await UI.confirm("Save a copy of the current roster for this campaign?")) return;
   const { error } = await supabaseClient.rpc("snapshot_campaign_roster", { p_campaign: current.id, p_reason: "manual" });
-  if (error) return alert(error.message); loadSnapshots();
+  if (error) return UI.bad(error.message); loadSnapshots();
 };
 
 /* ---- structure: counts only on open; per-UC detail loads when expanded ---- */

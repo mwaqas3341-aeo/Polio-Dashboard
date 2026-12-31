@@ -3,20 +3,22 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Audit log — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261014h">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261101a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261101a">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
-    <main class="main">
-      <div class="topbar"><h1>Audit log</h1></div>
-      <p class="muted">Every insert/update/delete on staff, teams, campaigns, schools, MMP contacts, households, missed children, daily reports, DDM cards, and supervision visits is recorded automatically by a database trigger — nothing here is logged by the app itself, so it can't be bypassed.</p>
+    <div class="ds-main">
+      <div class="ds-main-body">
 
+      <div class="topbar"><h1>Audit log</h1></div>
+      <p class="muted">Every insert, update and delete, newest first.</p>
       <div class="card">
         <div class="form-grid">
           <div><label>Table</label><select id="filterTable"><option value="">All tables</option></select></div>
-          <div><label>Action</label>
-            <select id="filterAction">
+          <div><label for="filterTable" for="filterTable">Action</label>
+            <select id="filterAction" aria-label="Filter by action">
               <option value="">All actions</option>
               <option value="insert">Insert</option>
               <option value="update">Update</option>
@@ -30,17 +32,23 @@
         <div class="table-wrap">
           <table id="table">
             <thead><tr><th>When</th><th>Table</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
-            <tbody><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+            <tbody><tr><td colspan="5">${UI.skeleton(5)}</td></tr></tbody>
           </table>
         </div>
       </div>
-    </main>
+    
+      </div>
+    </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/js/config.js?v=20261014h"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261014h"></script>
-  <script src="../assets/js/nav.js?v=20261014h"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script src="../assets/js/config.js?v=20261101a"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261101a"></script>
+  <script src="../assets/js/nav.js?v=20261101a"></script>
+  <script src="../assets/js/ui.js?v=20261101a"></script>
+  <script src="../assets/js/kit.js?v=20261101a"></script>
+  <script src="../assets/js/context.js?v=20261101a"></script>
+  <script src="../assets/js/validators.js?v=20261101a"></script>
   <script>
     (async () => {
       const session = await requireAuth();
@@ -67,7 +75,7 @@
 
       const { data, error } = await query;
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${error.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${esc(error.message)}</td></tr>`;
         return;
       }
 
@@ -76,7 +84,7 @@
       if (tableSelect.options.length <= 1) {
         const { data: allTables } = await supabaseClient.from("audit_log").select("table_name");
         const uniq = [...new Set((allTables || []).map(r => r.table_name))].sort();
-        tableSelect.innerHTML = `<option value="">All tables</option>` + uniq.map(t => `<option value="${t}">${t}</option>`).join("");
+        tableSelect.innerHTML = `<option value="">All tables</option>` + uniq.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
         tableSelect.value = tableFilter;
       }
 
@@ -87,13 +95,13 @@
       tbody.innerHTML = data.map(r => {
         const badgeClass = r.action === "delete" ? "problem" : r.action === "update" ? "attention" : "ok";
         const detail = r.action === "delete" ? r.old_value : r.new_value;
-        const preview = detail ? Object.entries(detail).slice(0, 3).map(([k,v]) => `${k}=${v}`).join(", ") : "—";
+        const preview = detail ? esc(Object.entries(detail).slice(0, 3).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ")) : "—";
         return `
           <tr>
-            <td>${new Date(r.created_at).toLocaleString()}</td>
-            <td>${r.table_name}</td>
-            <td><span class="badge ${badgeClass}">${r.action}</span></td>
-            <td class="muted">${r.record_id ?? "—"}</td>
+            <td>${esc(new Date(r.created_at).toLocaleString())}</td>
+            <td>${esc(r.table_name)}</td>
+            <td><span class="badge ${badgeClass}">${esc(r.action)}</span></td>
+            <td class="muted">${esc(r.record_id ?? "—")}</td>
             <td class="muted">${preview}</td>
           </tr>
         `;

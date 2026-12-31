@@ -1,0 +1,139 @@
+// Static checks that do not need a browser or a database: every page's inline JavaScript
+// parses, every local asset/script/link points at a file that exists, third-party scripts are
+// pinned with an integrity hash, and known XSS holes (unescaped API data in innerHTML) stay shut.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { ROOT, inlineScripts } = require("./helpers");
+
+const htmlFiles = () => {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith(".") || e.name === "node_modules" || e.name === "supabase") continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith(".html")) out.push(path.relative(ROOT, p));
+    }
+  };
+  walk(ROOT);
+  return out;
+};
+
+test("every inline <script> parses as JavaScript", () => {
+  const bad = [];
+  for (const f of htmlFiles()) {
+    inlineScripts(f).forEach((code, i) => {
+      try { new vm.Script(code, { filename: `${f}#inline${i + 1}` }); }
+      catch (e) { bad.push(`${f} inline#${i + 1}: ${e.message}`); }
+    });
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("every local asset referenced by a page exists", () => {
+  const missing = [];
+  for (const f of htmlFiles()) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    const dir = path.dirname(path.join(ROOT, f));
+    const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
+    for (const ref of refs) {
+      if (/^(https?:)?\/\/|^#|^mailto:|^data:/.test(ref)) continue;
+      if (ref.includes("${") || ref.includes("<%")) continue;   // value is built at runtime in JS
+      const clean = ref.split("?")[0].split("#")[0];
+      if (!clean) continue;
+      if (!fs.existsSync(path.resolve(dir, clean))) missing.push(`${f} -> ${ref}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("third-party scripts are pinned to an exact version and carry an SRI hash", () => {
+  const problems = [];
+  for (const f of htmlFiles()) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    for (const tag of html.match(/<script[^>]+src="https:\/\/[^"]+"[^>]*>/g) || []) {
+      if (!/@\d+\.\d+\.\d+/.test(tag)) problems.push(`${f}: not pinned to an exact version — ${tag}`);
+      if (!/integrity="sha384-/.test(tag)) problems.push(`${f}: no integrity hash — ${tag}`);
+    }
+    if (/cdnjs\.cloudflare\.com/.test(html)) problems.push(`${f}: still loads from cdnjs`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+test("shared script query string is the same across the repo", () => {
+  // A bumped ?v= on some pages but not others leaves an old script cached for those users.
+  const versions = new Map();
+  for (const f of htmlFiles()) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    for (const m of html.matchAll(/(?:assets\/(?:js|css)\/[\w.-]+)"?\?v=(\w+)/g)) {
+      const v = m[1];
+      versions.set(v, (versions.get(v) || 0) + 1);
+    }
+  }
+  assert.equal(versions.size, 1, `more than one asset version in use: ${[...versions].map(([v, n]) => `${v} (${n})`).join(", ")}`);
+});
+
+test("no unescaped API text is written straight into innerHTML", () => {
+  // Regression guards for the pages that interpolated database values (names, addresses, error
+  // messages) into innerHTML without escaping them.
+  const rules = [
+    ["pages/mmp.html", /\$\{\s*r\.full_name\s*\}/],
+    ["pages/mmp.html", /\$\{\s*r\.cnic\s*\}/],
+    ["pages/mmp.html", /\$\{\s*error\.message\s*\}/],
+    ["pages/households.html", /\$\{\s*r\.head_of_family\s*\}/],
+    ["pages/missed-children.html", /\$\{\s*r\.child_name\s*\}/],
+    ["pages/schools.html", /\$\{\s*s\.name\s*\}/],
+    ["pages/audit-log.html", /\$\{\s*r\.table_name\s*\}/],
+    ["dashboard.html", /\$\{\s*c\.name\s*\}/],
+  ];
+  const hits = [];
+  for (const [f, re] of rules) {
+    if (re.test(fs.readFileSync(path.join(ROOT, f), "utf8"))) hits.push(`${f} matches ${re}`);
+  }
+  assert.deepEqual(hits, []);
+});
+
+test("pages that render database rows through innerHTML load validators.js (or define esc locally)", () => {
+  // Every page that builds HTML from API data must have the shared esc() available.
+  const pages = fs.readdirSync(path.join(ROOT, "pages")).filter(f => f.endsWith(".html")).map(f => `pages/${f}`);
+  pages.push("dashboard.html", "index.html", "setup-profile.html");
+  const missing = [];
+  for (const f of pages) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    if (!/innerHTML\s*=\s*`[^`]*\$\{/.test(html)) continue;       // page never builds HTML from data
+    if (/http-equiv="refresh"/.test(html)) continue;                 // redirect stub
+    if (!/(const|let|function)\s+esc\b/.test(html) && !/validators\.js\?v=/.test(html) && !/FS\.esc|\.esc\(/.test(html)) missing.push(`${f}: no esc() and no validators.js`);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("no redirect stub is left in pages/ (the eight old aliases were retired)", () => {
+  // UI-UX-PLAN.md §3.2: the eight redirect stubs (teams, daily-reports, two-a-form, cnic-lists,
+  // staff-pdf, ddm-cards, payments, uc-package) were deleted once the menu stopped linking them.
+  const stubs = fs.readdirSync(path.join(ROOT, "pages")).filter(f => f.endsWith(".html"))
+    .map(f => `pages/${f}`).filter(f => /http-equiv="refresh"/.test(fs.readFileSync(path.join(ROOT, f), "utf8")));
+  assert.deepEqual(stubs, [], "a redirect stub came back — link the destination directly instead");
+});
+
+test("no inline event handler interpolates a value without escaping it", () => {
+  // Guard against re-introducing onclick="open('${row.name}')" — a name with an apostrophe would
+  // break out of the string. Values may only be interpolated through esc()/escH() or be a number.
+  const bad = [];
+  for (const f of htmlFiles()) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    for (const m of html.matchAll(/on(?:click|change|input)="([^"]*)"/g)) {
+      for (const expr of m[1].matchAll(/\$\{([^}]*)\}/g)) {
+        const e = expr[1].trim();
+        // safe: escaped through esc()/escH(), a literal number, a database id (uuid), or a
+        // hand-built counter variable such as ${d}/${n}/${k}
+        const safe = /^esc[H]?\(/.test(e) || /^Number\(/.test(e) || /^\d+$/.test(e) || /\.id$/.test(e) ||
+                     /^team_no$/.test(e) || /^[dnk]$/.test(e) || /\.length$/.test(e) || /^id$/.test(e);
+        if (!safe) bad.push(`${f}: ${m[0].slice(0, 100)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
