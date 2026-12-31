@@ -21,6 +21,7 @@
     </div>
 
     <div class="entry">
+    <div class="ds-contextline" id="mcrumb"></div>
       <div class="ds-toolbar noprint">
         <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
         <div class="ds-field"><label for="daySel">Day</label><select id="daySel" aria-label="Campaign day"></select></div>
@@ -131,7 +132,15 @@ function drawGrid() {
   const miss = catchup ? ts.map(t => { const m = FS.cuMissing(B, t, day); return m.length ? `Team ${t.team_no}: ${m.join(", ")}` : ""; }).filter(Boolean) : [];
   $("msg").innerHTML = (miss.length ? `<div class="error-text">Catch-up targets need earlier reports that are not saved yet — missing: ${E(miss.join(" · "))}. Targets are calculated from what is saved so far.</div>` : "") + `${ts.length} team(s) · ${catchup ? "Catch-up day" : "Campaign day"} ${day}` + (FS.capOn(B, "blue") || FS.capOn(B, "red") ? "" : ` · Vitamin A capsule questions are hidden — they appear only when the campaign question is Yes with a quantity (<a href="plan-setup.html">open questionnaire</a>).`);
 }
-function draw() { drawGrid(); $("full").innerHTML = allPages(); loadPrepared(); loadMC(); }
+function draw() {
+  { const a = curAic(), { day } = dayInfo();
+    if ($("mcrumb")) $("mcrumb").innerHTML = PDC.crumb([
+      { label: (B && B.campaign && B.campaign.name) || "No campaign" },
+      a ? { label: `AIC ${a.aic_no} — ${a.full_name}` } : null,
+      { label: `Day ${day}` },
+    ]); }
+  drawGrid(); $("full").innerHTML = allPages(); loadPrepared(); loadMC();
+}
 function onInput(e) { const k = e.target.dataset.k; if (!k) return; const [tn, f] = k.split("|"); (draft[tn] = draft[tn] || {})[f] = e.target.value; $("msg").textContent = "Unsaved changes";
   const tr = e.target.closest("tr"), a = curAic(), t = FS.teamsOf(B, a.id).find(x => String(x.team_no) === tn), { day, catchup } = dayInfo(), fixed = tr.dataset.fixed === "1", vals = {};
   tr.querySelectorAll("[data-k]").forEach(i => { vals[i.dataset.k.split("|")[1]] = i.value; });                         // live values of the row, so remaining figures update as you type

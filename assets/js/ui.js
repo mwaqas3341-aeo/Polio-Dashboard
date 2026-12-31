@@ -42,9 +42,13 @@ const UI = (() => {
     el.setAttribute("role", tone === "bad" ? "alert" : "status");
     el.innerHTML = `<i class="bi ${ICONS[tone] || ICONS[""]}"></i>
       <div class="ds-toast-body">${opts.title ? `<b>${esc(opts.title)}</b>` : ""}<span>${esc(message)}</span></div>
-      <button type="button" aria-label="Dismiss"><i class="bi bi-x-lg"></i></button>`;
+      ${opts.action && opts.action.label ? `<button type="button" class="ds-toast-act">${esc(opts.action.label)}</button>` : ""}
+      <button type="button" class="ds-toast-x" aria-label="Dismiss"><i class="bi bi-x-lg"></i></button>`;
     const kill = () => el.remove();
-    el.querySelector("button").addEventListener("click", kill);
+    el.querySelector(".ds-toast-x").addEventListener("click", kill);
+    if (opts.action && opts.action.onClick) {
+      el.querySelector(".ds-toast-act").addEventListener("click", () => { kill(); try { opts.action.onClick(); } catch (e) { console.error(e); } });
+    }
     toastHost().appendChild(el);
     const ms = opts.timeout ?? (tone === "bad" ? 9000 : 4500);
     if (ms) setTimeout(kill, ms);
@@ -108,6 +112,25 @@ const UI = (() => {
   const modal = (opts) => dialog({ ...opts, kind: "dialog" });
   const drawer = (opts) => dialog({ ...opts, kind: "drawer" });
 
+  /* ---------------- undo instead of confirm ----------------
+     Puts a toast with an Undo button; the caller removes the row from the screen at once and
+     only commits (or rolls back) when the toast expires. `label` is what was deleted.
+     undoable({ message, undoLabel = "Undo", timeout = 6000, onUndo, onExpire }) -> void */
+  function undoable({ message, undoLabel = "Undo", timeout = 6000, onUndo, onExpire } = {}) {
+    let done = false;
+    const el = toast(message, {
+      tone: "",
+      timeout: 0,
+      action: { label: undoLabel, onClick: async () => { if (done) return; done = true; try { await onUndo && onUndo(); } catch (e) { console.error(e); } } },
+    });
+    setTimeout(async () => {
+      if (done) return;
+      done = true;
+      el.remove();
+      try { await (onExpire && onExpire()); } catch (e) { console.error(e); }
+    }, timeout);
+  }
+
   /* ---------------- print preview ----------------
      Shows what is about to go to the printer before it goes (UI-UX-PLAN.md §4.5).
      opts: { title, sheets: [{ label, pages }], orientation, note, before }  -> Promise<boolean> */
@@ -146,6 +169,20 @@ const UI = (() => {
   const skeleton = (rows = 3) => `<div class="ds-skel" aria-hidden="true">${Array.from({ length: rows }, () => "<span></span>").join("")}</div>`;
 
   /** @param {{icon?: string, title?: string, text?: string, action?: string}} o  action is trusted HTML (a button/link you built) */
+  /** A failed load with a Retry button (UI-UX-PLAN.md §9: offline / slow network). */
+  function loadFailed(message, onRetry) {
+    const wrap = document.createElement("div");
+    wrap.className = "ds-empty ds-empty--bad";
+    wrap.innerHTML = `<i class="bi bi-wifi-off"></i><b>Could not load</b><p>${esc(message || "The network did not answer.")}</p>`;
+    if (onRetry) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ds-btn ds-btn--secondary ds-btn--sm"; b.textContent = "Try again";
+      b.addEventListener("click", () => { b.disabled = true; b.textContent = "Trying…"; Promise.resolve(onRetry()).catch(() => {}); });
+      wrap.appendChild(b);
+    }
+    return wrap;
+  }
+
   function empty({ icon = "bi-inbox", title = "Nothing here yet", text = "", action = "" } = {}) {
     return `<div class="ds-empty"><i class="bi ${icon}"></i><b>${esc(title)}</b>${text ? `<p>${esc(text)}</p>` : ""}${action}</div>`;
   }
@@ -216,7 +253,7 @@ const UI = (() => {
   /** a message that reports a problem */
   const bad = (message) => toast(String(message ?? ""), { tone: "bad" });
 
-  return { toast, confirm, modal, drawer, busy, skeleton, empty, error, fail, info, esc, closeInfo, say, ok, bad, printPreview };
+  return { toast, confirm, modal, drawer, busy, skeleton, empty, error, fail, info, esc, closeInfo, say, ok, bad, printPreview, undoable, loadFailed };
 })();
 
 if (typeof module !== "undefined") module.exports = { UI };

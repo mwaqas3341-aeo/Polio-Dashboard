@@ -18,6 +18,7 @@
         <p class="ds-sub">Built from the Area Incharges' daily 2A reports.</p>
       </div>
     </div>
+    <div class="ds-contextline" id="mcrumb"></div>
     <div class="ds-toolbar noprint"><div class="dl-row">
       <div><label for="daySel">Day</label><select id="daySel" aria-label="Campaign day"></select></div>
       <div><label for="cuSel">Catch-up day?</label><select id="cuSel" aria-label="Catch-up day"><option value="0">No</option><option value="1">Yes</option></select></div>
@@ -53,7 +54,17 @@ async function load() { B = await FS.loadBase(PDC.get().campaignId); const n = M
   sig = JSON.stringify((B.reports || []).map(r => r.updated_at || r.created_at)); draw(); }
 function stamp() { const got = B.aics.filter(a => FS.sumReports(B, FS.teamsOf(B, a.id), curDay(), curCU()).n).length;
   $("live").textContent = `${got} of ${B.aics.length} Area Incharges have reported · checked ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; }
-function draw() { $("sheet").innerHTML = FS.render2B(B, curDay(), curCU()); stamp(); }
+function draw() {
+  if ($("mcrumb") && B) {
+    const d = curDay();
+    $("mcrumb").innerHTML = PDC.crumb([
+      { label: B.campaign.name, href: `campaigns.html${PDC.query()}` },
+      { label: d === "all" ? "All days" : `Day ${d}` },
+      { label: curCU() ? "Catch-up day" : "Regular day" },
+    ]);
+  }
+  $("sheet").innerHTML = FS.render2B(B, curDay(), curCU()); stamp();
+}
 let refreshing = false;
 async function refresh() {
   if (!B || refreshing || document.hidden) return;      // nothing to do while the tab is in the background

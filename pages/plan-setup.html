@@ -246,7 +246,8 @@ async function teamChange(e) {
   await keep(async () => { const r = await supabaseClient.from("coverage_entries").update({ children_covered: n }).eq("id", id); if (!need(r)) return; await reloadCov(); if (t) { unconfirm(t.aic_staff_id, String(t.team_no)); persist("plan_setup", t.aic_staff_id); } });
 }
 function persist(type, aic) { const k = type + "|" + (aic || ""); clearTimeout(saveT[k]); $("ptxt").textContent = "Saving…";
-  saveT[k] = setTimeout(async () => { try { await FS.saveForm(B, type, aic, FS.getForm(B, type, aic)); PS._g = null; $("ptxt").dataset.saved = "1"; stats(); } catch (e) { $("ptxt").innerHTML = `<span class="error-text">Could not save: ${E(e.message || e)}</span>`; } }, 700); }
+  if (typeof PDC !== "undefined" && PDC.saveState) PDC.saveState("saving");
+  saveT[k] = setTimeout(async () => { try { await FS.saveForm(B, type, aic, FS.getForm(B, type, aic)); PS._g = null; $("ptxt").dataset.saved = "1"; stats(); if (typeof PDC !== "undefined" && PDC.saveState) PDC.saveState("saved"); } catch (e) { if (typeof PDC !== "undefined" && PDC.saveState) PDC.saveState("error"); $("ptxt").innerHTML = `<span class="error-text">Could not save: ${E(e.message || e)}</span>`; } }, 700); }
 function stats() {
   let total = 0, done = 0; B.aics.forEach(a => FS.teamsOf(B, a.id).forEach(t => { total++; if (PS.teamDone(ansOf(a.id, t.team_no))) done++; }));
   const capsOk = PS.capsDone(caps()), all = total + 1, d = done + (capsOk ? 1 : 0);

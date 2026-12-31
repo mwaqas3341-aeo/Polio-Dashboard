@@ -82,11 +82,42 @@ const PDC = (() => {
     store.write(state);
     if (state.campaignId && resolveReady) { resolveReady(get()); resolveReady = null; }
     pushUrl();
+    /* keep the sidebar chip in step with the bar (name + day) */
+    if (campaignRows) {
+      const c = campaignRows.find(r => r.id === state.campaignId) || null;
+      paintSideCamp(c, c ? Math.min(Math.max(parseInt(c.total_days) || 3, 1), 7) : 3);
+    }
     if (!silent) listeners.forEach(fn => { try { fn(get()); } catch (e) { console.error(e); } });
     return get();
   }
 
   const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+
+  /** "Saving… / Saved 14:32" pill in the context bar — for slow network feedback (UI-UX-PLAN.md §9). */
+  function saveState(state) {
+    const el = typeof document !== "undefined" && document.getElementById("pdcSave");
+    if (!el) return;
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (offline) { el.textContent = "Offline — changes may not save"; el.className = "ds-save ds-save--bad"; return; }
+    if (state === "saving") { el.textContent = "Saving…"; el.className = "ds-save ds-save--busy"; return; }
+    if (state === "error") { el.textContent = "Could not save — try again"; el.className = "ds-save ds-save--bad"; return; }
+    if (state === "saved") {
+      const t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      el.textContent = `Saved ${t}`; el.className = "ds-save ds-save--ok";
+      clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ""; el.className = "ds-save"; }, 4000);
+      return;
+    }
+    el.textContent = ""; el.className = "ds-save";
+  }
+
+  /** Breadcrumb text for a deep page: Campaign → UC → AIC → Team → Day.
+   *  parts: [{ label, href? }] — returns an HTML string. */
+  function crumb(parts) {
+    const esc2 = (v) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    return (parts || []).filter(Boolean).map(p => p.href
+      ? `<a href="${p.href}">${esc2(p.label)}</a>`
+      : `<b>${esc2(p.label)}</b>`).join(' <span class="ds-crumb-sep" aria-hidden="true">›</span> ');
+  }
 
   /* ---------------- data helpers ---------------- */
   async function campaigns(force = false) {
@@ -160,6 +191,7 @@ const PDC = (() => {
         <select id="pdcDay" aria-label="Campaign day" ${camp ? "" : "disabled"}><option value="">—</option>${dayOpts}</select>
       </div>
       <div class="ds-context-right">
+        <span class="ds-save" id="pdcSave" aria-live="polite"></span>
         <span class="ds-phase" id="pdcPhase"></span>
       </div>`;
 
@@ -169,11 +201,27 @@ const PDC = (() => {
 
     mount.querySelector("#pdcCampaign").addEventListener("change", (e) => set({ campaignId: e.target.value || null }));
     mount.querySelector("#pdcDay").addEventListener("change", (e) => set({ day: e.target.value || null }));
+    paintSideCamp(camp, nDays);
     if (resolveReady) { resolveReady(get()); resolveReady = null; }
     return get();
   }
 
-  return { init, load: async () => init(), ready, get, set, onChange, campaigns, campaign, formula, query, href, buildBar };
+  /** The sidebar chip: which campaign and day you are entering data for (UI-UX-PLAN.md §4.1).
+   *  Shown twice on purpose — losing track of the campaign is a data-integrity problem. */
+  function paintSideCamp(camp, nDays) {
+    const el = typeof document !== "undefined" && document.getElementById("sideCamp");
+    if (!el) return;
+    if (!camp) { el.innerHTML = ""; el.hidden = true; return; }
+    el.hidden = false;
+    const esc2 = (v) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const day = Math.min(Math.max(Number(state.day) || 1, 1), nDays || 3);
+    const phase = camp.status === "closed" ? "Closed" : camp.status === "planning" ? "Planning" : `Day ${day} of ${nDays}`;
+    el.innerHTML = `<span class="ds-side-camp__k">Working in</span>
+      <b class="ds-side-camp__name" title="${esc2(camp.name)}">${esc2(camp.name)}</b>
+      <span class="ds-side-camp__phase">${esc2(phase)}</span>`;
+  }
+
+  return { init, load: async () => init(), ready, get, set, onChange, campaigns, campaign, formula, query, href, buildBar, crumb, saveState };
 })();
 
 /* ---------------- keep the legacy dropdowns in sync ---------------- */

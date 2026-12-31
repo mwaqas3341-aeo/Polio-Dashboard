@@ -13,7 +13,7 @@
 
 const NAV = [
   {
-    key: "today", href: "dashboard.html", icon: "bi-house-door", label: "Today",
+    key: "today", href: "dashboard.html", icon: "bi-house-door", label: "Today", mobile: 1,
     sub: [],
   },
   {
@@ -26,7 +26,7 @@ const NAV = [
     ],
   },
   {
-    key: "plan", icon: "bi-clipboard-check", label: "Plan",
+    key: "plan", icon: "bi-clipboard-check", label: "Plan", mobile: 3,
     roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder", "viewer"],
     sub: [
       { href: "pages/plan-setup.html", icon: "bi-ui-checks-grid", label: "Questionnaire" },
@@ -46,7 +46,7 @@ const NAV = [
     ],
   },
   {
-    key: "team", icon: "bi-people", label: "Team",
+    key: "team", icon: "bi-people", label: "Team", mobile: 4,
     roles: ["admin", "district_coordinator", "ucmo"],
     sub: [
       { href: "pages/staff.html", icon: "bi-person-badge", label: "Staff", roles: ["admin", "district_coordinator", "ucmo"] },
@@ -55,7 +55,7 @@ const NAV = [
     ],
   },
   {
-    key: "reports", icon: "bi-clipboard-data", label: "Reports",
+    key: "reports", icon: "bi-clipboard-data", label: "Reports", mobile: 2,
     roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder", "viewer"],
     sub: [
       { href: "pages/reporting.html", icon: "bi-pencil-square", label: "Daily reporting (2A)", roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder"] },
@@ -166,7 +166,7 @@ async function renderSidebar(activeHref) {
     if (!sub.length) return "";
     const open = !collapsed.has(g.key) || sub.some(l => navFile(l.href) === here);
     const counts = sub.map(l => (l.gate ? 1 : 0)).reduce((a, b) => a + b, 0);
-    return `<button type="button" class="ds-navbtn" data-group="${g.key}" aria-expanded="${open}">
+    return `<button type="button" class="ds-navbtn" data-group="${g.key}" aria-expanded="${open}"${g.mobile ? ` data-mobile="${g.mobile}"` : ""}>
         <i class="bi ${g.icon}"></i><span class="ds-lbl">${adminEscape(g.label)}</span>
         <i class="bi bi-chevron-${open ? "down" : "right"}" style="margin-left:auto;font-size:.65rem"></i></button>
       <div class="ds-sub" data-sub="${g.key}" ${open ? "" : "hidden"}>${sub.map(l => navLink(l, here, role, gated)).join("")}</div>`;
@@ -177,6 +177,7 @@ async function renderSidebar(activeHref) {
   mount.innerHTML = `
     <a class="ds-brand" href="${navHref("dashboard.html")}"><i class="bi bi-shield-plus"></i>
       <span>Polio Dashboard<small>Layyah district</small></span></a>
+    <div class="ds-side-camp" id="sideCamp" aria-live="polite"></div>
     <nav class="ds-nav" aria-label="Main">${groupsHtml}</nav>
     <div class="ds-side-foot">
       <div class="ds-user"><span class="ds-avatar" aria-hidden="true">${adminEscape(initials)}</span>
@@ -184,7 +185,20 @@ async function renderSidebar(activeHref) {
     </div>`;
 
   // group open/close, remembered
-  mount.querySelectorAll(".ds-navbtn").forEach(btn => btn.addEventListener("click", () => {
+  /* the phone bottom bar: priority items first, and the two hubs that matter in the field
+     (2A reporting, the registers) open their first page directly (UI-UX-PLAN.md §5.3) */
+  mount.querySelectorAll(".ds-navbtn[data-mobile]").forEach(btn => {
+    const key = btn.dataset.group;
+    const direct = { reports: "pages/reporting.html", plan: "pages/schools.html", campaign: "pages/campaigns.html", team: "pages/staff.html" }[key];
+    if (direct) btn.dataset.mobileHref = navHref(direct);
+  });
+
+  mount.querySelectorAll(".ds-navbtn").forEach(btn => btn.addEventListener("click", (e) => {
+    if (window.matchMedia && window.matchMedia("(max-width: 720px)").matches && btn.dataset.mobileHref) {
+      e.stopPropagation();
+      window.location.href = btn.dataset.mobileHref;
+      return;
+    }
     const key = btn.dataset.group, sub = mount.querySelector(`[data-sub="${key}"]`);
     if (!sub) return;
     const open = sub.hasAttribute("hidden");

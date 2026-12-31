@@ -100,7 +100,7 @@
         .select("id, school_id, team_no, campaign_day, target_children, schools(id, name, emis_code, head_teacher_name, head_teacher_phone, uc_id)")
         .eq("campaign_id", cid)
         .order("team_no").order("campaign_day");
-      if (error) { document.getElementById("schoolTable").innerHTML = UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load the list", text: error.message }); return; }
+      if (error) { const h = document.getElementById("schoolTable"); h.innerHTML = ""; h.appendChild(UI.loadFailed(error.message, () => load())); return; }
       ROWS = data || [];
       const teams = [...new Set(ROWS.map(r => r.team_no))].sort((a, b) => a - b);
       const days = [...new Set(ROWS.map(r => r.campaign_day))].sort((a, b) => a - b);
@@ -273,13 +273,19 @@
         if (error) return UI.fail(error);
         UI.ok(`${ids.length} school(s) moved.`); clearSel(); await load();
       };
-      document.getElementById("bulkRemove").onclick = async () => {
+      document.getElementById("bulkRemove").onclick = () => {
         if (!SEL.size) return;
-        if (!await UI.confirm({ title: `Remove ${SEL.size} school(s) from this campaign?`, danger: true, body: "The schools stay in the master list.", confirmLabel: "Remove" })) return;
         const ids = [...SEL];
-        const { error } = await supabaseClient.from("school_assignments").delete().in("id", ids);
-        if (error) return UI.fail(error);
-        UI.ok(`${ids.length} removed.`); clearSel(); await load();
+        const gone = ROWS.filter(r => ids.includes(r.id));
+        ROWS = ROWS.filter(r => !ids.includes(r.id)); SEL.clear(); draw();
+        UI.undoable({
+          message: `Removed ${ids.length} school(s) from this campaign.`,
+          onUndo: () => { ROWS = ROWS.concat(gone); draw(); },
+          onExpire: async () => {
+            const { error } = await supabaseClient.from("school_assignments").delete().in("id", ids);
+            if (error) { UI.fail(error); await load(); } else UI.ok(`${ids.length} removed.`);
+          },
+        });
       };
     }
 
@@ -349,13 +355,18 @@
     }
 
     async function delRow(r) {
-      if (!await UI.confirm({ title: "Remove this school?", danger: true,
-        body: `Remove "${r.schools.name}" from Team ${r.team_no} Day ${r.campaign_day}? The school itself stays in the master list.`,
-        confirmLabel: "Remove" })) return;
-      const { error } = await supabaseClient.from("school_assignments").delete().eq("id", r.id);
-      if (error) return UI.fail(error);
-      UI.ok("Removed.");
-      await load();
+      /* undo instead of a confirm: the row goes off the screen at once, the delete commits when the
+         toast expires unless the user presses Undo (UI-UX-PLAN.md §4.5) */
+      const snapshot = { ...r };
+      ROWS = ROWS.filter(x => x.id !== r.id); SEL.delete(r.id); draw();
+      UI.undoable({
+        message: `Removed "${r.schools.name}" from Team ${r.team_no} Day ${r.campaign_day}.`,
+        onUndo: () => { ROWS.push(snapshot); draw(); },
+        onExpire: async () => {
+          const { error } = await supabaseClient.from("school_assignments").delete().eq("id", snapshot.id);
+          if (error) { UI.fail(error); await load(); } else UI.ok("Removed.");
+        },
+      });
     }
 
     function exportXls() {

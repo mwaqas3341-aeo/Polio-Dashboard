@@ -95,7 +95,7 @@ let P = [], ME;   // people rows for the chosen UC
 })();
 
 async function load() {
-  const uc = $("ucSel").value; if (!uc) { $("rows").innerHTML = `<tr><td colspan="6" class="empty-state">No union council available.</td></tr>`; return; }
+  const uc = $("ucSel").value; if (!uc) { $("rows").innerHTML = `<tr><td colspan="6">${UI.empty({ icon: "bi-building", title: "No union council yet", text: "Create a campaign first — it creates the union council." })}</td></tr>`; return; }
   $("rows").innerHTML = `<tr><td colspan="6">${UI.skeleton(4)}</td></tr>`;
   if (ME === undefined) ME = (await loadCurrentProfile())?.role || null;
   const kinds = ME === "admin" ? ["ucmo", "aic", "team_member"] : ["aic", "team_member"];
@@ -126,7 +126,7 @@ function draw() {
   $("rows").innerHTML = rows.length ? rows.map(p => `<tr><td data-label="Select"><input type="checkbox" class="pick" value="${p.id}" aria-label="Select ${esc(p.full_name)}"></td><td data-label="Name">${esc(p.full_name)}</td>
     <td>${/^\d{13}$/.test(String(p.cnic || "").replace(/\D/g, "")) ? esc(p.cnic) : `<span class="badge2 off">CNIC missing / invalid</span>`}</td>
     <td>${{ ucmo: "UCMO", aic: "Area Incharge", team_member: "Team leader" }[p.designation]}</td><td>${esc(p.aicLabel)}${p.team ? ` — Team ${esc(p.team)}` : ""}</td><td>${status(p)[1]}</td></tr>`).join("")
-    : `<tr><td colspan="6" class="empty-state">No people match.</td></tr>`;
+    : `<tr><td colspan="6">${UI.empty({ icon: "bi-search", title: "No people match", text: "Try a different name, CNIC or filter." })}</td></tr>`;
 }
 
 async function act(action, allMissing) {

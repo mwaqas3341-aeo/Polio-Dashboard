@@ -130,7 +130,8 @@ async function loadList() {
   if (error) { $("list").innerHTML = `<tr><td colspan="6" class="empty-state">${esc(error.message)}</td></tr>`; return; }
   $("list").innerHTML = data.length ? data.map(c => `<tr><td data-label="Name">${esc(c.name)}</td><td data-label="Type">${c.campaign_type}</td><td data-label="Dates">${c.start_date} → ${c.end_date}</td><td data-label="Days">${c.total_days} regular + ${c.catchup_days ?? 3} catch-up</td>
       <td data-label="Status"><span class="ds-pill ds-pill--ok">${c.status}</span></td><td data-label=""><button class="ds-btn ds-btn--secondary ds-btn--sm" onclick="openCampaign('${c.id}')">Open / edit</button></td></tr>`).join("")
-    : `<tr><td colspan="6" class="empty-state">No campaigns yet.</td></tr>`;
+    : `<tr><td colspan="6">${UI.empty({ icon: "bi-flag", title: "No campaigns yet", text: "Create the first campaign to start planning.", action: '<button class="ds-btn ds-btn--sm" type="button" id="emptyNew">+ New campaign</button>' })}</td></tr>`;
+  const en = document.getElementById("emptyNew"); if (en) en.onclick = () => { $("newCard").style.display = "block"; syncNew("reg"); };
 }
 
 $("newBtn").onclick = () => { $("newCard").style.display = "block"; syncNew("reg"); $("newCard").scrollIntoView({ block: "nearest" }); };

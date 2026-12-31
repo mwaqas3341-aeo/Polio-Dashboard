@@ -290,6 +290,39 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-
 }
 .ds-table-wrap table.fx, .table-wrap table.fx { border-collapse: separate; border-spacing: 0; }
 
+/* ---- global save / network pill in the context bar ---- */
+.ds-save { font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-3); white-space: nowrap; }
+.ds-save--busy { color: var(--c-warn); }
+.ds-save--ok { color: var(--c-ok); }
+.ds-save--bad { color: var(--c-bad); }
+
+/* ---- toast action button (undo) ---- */
+.ds-toast-act {
+  flex: 0 0 auto; height: 26px; padding: 0 10px; border-radius: var(--r-sm);
+  border: 1px solid currentColor; background: transparent; color: inherit;
+  font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
+}
+.ds-toast-act:hover { background: rgba(255, 255, 255, .12); }
+.ds-toast-x { flex: 0 0 auto; background: none; border: 0; color: inherit; opacity: .7; cursor: pointer; padding: 2px; }
+.ds-toast-x:hover { opacity: 1; }
+
+/* ---- shared breadcrumb (PDC.crumb) ---- */
+.ds-crumb-sep { color: var(--c-text-3); margin: 0 2px; }
+.ds-contextline a { color: var(--c-accent); }
+.ds-contextline a:hover { text-decoration: underline; }
+
+/* ---- sidebar campaign chip ---- */
+.ds-side-camp {
+  display: flex; flex-direction: column; gap: 1px; margin: var(--sp-2) var(--sp-3) var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md);
+  background: var(--c-accent-weak); border: 1px solid var(--c-accent);
+}
+.ds-side-camp[hidden] { display: none; }
+.ds-side-camp__k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--c-accent); font-weight: 700; }
+.ds-side-camp__name { font-size: var(--fs-sm); color: var(--c-text); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-side-camp__phase { font-size: var(--fs-xs); color: var(--c-text-2); }
+@media (max-width: 1024px) { .ds-side-camp { display: none; } }
+
 /* ---- bulk action bar + row checkboxes ---- */
 .ds-bulkbar {
   display: flex; align-items: flex-end; gap: var(--sp-3); flex-wrap: wrap;
@@ -568,6 +601,12 @@ a.locked { opacity: .55; }
   }
   .ds-brand, .ds-side-foot { display: none; }
   .ds-nav { display: flex; flex: 1; padding: 0; overflow: visible; }
+  /* phone bottom bar: priority order Today, Reports, Plan, Team, Campaign */
+  .ds-nav > [data-mobile="1"] { order: 1; }
+  .ds-nav > [data-mobile="2"] { order: 2; }
+  .ds-nav > [data-mobile="3"] { order: 3; }
+  .ds-nav > [data-mobile="4"] { order: 4; }
+  .ds-nav > :not([data-mobile]) { order: 5; }
   .ds-nav a, .ds-nav button.ds-navbtn { flex: 1 1 0; flex-direction: column; gap: 2px; font-size: .65rem; padding: 6px 2px; margin: 0; border-radius: 0; height: 100%; justify-content: center; }
   .ds-nav a i { font-size: 1.15rem; }
   .ds-nav a span.ds-lbl { display: block; }

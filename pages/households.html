@@ -89,7 +89,7 @@
       const { data, error } = await supabaseClient.from("households")
         .select("id, team_no, campaign_day, house_no, head_of_family, phone, street_muhalla, children_under_12m, children_12_59m")
         .eq("campaign_id", cid).order("team_no").order("campaign_day").order("house_no").limit(500);
-      if (error) { host.innerHTML = UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load households", text: error.message }); return; }
+      if (error) { host.innerHTML = ""; host.appendChild(UI.loadFailed(error.message, () => load())); return; }
       ROWS = data || [];
       const fill = (id, vals, label) => {
         const el = document.getElementById(id), cur = el.value;
@@ -149,13 +149,19 @@
         if (error) return UI.fail(error);
         UI.ok(`${ids.length} household(s) moved.`); SEL.clear(); await load();
       };
-      document.getElementById("bulkRemove").onclick = async () => {
+      document.getElementById("bulkRemove").onclick = () => {
         if (!SEL.size) return;
-        if (!await UI.confirm({ title: `Remove ${SEL.size} household(s)?`, danger: true, body: "This deletes the household rows from this campaign.", confirmLabel: "Remove" })) return;
         const ids = [...SEL];
-        const { error } = await supabaseClient.from("households").delete().in("id", ids);
-        if (error) return UI.fail(error);
-        UI.ok(`${ids.length} removed.`); SEL.clear(); await load();
+        const gone = ROWS.filter(r => ids.includes(r.id));
+        ROWS = ROWS.filter(r => !ids.includes(r.id)); SEL.clear(); draw();
+        UI.undoable({
+          message: `Removed ${ids.length} household(s).`,
+          onUndo: () => { ROWS = ROWS.concat(gone); draw(); },
+          onExpire: async () => {
+            const { error } = await supabaseClient.from("households").delete().in("id", ids);
+            if (error) { UI.fail(error); await load(); } else UI.ok(`${ids.length} removed.`);
+          },
+        });
       };
     }
 

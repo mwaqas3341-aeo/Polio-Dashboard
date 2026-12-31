@@ -75,14 +75,21 @@
       document.getElementById("bulkN").textContent = String(SEL.size);
     }
     document.getElementById("bulkClear").onclick = () => { SEL.clear(); draw(); };
-    document.getElementById("bulkCover").onclick = async () => {
+    document.getElementById("bulkCover").onclick = () => {
       if (!SEL.size) return;
-      if (!await UI.confirm({ title: `Mark ${SEL.size} child(ren) as covered?`, body: "Their status becomes Covered.", confirmLabel: "Mark covered" })) return;
       const ids = [...SEL].filter(id => (ROWS.find(r => r.id === id) || {}).status === "missed");
       if (!ids.length) return UI.bad("All the selected children are already covered.");
-      const { error } = await supabaseClient.from("missed_children").update({ status: "vaccinated" }).in("id", ids);
-      if (error) return UI.fail(error);
-      UI.ok(`${ids.length} marked covered.`); SEL.clear(); await load();
+      const before = ROWS.filter(r => ids.includes(r.id)).map(r => ({ id: r.id, status: r.status }));
+      ROWS = ROWS.map(r => ids.includes(r.id) ? { ...r, status: "vaccinated" } : r);
+      SEL.clear(); draw();
+      UI.undoable({
+        message: `${ids.length} child(ren) marked covered.`,
+        onUndo: () => { const m = new Map(before.map(b => [b.id, b.status])); ROWS = ROWS.map(r => m.has(r.id) ? { ...r, status: m.get(r.id) } : r); draw(); },
+        onExpire: async () => {
+          const { error } = await supabaseClient.from("missed_children").update({ status: "vaccinated" }).in("id", ids);
+          if (error) { UI.fail(error); await load(); } else UI.ok(`${ids.length} marked covered.`);
+        },
+      });
     };
     document.addEventListener("keydown", (e) => {
       const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);

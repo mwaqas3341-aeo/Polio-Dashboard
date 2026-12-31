@@ -97,7 +97,11 @@ async function loadCampaign() {
 }
 async function loadAic() {
   aic = aics.find(a => a.id === $("aicSel").value) || null;
-  $("crumb").innerHTML = `<b>${esc(campaign?.name || "")}</b> → ${esc(ucName)} → ${aic ? `AIC ${aic.aic_no} (${esc(aic.full_name)})` : "—"}`;
+  $("crumb").innerHTML = PDC.crumb([
+    { label: campaign?.name || "No campaign", href: `campaigns.html${PDC.query()}` },
+    { label: ucName || "Union council" },
+    aic ? { label: `AIC ${aic.aic_no} — ${aic.full_name}` } : null,
+  ]);
   if (!aic) { $("teams").innerHTML = `<div class="card"><p>No Area Incharge available.</p></div>`; return; }
   const { data: ts } = await supabaseClient.from("teams").select("id, team_no, team_type, team_members(active, member_no, staff(full_name))").eq("aic_staff_id", aic.id).eq("team_type", "mobile").order("team_no");
   teams = (ts || []).map(t => ({ ...t, active: (t.team_members || []).filter(m => m.active).sort((a, b) => a.member_no - b.member_no) }));

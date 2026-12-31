@@ -23,6 +23,7 @@
       </div>
     </div>
 
+    <div class="ds-contextline" id="mcrumb"></div>
     <div class="ds-toolbar noprint">
       <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
       <div class="ds-field"><label for="teamSel">Team</label><select id="teamSel" aria-label="Team"><option value="">All teams</option></select></div>
@@ -138,6 +139,12 @@ async function loadCampaign() {
 function showErr(e) { const el = $("err"); el.textContent = e ? (e.message || String(e)) : ""; el.style.display = e ? "block" : "none"; }
 
 async function load() {
+  { const sel = $("aicSel").value, a = aics.find(x => x.id === sel);
+    if ($("mcrumb")) $("mcrumb").innerHTML = PDC.crumb([
+      { label: campaign?.name || "No campaign", href: `campaigns.html${PDC.query()}` },
+      { label: a ? `AIC ${a.aic_no} — ${a.full_name}` : "All Area Incharges" },
+      { label: $("teamSel").value ? `Team ${$("teamSel").value}` : "All teams" },
+    ]); }
   showErr(null); $("board").innerHTML = `<div class="card">${UI.skeleton(3)}</div>`;
   const sel = $("aicSel").value, who = sel === "*" ? aics : aics.filter(a => a.id === sel);
   if (!who.length) { $("board").innerHTML = `<div class="card"><div class="empty-state">No Area Incharge available.</div></div>`; return; }

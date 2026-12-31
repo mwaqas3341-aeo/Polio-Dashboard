@@ -596,6 +596,14 @@ These are the places where I cannot pick for you; everything else in the plan is
 - **CNIC mask** — `maskCnic(el)` / `maskAllCnics()` in `validators.js` formats `32202-1234567-1` while typing; used on the MMP contact form and the staff person form.
 - New CSS: `.ds-bulkbar`, `.ds-td-check`.
 
+### Phase 8 — the rest of the ease-of-use list (2026-12-31) — done
+- **Campaign in the sidebar** — `#sideCamp` chip under the brand ("Working in · NID Feb 2026 · Day 1 of 3"), painted by `PDC.buildBar` and kept in step on every `PDC.set`.
+- **Shared breadcrumb** — `PDC.crumb([{label, href?}])`; wired on `operational-plan`, `microplan`, `reporting` (2A) and `report-2b` (`#mcrumb` / `#crumb`).
+- **Teaching empty states** — bare "No …" rows replaced by `UI.empty({title, text, action})` on `campaigns` (with a + New campaign button), `accounts`, `audit-log`, `fixed-transit-plan`.
+- **Undo instead of confirm** — `UI.undoable({message, onUndo, onExpire})` puts an Undo button in the toast; the row/status leaves the screen at once and the delete commits when the toast expires unless Undo is pressed. Used by the Schools row remove, the schools / contacts / households bulk removes and the missed-children bulk "mark covered". `UI.toast` gained an action button.
+- **Mobile bottom bar** — NAV groups carry `mobile: 1..4` (Today, Reports, Plan, Team) so the phone bar is ordered by what is actually used there; on a phone a group button goes straight to its first page (`2A`, `Schools`, `Staff`, `Campaigns`).
+- **Network feedback** — `PDC.saveState("saving"|"saved"|"error")` pill in the context bar + an offline warning; `plan-setup` auto-save reports to it; `UI.loadFailed(message, onRetry)` gives a Try-again button on failed register loads (`schools`, `households`, `mmp`).
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.

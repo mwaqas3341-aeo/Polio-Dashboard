@@ -87,7 +87,7 @@
 
       const { data, error } = await query;
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${esc(error.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5">${UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load the log", text: error.message })}</td></tr>`;
         return;
       }
 
@@ -101,7 +101,7 @@
       }
 
       if (!data.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No matching audit entries.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5">${UI.empty({ icon: "bi-shield-check", title: "No matching audit entries", text: "Widen or clear the filters to see more." })}</td></tr>`;
         return;
       }
       tbody.innerHTML = data.map(r => {
