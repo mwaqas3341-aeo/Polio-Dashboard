@@ -275,3 +275,36 @@ test("signing out is reachable below 1024px (sidebar foot is hidden there)", () 
   assert.ok(/\.ds-context-out\s*\{\s*display:\s*none;\s*\}\s*@media \(max-width: 1024px\)\s*\{\s*\.ds-context-out\s*\{\s*display:\s*grid;/.test(css),
     "#ctxSignOut should only appear at <=1024px where the sidebar sign-out is hidden");
 });
+
+test("a member who leaves a team still shows their CNIC pictures", () => {
+  const src = read("pages/staff.html");
+  // fillCnicPics must not be scoped to the board: leavers are no longer on it
+  assert.ok(/querySelectorAll\("\.cnicpics\[data-sid\]"\)/.test(src),
+    "fillCnicPics() must fill every CNIC thumbnail on the page, not only #board ones");
+  assert.ok(!/#board \.cnicpics/.test(src), "CNIC thumbnails outside the board (waiting list) would stay empty");
+  // the waiting list must show the picture status and the thumbnails for anyone off a team
+  const wait = src.slice(src.indexOf("async function loadWait()"), src.indexOf("async function placePlanned"));
+  assert.ok(/cnic_pic_front_path, cnic_pic_back_path/.test(wait), "loadWait() must select the CNIC picture paths");
+  assert.ok(/cnicLine\(s\)/.test(wait), "the waiting list must show the CNIC picture status");
+  assert.ok(/cnicBox\(s\)/.test(wait), "the waiting list must show the CNIC thumbnails / View CNIC button");
+  assert.ok(/fillCnicPics\(\)/.test(wait), "loadWait() must fill the thumbnails it just rendered");
+});
+
+test("removing a member from a team never deletes their CNIC pictures", () => {
+  // the adjustment engine closes the membership and changes status only
+  const sql = ["0014_phase1_staff_banking_adjustments.sql", "0013_staff_hierarchy.sql"]
+    .map(f => fs.readFileSync(path.join(ROOT, "supabase/migrations", f), "utf8")).join("\n");
+  const adjust = sql.slice(sql.indexOf("create or replace function adjust_team_member("));
+  assert.ok(!/cnic_pic/.test(adjust), "adjust_team_member() must not touch the CNIC picture columns");
+  const cascade = sql.slice(sql.indexOf("create or replace function staff_deactivate_cascade()"));
+  assert.ok(!/cnic_pic/.test(cascade.slice(0, cascade.indexOf("end $$;") + 6)),
+    "staff_deactivate_cascade() must not touch the CNIC picture columns");
+  // and the only place that removes the files is an explicit person delete
+  const staff = read("pages/staff.html");
+  const removes = [...staff.matchAll(/"staff-documents"\)\.remove\(/g)].length;
+  assert.ok(removes <= 4, "unexpected number of storage removals in staff.html");
+  assert.ok(
+    /removeFilesIfUnused\(\[who\.cnic_pic_front_path, who\.cnic_pic_back_path, who\.area_map_path\]\)/.test(staff) ||
+    /removeFilesIfUnused\(\[s\.cnic_pic_front_path, s\.cnic_pic_back_path, s\.area_map_path\]\)/.test(staff),
+    "picture files are removed with the person record, through removeFilesIfUnused()");
+});

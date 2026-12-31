@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Staff — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231f">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231f">
-  <link rel="stylesheet" href="../assets/css/pages/staff.css?v=20261231f"></head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231g">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231g">
+  <link rel="stylesheet" href="../assets/css/pages/staff.css?v=20261231g"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -64,15 +64,15 @@
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261231f"></script>
-<script src="../assets/js/supabaseClient.js?v=20261231f"></script>
-<script src="../assets/js/nav.js?v=20261231f"></script>
-  <script src="../assets/js/ui.js?v=20261231f"></script>
-  <script src="../assets/js/kit.js?v=20261231f"></script>
-  <script src="../assets/js/context.js?v=20261231f"></script>
-<script src="../assets/js/crud.js?v=20261231f"></script>
-<script src="../assets/js/validators.js?v=20261231f"></script>
-<script src="../assets/js/images.js?v=20261231f"></script>
+<script src="../assets/js/config.js?v=20261231g"></script>
+<script src="../assets/js/supabaseClient.js?v=20261231g"></script>
+<script src="../assets/js/nav.js?v=20261231g"></script>
+  <script src="../assets/js/ui.js?v=20261231g"></script>
+  <script src="../assets/js/kit.js?v=20261231g"></script>
+  <script src="../assets/js/context.js?v=20261231g"></script>
+<script src="../assets/js/crud.js?v=20261231g"></script>
+<script src="../assets/js/validators.js?v=20261231g"></script>
+<script src="../assets/js/images.js?v=20261231g"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const PAGE = 15;
@@ -97,7 +97,7 @@ const bankFromInput = (v) => { v = (v || "").trim(); if (!v) return null; const 
   return banks.find(b => b.code === code) || banks.find(b => b.name.toLowerCase() === v.toLowerCase()) || null; };
 const badge = (s) => `<span class="badge ${s === "active" ? "ok" : "attention"}">${STATUS_LABEL[s] || s}</span>`;
 function cnicLine(s) {
-  if (!s.cnic_pic_front_path || !s.cnic_pic_back_path) return `<b style="color:#9b1c1c">CNIC pictures missing</b>`;
+  if (!s.cnic_pic_front_path || !s.cnic_pic_back_path) return `<b style="color:#9b1c1c">CNIC pictures not uploaded yet</b>`;
   if (s.cnic_lifetime) return "CNIC ✓ lifetime";
   if (!s.cnic_expiry) return `<b style="color:#9b1c1c">CNIC expiry date missing</b>`;
   const days = Math.round((new Date(s.cnic_expiry + "T00:00:00Z") - new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z")) / 864e5);
@@ -468,8 +468,10 @@ async function saveCnic(rec, front, back) {
 }
 function cnicBox(s) { return `<span class="cnicbtn"><button class="btn small ghost" type="button" onclick="viewCnic('${s.id}')">View CNIC</button></span> <span class="cnicpics" data-sid="${s.id}"></span>`; }
 async function fillCnicPics() {
-  const els = [...document.querySelectorAll("#board .cnicpics[data-sid]")]; if (!els.length) return;
+  if (!B) return;   // the board has not loaded yet; loadBoard() calls this again once it has
+  const els = [...document.querySelectorAll(".cnicpics[data-sid]")]; if (!els.length) return;
   const by = new Map(); [B.ucmo, ...B.aics, ...B.drivers].filter(Boolean).forEach(x => by.set(x.id, x)); B.teams.forEach(t => (t.active || []).forEach(m => by.set(m.staff.id, m.staff)));
+  (B.roster || []).forEach(x => { if (x && !by.has(x.id)) by.set(x.id, x); });
   const paths = []; els.forEach(e => { const x = by.get(e.dataset.sid); if (x) [x.cnic_pic_front_path, x.cnic_pic_back_path].forEach(q => q && paths.push(q)); });
   if (!paths.length) return;
   const { data } = await supabaseClient.storage.from("staff-documents").createSignedUrls([...new Set(paths)], 1800);
@@ -705,9 +707,12 @@ async function loadHistory() {
 async function loadWait() {
 
   $("waitList").innerHTML = UI.skeleton(3);
-  const { data } = await supabaseClient.from("staff").select("id, full_name, cnic, phone, status, planned_team_no, planned_member_no, team_members(active)").eq("uc_id", ucId()).eq("designation", "team_member").order("full_name").limit(300);
+  const { data } = await supabaseClient.from("staff").select("id, full_name, cnic, phone, status, planned_team_no, planned_member_no, cnic_pic_front_path, cnic_pic_back_path, cnic_expiry, cnic_lifetime, team_members(active)").eq("uc_id", ucId()).eq("designation", "team_member").order("full_name").limit(300);
   const idle = (data || []).filter(s => !(s.team_members || []).some(m => m.active));
-  $("waitList").innerHTML = idle.length ? `<div class="table-wrap"><table><tbody>${idle.map(s => `<tr><td>${esc(s.full_name)}</td><td>${esc(s.cnic)}</td><td>${badge(s.status)}</td><td>${s.planned_team_no ? `<span class="muted">Expected: Team ${s.planned_team_no}</span>` : ""}</td><td><button class="btn small ghost" onclick="openPerson({kind:'member',staff:'${s.id}'})">Edit / CNIC</button> ${s.status !== "active" ? `<button class="btn small ghost" style="color:#9b1c1c;" onclick="deleteListed('${s.id}')">Delete</button> ` : ""}${s.planned_team_no ? `<button class="btn small" onclick="placePlanned('${esc(s.id)}', ${Number(s.planned_team_no)})">Put on Team ${s.planned_team_no}</button>` : `<button class="btn small" onclick="openAdjust('${s.id}')">Put on a team</button>`} <button class="btn small ghost" onclick="openAdjust('${s.id}')">Other…</button></td></tr>`).join("")}</tbody></table></div>` : "Everyone is on a team.";
+  // a member who left a team is no longer on the board: their CNIC pictures must still be visible here
+  if (B) B.roster = idle;   // the waiting list can load before the board does
+  $("waitList").innerHTML = idle.length ? `<div class="table-wrap"><table><tbody>${idle.map(s => `<tr><td>${esc(s.full_name)}</td><td>${esc(s.cnic)}</td><td>${badge(s.status)}</td><td><span class="muted">${cnicLine(s)}</span></td><td>${s.planned_team_no ? `<span class="muted">Expected: Team ${s.planned_team_no}</span>` : ""}</td><td>${cnicBox(s)} <button class="btn small ghost" onclick="openPerson({kind:'member',staff:'${s.id}'})">Edit / CNIC</button> ${s.status !== "active" ? `<button class="btn small ghost" style="color:#9b1c1c;" onclick="deleteListed('${s.id}')">Delete</button> ` : ""}${s.planned_team_no ? `<button class="btn small" onclick="placePlanned('${esc(s.id)}', ${Number(s.planned_team_no)})">Put on Team ${s.planned_team_no}</button>` : `<button class="btn small" onclick="openAdjust('${s.id}')">Put on a team</button>`} <button class="btn small ghost" onclick="openAdjust('${s.id}')">Other…</button></td></tr>`).join("")}</tbody></table></div>` : "Everyone is on a team.";
+  fillCnicPics();
 }
 
 async function placePlanned(id, teamNo) {
