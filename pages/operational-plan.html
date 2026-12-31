@@ -12,24 +12,35 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-    <div class="topbar"><h1>Operational Plan — Mobile Teams</h1></div>
-    <div class="card">
-      <div class="form-grid">
-        <div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Operational plan</h1>
+        <p class="ds-sub">Each team's day plan, entered by the Area Incharge.</p>
       </div>
-      <div class="crumb" id="crumb"></div>
-      <div id="mcStatus" style="margin-top:.3rem;"></div>
+      <div class="ds-actions">
+        <div class="ds-menu" id="dlMenu">
+          <button class="ds-btn ds-btn--secondary" id="dlBtn" aria-haspopup="true" aria-expanded="false"><i class="bi bi-download"></i> Downloads (Excel)</button>
+          <div class="ds-menu__list" role="menu" hidden>
+            <button type="button" role="menuitem" data-rep="plan">Operational Plan</button>
+            <button type="button" role="menuitem" data-rep="mmp">MMP Coverage Plan</button>
+            <button type="button" role="menuitem" data-rep="school">School List</button>
+            <button type="button" role="menuitem" data-rep="missed">Missed Children</button>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div id="teams"></div>
+    <div class="ds-toolbar">
+      <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+      <div class="ds-toolbar-right" id="allWrap" style="display:none;">
+        <label class="ds-check" for="allAics"><input type="checkbox" id="allAics"> All Area Incharges in the Excel file</label>
+      </div>
+    </div>
+    <div class="ds-contextline" id="crumb"></div>
+    <div id="mcStatus" style="margin-bottom:var(--sp-3);"></div>
+    <div class="error-text" id="repErr" style="display:none;"></div>
 
-    <div class="card"><h2>Reports (Excel)</h2>
-      <p class="muted">Each team's day plan, saved by the Area Incharge.</p>      <label class="muted" id="allWrap" style="display:none;" for="allAics"><input type="checkbox" id="allAics"> All Area Incharges of this union council</label><br>
-      <button class="btn small" onclick="exportReport('plan')">Operational Plan</button>
-      <button class="btn small" onclick="exportReport('mmp')">MMP Coverage Plan</button>
-      <button class="btn small" onclick="exportReport('school')">School List</button>
-      <button class="btn small" onclick="exportReport('missed')">Missed Children</button>
-      <div class="error-text" id="repErr" style="display:none;"></div></div>
+    <div id="teams"></div>
   
       </div>
     </div>
@@ -62,7 +73,13 @@ function msg(e) { const m = e?.message || String(e); return m.replace(/^.*?(This
   const { data: cs } = await supabaseClient.from("campaigns").select("id, name, status, uc_id, total_days, missed_children_status").order("start_date", { ascending: false }); camps = cs || [];
   PDC.onChange(loadCampaign); $("aicSel").onchange = loadAic;   // the context bar owns the campaign
   await PDC.ready(); await loadCampaign();
-  $("allWrap").style.display = MANAGER() ? "inline" : "none";
+  $("allWrap").style.display = MANAGER() ? "flex" : "none";
+  { const dm = $("dlMenu"), db = $("dlBtn"), dl = dm.querySelector(".ds-menu__list");
+    const shut = () => { dl.hidden = true; db.setAttribute("aria-expanded", "false"); };
+    db.onclick = (e) => { e.stopPropagation(); const open = dl.hidden; dl.hidden = !open; db.setAttribute("aria-expanded", String(open)); };
+    dl.addEventListener("click", (e) => { const b = e.target.closest("button[data-rep]"); if (!b) return; shut(); exportReport(b.dataset.rep); });
+    document.addEventListener("click", (e) => { if (!dm.contains(e.target)) shut(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); }); }
   if (camps.length) await loadCampaign();
 })();
 
@@ -201,8 +218,8 @@ function tabPlan() {
       <div><label for="f_u1">Children under 1 year <span class="urdu">1 سال سے کم</span></label><input type="number" min="0" id="f_u1" value="${p.children_under_1 ?? ""}" ${ro}></div></div>
     ${totalsHtml()}
         <div class="error-text" id="pErr" style="display:none;white-space:pre-line;"></div>
-    <div style="margin-top:.8rem;">${ro ? "" : `<button class="btn" onclick="savePlan()">Save</button> <button class="btn" style="background:#14633f;" onclick="submitPlan()">Submit plan</button>`}
-      ${ed.plan?.status === "submitted" && MANAGER() ? `<button class="btn ghost" onclick="reopenPlan()">Reopen for corrections</button>` : ""}</div>`;
+    <div class="ds-stickybar">${ro ? "" : `<button class="ds-btn" onclick="savePlan()"><i class="bi bi-check2"></i> Save</button> <button class="ds-btn ds-btn--primary" onclick="submitPlan()">Submit plan</button>`}
+      ${ed.plan?.status === "submitted" && MANAGER() ? `<button class="ds-btn ds-btn--secondary" onclick="reopenPlan()">Reopen for corrections</button>` : ""}</div>`;
   ["f_c15", "f_u1"].forEach(i => { const el = $(i); if (el) el.oninput = refreshCalc; });
 }
 function refreshCalc() { const sch = ed.schools.reduce((n, s) => n + s.target_children, 0), mmp = ed.mmp.reduce((n, m) => n + m.child_count, 0), k = calcFromFormula(formula, { u1: num($("f_u1").value), hh: num($("f_c15").value), school: sch, mmp });

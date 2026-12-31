@@ -12,16 +12,26 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-    <div class="topbar"><h1>Campaign Details</h1></div>
-
-    <div class="card">
-      <h2>Campaigns</h2>
-      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th></th></tr></thead>
-      <tbody id="list"><tr><td colspan="6">${UI.skeleton(4)}</td></tr></tbody></table></div>
-      <button class="btn" id="newBtn" style="margin-top:.7rem;">+ New campaign</button>
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Campaigns</h1>
+        <p class="ds-sub">Create, edit and close campaigns.</p>
+      </div>
+      <div class="ds-actions">
+        <button class="ds-btn" id="newBtn">+ New campaign</button>
+      </div>
     </div>
 
-    <div class="card" id="newCard" style="display:none;">
+    <div id="hubHead"></div>
+
+    <div class="ds-card ds-card--flush">
+      <div class="ds-card-head"><h2>All campaigns</h2></div>
+      <div class="ds-table-wrap"><table class="ds-table" id="campTable">
+        <thead><tr><th>Name</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th></th></tr></thead>
+        <tbody id="list"></tbody></table></div>
+    </div>
+
+    <div class="ds-card" id="newCard" style="display:none;">
       <h2>New campaign</h2>
       <form id="campaignForm">
         <div class="form-grid">
@@ -45,7 +55,7 @@
     </div>
 
     <div id="detail" style="display:none;">
-      <div class="card">
+      <div class="ds-card">
         <h2 id="dTitle">Campaign</h2>
         <div class="form-grid">
           <div><label for="e_name">Campaign name</label><input id="e_name"></div>
@@ -67,14 +77,14 @@
                     <div class="form-grid"><div><label for="c_from">Copy from</label><select id="c_from" aria-label="Copy plan data from"></select></div><div style="align-self:end"><button class="btn secondary" id="copyBtn" type="button">Copy plan data</button></div></div><div id="copyMsg" class="muted" style="white-space:pre-line;margin-top:.4rem"></div></div>
               </div>
 
-      <div class="card">
+      <div class="ds-card">
         <h2>Operational structure (calculated live)</h2>
-        <div class="kpis" id="kpis"></div>
+        <div class="kpi-row" id="kpis"></div>
         <h3>By union council</h3>
                 <div id="ucList"></div>
       </div>
 
-      <div class="card" id="completionCard" style="display:none;">
+      <div class="ds-card" id="completionCard" style="display:none;">
         <h2>Campaign completion</h2>
                 <p>Missed Children Report: <span id="mcBadge" class="badge attention">Pending</span> <span id="mcCount" class="muted"></span></p>
         <p class="muted" id="mcNote"></p>
@@ -84,7 +94,7 @@
                 <div class="error-text" id="mcErr" style="display:none;"></div>
       </div>
 
-      <div class="card">
+      <div class="ds-card">
         <h2>Saved rosters of this campaign</h2>
                 <button class="btn small" id="snapBtn">Save the current roster now</button>
         <div id="snapList" style="margin-top:.6rem;"></div>
@@ -118,12 +128,40 @@ const dayName = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB"
 async function loadList() {
   const { data, error } = await supabaseClient.from("campaigns").select("id, name, campaign_type, start_date, end_date, total_days, catchup_days, status").order("start_date", { ascending: false });
   if (error) { $("list").innerHTML = `<tr><td colspan="6" class="empty-state">${esc(error.message)}</td></tr>`; return; }
-  $("list").innerHTML = data.length ? data.map(c => `<tr><td>${esc(c.name)}</td><td>${c.campaign_type}</td><td>${c.start_date} → ${c.end_date}</td><td>${c.total_days} regular + ${c.catchup_days ?? 3} catch-up</td>
-      <td><span class="badge ok">${c.status}</span></td><td><button class="btn small" onclick="openCampaign('${c.id}')">Open / edit</button></td></tr>`).join("")
+  $("list").innerHTML = data.length ? data.map(c => `<tr><td data-label="Name">${esc(c.name)}</td><td data-label="Type">${c.campaign_type}</td><td data-label="Dates">${c.start_date} → ${c.end_date}</td><td data-label="Days">${c.total_days} regular + ${c.catchup_days ?? 3} catch-up</td>
+      <td data-label="Status"><span class="ds-pill ds-pill--ok">${c.status}</span></td><td data-label=""><button class="ds-btn ds-btn--secondary ds-btn--sm" onclick="openCampaign('${c.id}')">Open / edit</button></td></tr>`).join("")
     : `<tr><td colspan="6" class="empty-state">No campaigns yet.</td></tr>`;
 }
 
-$("newBtn").onclick = () => { $("newCard").style.display = "block"; syncNew("reg"); };
+$("newBtn").onclick = () => { $("newCard").style.display = "block"; syncNew("reg"); $("newCard").scrollIntoView({ block: "nearest" }); };
+
+/* ---------- campaign hub header: name, dates, day chips, status stepper ---------- */
+const STATUS_STEPS = ["planning", "active", "catchup", "closed"];
+const HUB_STATUS = { planning: "Planning", active: "Active", catchup: "Catch-up", closed: "Closed" };
+function dayChipsHtml(c) {
+  const chips = [];
+  const reg = Number(c.total_days || 0), end = c.end_date;
+  for (let i = 0; i < reg; i++) chips.push(`<span class="ds-chip">Day ${i + 1} · ${esc(addDays(c.start_date, i))}</span>`);
+  const cu = Number(c.catchup_days || 0);
+  for (let i = 0; i < cu; i++) chips.push(`<span class="ds-chip ds-chip--cu">Catch-up ${i + 1}</span>`);
+  return chips.join("");
+}
+function renderHub(c) {
+  const mount = $("hubHead"); if (!mount) return;
+  if (!c) { mount.innerHTML = ""; return; }
+  const st = STATUS_STEPS.indexOf(c.status) < 0 ? 0 : STATUS_STEPS.indexOf(c.status);
+  const stepper = STATUS_STEPS.map((k, i) => `<span class="ds-step ${i === st ? "is-current" : i < st ? "is-done" : ""}"><span class="ds-step-n">${i < st ? "✓" : i + 1}</span>${HUB_STATUS[k] || k}</span>`).join("");
+  mount.innerHTML = `
+    <div class="ds-hub">
+      <div class="ds-hub__top">
+        <div class="ds-titles"><h2 style="margin:0">${esc(c.name)}</h2>
+          <p class="ds-sub">${esc(c.campaign_type)} · ${esc(c.start_date)} → ${esc(c.end_date)} · ${esc(c.total_days)} regular day(s)${Number(c.catchup_days) ? `, ${esc(c.catchup_days)} catch-up` : ""}</p></div>
+        <div class="ds-actions"><button class="ds-btn ds-btn--secondary" onclick="openCampaign('${c.id}')">Edit campaign</button></div>
+      </div>
+      <div class="ds-ribbon">${stepper}</div>
+      <div class="ds-chips">${dayChipsHtml(c)}</div>
+    </div>`;
+}
 
 /* campaign-level Vitamin A answer, stored with the plan questionnaire (campaign_forms / campaign_setup) so everything else keeps reading it from there */
 async function saveVitAnswer(campaignId, answer) {
@@ -165,7 +203,7 @@ $("campaignForm").addEventListener("submit", async (e) => {
 async function openCampaign(id) {
   const { data, error } = await supabaseClient.from("campaigns").select("*").eq("id", id).single();
   if (error) return UI.bad(error.message);
-  current = data; $("detail").style.display = "block";
+  current = data; $("detail").style.display = "block"; renderHub(data);
   $("dTitle").textContent = data.name; $("e_name").value = data.name; $("e_type").value = data.campaign_type; $("e_status").value = data.status;
   $("e_start").value = data.start_date; $("e_end").value = data.end_date; $("e_catch").value = data.catchup_days ?? 3; refreshDays();
   { const { data: others } = await supabaseClient.from("campaigns").select("id, name, start_date").neq("id", id).order("start_date", { ascending: false }); $("c_from").innerHTML = (others || []).map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join("") || `<option value="">No other campaign</option>`; $("copyMsg").textContent = ""; }
@@ -282,7 +320,7 @@ async function loadStructure() {
   const k = (n, l) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`;
   $("kpis").innerHTML = k(ucs, "Union councils") + k(ucmo, "UCMOs") + k(aic, "Area Incharges") + k(drv, "Drivers") + k(teams, "Teams") + k(fx, "Fixed teams") + k(tr, "Transit teams") + k(mb, "Mobile teams") + k(mem, "Active team members");
   const { data: list } = await supabaseClient.from("union_councils").select("id, name").order("name");
-  $("ucList").innerHTML = (list || []).map(u => `<details class="uc" data-uc="${u.id}"><summary>${esc(u.name)}</summary><div class="body muted">Loading…</div></details>`).join("") || `<p class="muted">No union councils yet.</p>`;
+  $("ucList").innerHTML = (list || []).map(u => `<details class="uc" data-uc="${u.id}"><summary>${esc(u.name)}</summary><div class="body muted">Choose a union council to load its figures.</div></details>`).join("") || `<p class="muted">No union councils yet.</p>`;
   document.querySelectorAll("details.uc").forEach(d => d.addEventListener("toggle", () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = 1; loadUc(d); } }));
 }
 async function loadUc(d) {

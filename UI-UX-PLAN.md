@@ -567,6 +567,17 @@ These are the places where I cannot pick for you; everything else in the plan is
 - Dead page CSS removed with the pages that used it (no orphan files in `assets/css/pages/`).
 - Verified: `node --test "tests/*.test.js"` → **33 pass / 0 fail**; every inline script parses; all 24 shell pages boot with the sidebar and context bar in a jsdom + mocked-Supabase harness.
 
+### Phase 6b — page-by-page rebuilds (the §6 remainder) — done
+- `staff.html` split into three tabs: **Staff board** (AIC cards + teams), **Waiting list** (own tab, no longer a hidden `<details>`), **Find a person`** (the filterable list). Collapse/expand all moved to the pagehead.
+- `accounts.html`: pagehead + "How logins work" panel, one toolbar, the secondary actions in a **⋯ Actions** menu (new `.ds-menu` component), status pills per row.
+- `campaigns.html`: campaign hub — a header card with the campaign name, dates, day chips and a status stepper (`.ds-hub`, `.ds-ribbon`, `.ds-chips`), then the list table.
+- `operational-plan.html`: pagehead + toolbar + context line, Excel downloads in a **Downloads** menu, editor save/submit in a sticky action bar (`.ds-stickybar`).
+- `microplan.html`: toolbar + two tabs (**Print sheet** / **AIC summary figures**); the figures form is no longer a hidden `<details>`.
+- `maps.html`: three tabs (**UC map** / **AIC map** / **Route maps**) with the sheets tagged `data-bucket` and one print button.
+- `logistics`, `area-summary`, `plan-setup`, `pdf-downloads`, `formulas`, `uc-forms`, `supervision-forms`, `report-2b`, `download-micro-plan`: adopted `ds-pagehead` / `ds-toolbar` / `ds-tabs` / `ds-card`.
+- `uc-forms` and `supervision-forms` tabs now set `aria-selected` (CSS in the page stylesheet reads it).
+- `tests/ui.test.js` still passes (33 checks); all 25 pages boot.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.

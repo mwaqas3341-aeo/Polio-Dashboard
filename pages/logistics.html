@@ -12,16 +12,24 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-      <div class="topbar"><h1>Logistic plan</h1></div>
-      
-      <div class="card">
-        <button class="btn secondary" id="exportBtn" style="margin-left:0.75rem;">Export to Excel</button>
-        <div class="kpi-row" id="totalsRow" style="margin-top:1rem;"></div>
+      <div class="ds-pagehead">
+        <div class="ds-titles">
+          <h1>Logistic plan</h1>
+          <p class="ds-sub">Supplies per team and day, from the plan figures.</p>
+        </div>
+        <div class="ds-actions">
+          <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export to Excel</button>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="table-wrap">
-          <table id="table">
+      <div class="ds-card">
+        <div class="ds-card-head"><h2>Totals</h2></div>
+        <div class="kpi-row" id="totalsRow"></div>
+      </div>
+
+      <div class="ds-card ds-card--flush">
+        <div class="ds-table-wrap">
+          <table class="ds-table ds-table--cards" id="table">
             <thead>
               <tr>
                 <th>Team</th><th>Day</th><th>Houses</th><th>Total children</th>
@@ -109,11 +117,11 @@
       currentLogisticsRows = data;
       tbody.innerHTML = data.map(r => `
         <tr>
-          <td>${r.team_no}</td><td>${r.campaign_day}</td><td>${r.target_households}</td>
-          <td>${r.target_children}</td><td>${r.vaccine_needed}</td>
-          <td>${r.blue_capsules_needed}</td><td>${r.red_capsules_needed}</td>
-          <td>${r.vaccine_carriers_needed}</td><td>${r.ice_packs_needed}</td>
-          <td>${r.ddm_cards_needed}</td><td>${r.tally_sheets_needed}</td>
+          <td data-label="Team">${r.team_no}</td><td data-label="Day">${r.campaign_day}</td><td data-label="Houses">${r.target_households}</td>
+          <td data-label="Total children">${r.target_children}</td><td data-label="Vaccine doses">${r.vaccine_needed}</td>
+          <td data-label="Blue capsules">${r.blue_capsules_needed}</td><td data-label="Red capsules">${r.red_capsules_needed}</td>
+          <td data-label="Carriers">${r.vaccine_carriers_needed}</td><td data-label="Ice packs">${r.ice_packs_needed}</td>
+          <td data-label="DDM cards">${r.ddm_cards_needed}</td><td data-label="Tally sheets">${r.tally_sheets_needed}</td>
         </tr>
       `).join("");
 

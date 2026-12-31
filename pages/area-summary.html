@@ -12,21 +12,31 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-      <div class="topbar"><h1>Area Incharge summary</h1></div>
-      <p class="muted">Area Incharge summary for the selected campaign.</p>
-      <div class="card">
-        <button class="btn secondary" id="exportBtn" style="margin-left:0.75rem;">Export to Excel</button>
+      <div class="ds-pagehead">
+        <div class="ds-titles">
+          <h1>Area Incharge summary</h1>
+          <p class="ds-sub">Figures for the selected campaign.</p>
+        </div>
+        <div class="ds-actions">
+          <button class="ds-btn ds-btn--secondary" id="exportBtn"><i class="bi bi-file-earmark-excel"></i> Export to Excel</button>
+        </div>
       </div>
 
-      <div class="card" id="summaryCard" style="display:none;">
-        <h2>Planning totals</h2>
-        <div class="kpi-row" id="planRow"></div>
-        <h2 style="margin-top:1.5rem;">Missed-children register</h2>
-        <div class="kpi-row" id="missedRow"></div>
-        <h2 style="margin-top:1.5rem;">Field performance so far</h2>
-        <div class="kpi-row" id="actualRow"></div>
+      <div id="summaryCard" style="display:none;">
+        <div class="ds-card">
+          <div class="ds-card-head"><h2>Planning totals</h2></div>
+          <div class="kpi-row" id="planRow"></div>
+        </div>
+        <div class="ds-card">
+          <div class="ds-card-head"><h2>Missed-children register</h2></div>
+          <div class="kpi-row" id="missedRow"></div>
+        </div>
+        <div class="ds-card">
+          <div class="ds-card-head"><h2>Field performance so far</h2></div>
+          <div class="kpi-row" id="actualRow"></div>
+        </div>
       </div>
-      <div class="card" id="emptyCard"><div class="empty-state">Select a campaign above.</div></div>
+      <div class="ds-card" id="emptyCard"><div class="empty-state">Select a campaign above.</div></div>
     
       </div>
     </div>

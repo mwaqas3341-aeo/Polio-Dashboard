@@ -270,6 +270,33 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-
 .ds-pill--bad { background: var(--c-bad-bg); color: var(--c-bad); }
 .ds-pill--info { background: var(--c-info-bg); color: var(--c-info); }
 .ds-pill--accent { background: var(--c-accent-weak); color: var(--c-accent); }
+.ds-pill--off { background: var(--c-surface-2); color: var(--c-text-3); }
+
+/* ---- context line + sticky action bar ---- */
+.ds-contextline { font-size: var(--fs-sm); color: var(--c-text-2); margin-bottom: var(--sp-2); }
+.ds-contextline b { color: var(--c-text); }
+.ds-stickybar {
+  position: sticky; bottom: 0; z-index: 5; display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center;
+  margin: var(--sp-4) calc(var(--sp-4) * -1) calc(var(--sp-4) * -1); padding: var(--sp-3) var(--sp-4);
+  background: var(--c-surface); border-top: 1px solid var(--c-line);
+}
+.ds-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--c-text-2); cursor: pointer; }
+
+/* ---- overflow (⋯) menu ---- */
+.ds-menu { position: relative; display: inline-block; }
+.ds-menu__list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 210px;
+  display: flex; flex-direction: column; padding: var(--sp-1);
+  background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-md);
+  box-shadow: var(--sh-2);
+}
+.ds-menu__list[hidden] { display: none; }
+.ds-menu__list button {
+  display: block; width: 100%; text-align: left; background: none; border: 0; cursor: pointer;
+  padding: 8px 10px; border-radius: var(--r-sm); font: inherit; color: var(--c-text);
+}
+.ds-menu__list button:hover, .ds-menu__list button:focus-visible { background: var(--c-surface-2); color: var(--c-accent); }
+.ds-muted { font-size: var(--fs-sm); color: var(--c-text-3); }
 
 /* ---- stat ---- */
 .ds-stats { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: var(--sp-4); }
@@ -304,6 +331,22 @@ a.ds-stat:hover { border-color: var(--c-line-2); text-decoration: none; box-shad
 .ds-tabs button:hover { color: var(--c-text); }
 .ds-tabs button[aria-selected="true"] { color: var(--c-accent); border-bottom-color: var(--c-accent); }
 .ds-tabs .ds-tab-count { font-size: var(--fs-xs); color: var(--c-text-3); margin-left: 5px; font-variant-numeric: tabular-nums; }
+
+/* ---- campaign hub header ---- */
+.ds-hub { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-md); padding: var(--sp-4); margin-bottom: var(--sp-4); }
+.ds-hub__top { display: flex; align-items: flex-start; gap: var(--sp-3); flex-wrap: wrap; }
+.ds-hub__top .ds-actions { margin-left: auto; }
+.ds-ribbon { display: flex; gap: 0; margin: var(--sp-3) 0 var(--sp-2); flex-wrap: wrap; }
+.ds-ribbon .ds-step { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--c-text-3); padding: 5px 12px 5px 8px; border-right: 1px solid var(--c-line); }
+.ds-ribbon .ds-step:last-child { border-right: 0; }
+.ds-ribbon .ds-step-n { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--c-surface-2); font-size: 11px; font-weight: 700; }
+.ds-ribbon .ds-step.is-done { color: var(--c-ok); }
+.ds-ribbon .ds-step.is-done .ds-step-n { background: var(--c-ok-bg); }
+.ds-ribbon .ds-step.is-current { color: var(--c-accent); font-weight: 600; }
+.ds-ribbon .ds-step.is-current .ds-step-n { background: var(--c-accent); color: #fff; }
+.ds-chips { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.ds-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--c-surface-2); font-size: var(--fs-xs); color: var(--c-text-2); white-space: nowrap; }
+.ds-chip--cu { background: var(--c-accent-weak); color: var(--c-accent); }
 
 /* ---- flow ribbon (UI-UX-PLAN.md §4.2) ---- */
 .ds-flow { display: flex; align-items: stretch; gap: 0; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-md); margin-bottom: var(--sp-4); overflow-x: auto; }

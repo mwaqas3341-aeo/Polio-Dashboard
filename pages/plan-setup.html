@@ -12,13 +12,19 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-    <div class="topbar"><h1>Plan questionnaire</h1><span class="who" id="who"></span></div>
-    <p class="muted">Answer the questionnaire first; the rest of the plan unlocks when every team is confirmed.</p>    <div class="card"><div class="form-grid"><div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div></div>
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Plan questionnaire</h1>
+        <p class="ds-sub">Answer the questionnaire first; the rest of the plan unlocks when every team is confirmed.</p>
+      </div>
+      <div class="ds-actions"><span class="ds-muted" id="who"></span></div>
+    </div>
+        <div class="ds-card"><div class="ds-toolbar"><div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div></div>
       <div style="margin-top:12px"><div class="pbar"><i id="pbar"></i></div><div class="muted" id="ptxt" style="margin-top:4px"></div></div>
       <div id="doneBox"></div></div>
-    <div class="section-title"><i class="bi bi-capsule"></i> Campaign question <div class="title-line"></div></div>
-    <div class="card" id="capsCard"></div>
-    <div class="section-title"><i class="bi bi-people"></i> Team questions <div class="title-line"></div></div>
+    <h2 class="ds-section"><i class="bi bi-capsule"></i> Campaign question</h2>
+    <div class="ds-card" id="capsCard"></div>
+    <h2 class="ds-section"><i class="bi bi-people"></i> Team questions</h2>
     <div id="teams"></div>
   
       </div>

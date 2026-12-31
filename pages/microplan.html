@@ -12,26 +12,41 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-    <div class="topbar"><h1>Microplan — AIC summary &amp; team plans</h1></div>
-    <p class="muted">The official micro plan sheet, ready to print.</p>
-    <div class="card noprint">
-      <div class="form-grid">
-        <div><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
-        <div><label for="teamSel">Team</label><select id="teamSel" aria-label="Team"><option value="">All teams</option></select></div>
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Microplan</h1>
+        <p class="ds-sub">The official micro plan sheet, ready to print.</p>
       </div>
-      <div style="margin-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap;">
-        <button class="btn small" id="printBtn">Print / Save as PDF</button>
-        <button class="btn small ghost" id="xlsBtn">Download Excel (data)</button>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--secondary" id="xlsBtn"><i class="bi bi-file-earmark-excel"></i> Excel (data)</button>
+        <button class="ds-btn ds-btn--primary" id="printBtn"><i class="bi bi-printer"></i> Print / Save as PDF</button>
       </div>
-      <div class="note">PDF: choose “Save as PDF” in the print window (A4 landscape is set automatically). With one team selected you get that team’s sheet only. The Excel file holds the same figures as plain tables.</div>
-      <div class="error-text" id="err" style="display:none;"></div>
     </div>
 
-    <details class="card noprint" id="figCard"><summary><b>AIC Summary — figures entered by the Area Incharge</b> <span class="muted">(DDM cards, supplies, refusals, zero-dose, …)</span></summary>
-            <div id="figForm"></div>
-      <div style="margin-top:.6rem;"><button class="btn small" id="figSave">Save figures</button> <span class="note" id="figMsg"></span></div>
-    </details>
+    <div class="ds-toolbar noprint">
+      <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+      <div class="ds-field"><label for="teamSel">Team</label><select id="teamSel" aria-label="Team"><option value="">All teams</option></select></div>
+      <div class="ds-toolbar-right"><span class="ds-muted">A4 landscape is set automatically — choose “Save as PDF” in the print window.</span></div>
+    </div>
+    <div class="error-text noprint" id="err" style="display:none;"></div>
+
+    <div class="ds-tabs noprint" id="mpTabs" role="tablist">
+      <button type="button" role="tab" data-tab="sheet" aria-selected="true">Print sheet</button>
+      <button type="button" role="tab" data-tab="figs" aria-selected="false">AIC summary figures</button>
+    </div>
+
+    <div id="tab-sheet">
     <div id="board"><div class="card"><div class="empty-state">Select a campaign above.</div></div></div>
+    </div>
+
+    <div id="tab-figs" class="noprint" style="display:none;">
+      <div class="ds-card" id="figCard">
+        <div class="ds-card-head"><h2>AIC summary figures</h2></div>
+        <p class="ds-muted">DDM cards, supplies, refusals, zero-dose and the rest — entered by the Area Incharge for one team.</p>
+        <div id="figForm"></div>
+        <div class="ds-actions" style="margin-top:var(--sp-3);"><button class="ds-btn ds-btn--primary ds-btn--sm" id="figSave">Save figures</button> <span class="ds-muted" id="figMsg"></span></div>
+      </div>
+    </div>
   
       </div>
     </div>
@@ -48,6 +63,14 @@
 <script src="../assets/js/crud.js?v=20261101a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+function showMpTab(which) {
+  const tabs = $("mpTabs"); if (!tabs) return;
+  [...tabs.children].forEach(b => { const on = b.dataset.tab === which; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+  ["sheet", "figs"].forEach(t => { const el = $("tab-" + t); if (el) el.style.display = (t === which) ? "" : "none"; });
+}
+function wireMpTabs() {
+  $("mpTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) showMpTab(b.dataset.tab); });
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nat = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
 const MANAGER = () => ["admin", "district_coordinator", "ucmo"].includes(me.role);
@@ -94,6 +117,7 @@ const FIG = [
   PDC.onChange(loadCampaign);                                  // the context bar owns the campaign
   await PDC.ready(); await loadCampaign();
   $("printBtn").onclick = doPrint; $("xlsBtn").onclick = doExcel; $("figSave").onclick = saveFigures;
+  wireMpTabs();
   if (camps.length) await loadCampaign();
 })();
 
@@ -144,7 +168,10 @@ async function load() {
 /* ---------- AIC-level figures form ---------- */
 function renderFigForm() {
   const one = D.who.length === 1 ? D.who[0] : null;
-  $("figCard").style.display = one ? "" : "none"; if (!one) return;
+  const figTab = document.querySelector('#mpTabs button[data-tab="figs"]');
+  if (figTab) figTab.style.display = one ? "" : "none";
+  if (!one && $("tab-figs").style.display !== "none") { showMpTab("sheet"); }
+  if (!one) return;
   const f = D.figs.get(one.id) || {};
   $("figForm").innerHTML = (figTableOk ? "" : `<div class="miss">Saving these figures needs migration 0029 (<code>supabase/migrations/0029_aic_microplan_figures.sql</code>) to be run once. Until then the fields can be typed and printed from this page, but not saved.</div>`) +
     `<div class="figgrid">` + FIG.map(x => x.g ? `<div class="figgrp">${x.g}</div>` : `<div><label>${x.l}</label>${

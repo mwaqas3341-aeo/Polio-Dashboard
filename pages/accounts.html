@@ -12,28 +12,54 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-    <div class="topbar"><h1>Login accounts — Area Incharges &amp; team leaders</h1></div>
-        <div class="card">
-      <div class="form-grid">
-        <div><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
-        <div><label for="kindSel">Show</label><select id="kindSel" aria-label="Account kind"><option value="">Area Incharges and team leaders</option><option value="ucmo">UCMO (administrators only)</option><option value="aic">Area Incharges</option><option value="team_member">Team leaders</option></select></div>
-        <div><label for="stSel">Login status</label><select id="stSel"><option value="">All</option><option value="none">No login yet</option><option value="has">Has a login</option><option value="must">Has not changed the first password</option><option value="off">Disabled</option></select></div>
-        <div><label for="q">Search name or CNIC</label><input id="q" placeholder="type to filter"></div>
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Login accounts</h1>
+        <p class="ds-sub">Area Incharges and team leaders. First password is the CNIC; only an admin or UCMO can reset it.</p>
       </div>
-      <div class="bar">
-        <button class="btn small" onclick="act('create', true)">Create logins for all without one</button>
-        <button class="btn small ghost" onclick="act('create')">Create for selected</button>
-        <button class="btn small ghost" onclick="act('reset')">Reset selected to CNIC</button>
-        <button class="btn small ghost" onclick="act('disable')">Disable selected</button>
-        <button class="btn small ghost" onclick="act('enable')">Enable selected</button>
-        <span class="muted" id="busy"></span>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--secondary" id="howBtn"><i class="bi bi-question-circle"></i> How logins work</button>
       </div>
-      <div id="results"></div>
     </div>
-    <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th><input type="checkbox" id="all"></th><th>Name</th><th>CNIC (username)</th><th>Type</th><th>Area Incharge / team</th><th>Login</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="6">${UI.skeleton(4)}</td></tr></tbody></table></div></div>
-  
+
+    <div class="ds-toolbar">
+      <div class="ds-field"><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
+      <div class="ds-field"><label for="kindSel">Show</label><select id="kindSel" aria-label="Account kind"><option value="">Area Incharges and team leaders</option><option value="ucmo">UCMO (admin)</option><option value="aic">Area Incharges</option><option value="team_member">Team leaders</option></select></div>
+      <div class="ds-field"><label for="stSel">Login status</label><select id="stSel"><option value="">All</option><option value="none">No login yet</option><option value="has">Has a login</option><option value="off">Disabled</option></select></div>
+      <div class="ds-field"><label for="q">Search name or CNIC</label><input id="q" placeholder="Type to filter"></div>
+      <div class="ds-toolbar-right">
+        <button class="ds-btn ds-btn--secondary" id="createAll">Create logins for all without one</button>
+        <div class="ds-menu" id="actsMenu">
+          <button class="ds-btn ds-btn--secondary" id="actsBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">⋯ Actions</button>
+          <div class="ds-menu__list" role="menu" hidden>
+            <button type="button" role="menuitem" data-act="create">Create for selected</button>
+            <button type="button" role="menuitem" data-act="reset">Reset selected to CNIC</button>
+            <button type="button" role="menuitem" data-act="disable">Disable selected</button>
+            <button type="button" role="menuitem" data-act="enable">Enable selected</button>
+          </div>
+        </div>
+        <span class="ds-muted" id="busy"></span>
+      </div>
+    </div>
+
+    <div id="results"></div>
+
+    <div class="ds-card">
+      <div class="ds-table-wrap"><table class="ds-table" id="acctTable">
+        <thead><tr><th><input type="checkbox" id="all" aria-label="Select all"></th><th>Name</th><th>CNIC (username)</th><th>Type</th><th>Area Incharge / team</th><th>Login</th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+    </div>
+
+    <details class="ds-details" id="howBox">
+      <summary><b>How logins work</b> <span class="muted">— three rules</span></summary>
+      <div class="card">
+        <ul>
+          <li>Everyone signs in with their 13-digit CNIC as the username.</li>
+          <li>The first password is also the CNIC; nobody can change it on their own.</li>
+          <li>Only an admin or UCMO can create, reset, disable or enable a login.</li>
+        </ul>
+      </div>
+    </details>
       </div>
     </div>
   </div>
@@ -54,7 +80,13 @@ let P = [], ME;   // people rows for the chosen UC
   const session = await requireAuth(); if (!session) return;
   renderSidebar("accounts.html");
   { const me0 = await loadCurrentProfile(); ME = me0?.role || null;
-    if (!["admin", "ucmo"].includes(ME)) { document.querySelector(".main").innerHTML = `<div class="topbar"><h1>Login accounts</h1></div><div class="card"><b>This page is only for administrators and the UCMO.</b><p class="muted">Login accounts are created by them. Nothing was changed.</p><a class="btn" href="../dashboard.html">Back to the dashboard</a></div>`; return; } }
+    if (!["admin", "ucmo"].includes(ME)) {
+      document.querySelector(".ds-main-body").innerHTML = `<div class="ds-pagehead"><div class="ds-titles"><h1>Login accounts</h1></div></div>
+        <div class="ds-card"><div class="ds-card-head"><b>This page is only for administrators and the UCMO.</b></div>
+        <p class="ds-muted">Login accounts are created by them. Nothing was changed.</p>
+        <a class="ds-btn ds-btn--secondary" href="../dashboard.html">Back to the dashboard</a></div>`;
+      return;
+    } }
   const { data: ucs } = await supabaseClient.from("union_councils").select("id, name").order("name");
   $("ucSel").innerHTML = (ucs || []).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("");
   ["ucSel"].forEach(i => $(i).onchange = load); ["kindSel", "stSel"].forEach(i => $(i).onchange = draw); $("q").oninput = draw;
@@ -82,16 +114,16 @@ async function load() {
   draw();
 }
 
-function status(p) { const f = p.prof; if (!f) return ["none", `<span class="badge2 warn">No login</span>`];
-  if (p.designation === "team_member" && !p.isLeader) return ["off", `<span class="badge2 off">Has a login but is no longer a team leader — disable it</span>`];
-  if (f.login_disabled) return ["off", `<span class="badge2 off">Disabled</span>`];
-  return ["has", `<span class="badge2 ok">Active</span>`]; }
+function status(p) { const f = p.prof; if (!f) return ["none", `<span class="ds-pill ds-pill--warn">No login</span>`];
+  if (p.designation === "team_member" && !p.isLeader) return ["off", `<span class="ds-pill ds-pill--off">Team leader only</span>`];
+  if (f.login_disabled) return ["off", `<span class="ds-pill ds-pill--off">Disabled</span>`];
+  return ["has", `<span class="ds-pill ds-pill--ok">Active</span>`]; }
 
 function draw() {
   const kind = $("kindSel").value, st = $("stSel").value, q = $("q").value.trim().toLowerCase();
   const rows = P.filter(p => (!kind || p.designation === kind) && (!q || (p.full_name || "").toLowerCase().includes(q) || String(p.cnic || "").replace(/\D/g, "").includes(q.replace(/\D/g, "") || "\u0000"))
     && (!st || (st === "has" ? p.prof && !p.prof.login_disabled : status(p)[0] === st)));
-  $("rows").innerHTML = rows.length ? rows.map(p => `<tr><td><input type="checkbox" class="pick" value="${p.id}"></td><td>${esc(p.full_name)}</td>
+  $("rows").innerHTML = rows.length ? rows.map(p => `<tr><td data-label="Select"><input type="checkbox" class="pick" value="${p.id}" aria-label="Select ${esc(p.full_name)}"></td><td data-label="Name">${esc(p.full_name)}</td>
     <td>${/^\d{13}$/.test(String(p.cnic || "").replace(/\D/g, "")) ? esc(p.cnic) : `<span class="badge2 off">CNIC missing / invalid</span>`}</td>
     <td>${{ ucmo: "UCMO", aic: "Area Incharge", team_member: "Team leader" }[p.designation]}</td><td>${esc(p.aicLabel)}${p.team ? ` — Team ${esc(p.team)}` : ""}</td><td>${status(p)[1]}</td></tr>`).join("")
     : `<tr><td colspan="6" class="empty-state">No people match.</td></tr>`;

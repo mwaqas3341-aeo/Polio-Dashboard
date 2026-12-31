@@ -12,29 +12,45 @@
     <div class="ds-main">
       <div class="ds-main-body">
 
-    <div class="topbar"><h1>Staff</h1><a class="btn secondary" href="pdf-downloads.html" style="margin-left:auto"><i class="bi bi-file-earmark-pdf"></i> Staff PDF downloads (CNIC lists)</a></div>
-
-    <div class="card">
-      <div class="hdr">
-        <div><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
+    <div class="ds-pagehead">
+      <div class="ds-titles"><h1>Staff</h1></div>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--secondary" id="collapseAll"><i class="bi bi-arrows-collapse"></i> Collapse all</button>
+        <button class="ds-btn ds-btn--secondary" id="expandAll"><i class="bi bi-arrows-expand"></i> Expand all</button>
+        <a class="ds-btn ds-btn--secondary" href="pdf-downloads.html"><i class="bi bi-file-earmark-pdf"></i> Staff PDF downloads</a>
       </div>
-      <p class="muted">Staff, Area Incharges, teams and their CNIC pictures.</p>    </div>
-
-    <div class="board" id="board"><div class="card" id="boardSkel"></div></div>
-
-    <div class="card">
-      <details id="waitBox"><summary class="big">People not on a team (waiting list, left, replaced)</summary><div id="waitList" class="muted" style="margin-top:.6rem;"></div></details>
     </div>
-    <div class="card">
-      <details id="findBox"><summary class="big">Find any staff member</summary>
-        <div class="form-grid" style="margin-top:.6rem;">
-          <div><label for="fDes">Type</label><select id="fDes"><option value="">All</option><option value="ucmo">UCMO</option><option value="aic">Area Incharge</option><option value="team_member">Team Member</option><option value="driver">Driver</option></select></div>
-          <div><label for="fStatus">Status</label><select id="fStatus"><option value="">All</option><option value="active">Active</option><option value="reserve">Reserve</option><option value="left_campaign">Left campaign</option><option value="replaced">Replaced</option><option value="transferred">Transferred</option><option value="inactive">Inactive</option></select></div>
+
+    <div class="ds-toolbar">
+      <div class="ds-field"><label for="ucSel">Union council</label><select id="ucSel" aria-label="Union council"></select></div>
+    </div>
+
+    <div class="ds-tabs noprint" id="staffTabs" role="tablist">
+      <button type="button" role="tab" data-tab="board" aria-selected="true">Staff board</button>
+      <button type="button" role="tab" data-tab="waiting" aria-selected="false">Waiting list</button>
+      <button type="button" role="tab" data-tab="find" aria-selected="false">Find a person</button>
+    </div>
+
+    <div id="tab-board">
+      <div class="board" id="board"><div class="card" id="boardSkel"></div></div>
+    </div>
+
+    <div id="tab-waiting" style="display:none;">
+      <div class="card">
+        <div id="waitList" class="muted"></div>
+      </div>
+    </div>
+
+    <div id="tab-find" style="display:none;">
+      <div class="card">
+        <div class="form-grid">
+          <div><label for="fDes">Type</label><select id="fDes"><option value="">All</option><option value="ucmo">UCMO</option><option value="aic">Area Incharge</option><option value="team_member">Team Member</option></select></div>
+          <div><label for="fStatus">Status</label><select id="fStatus"><option value="">All</option><option value="active">Active</option><option value="reserve">Reserve</option><option value="left_campaign">Left campaign</option><option value="replaced">Replaced</option></select></div>
           <div><label for="fQ">Name or CNIC</label><input id="fQ" placeholder="search"></div>
         </div>
         <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>CNIC</th><th>Cell</th><th>Team</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
         <button class="btn ghost small" id="prevP">‹ Previous</button> <span class="muted" id="pageInfo"></span> <button class="btn ghost small" id="nextP">Next ›</button>
-      </details>
+      </div>
     </div>
     <datalist id="bankList"></datalist>
   
@@ -97,11 +113,29 @@ function closePanel() { $("overlay").style.display = "none"; document.body.style
 const errBox = () => `<div class="error-text" id="pErr" style="display:none;white-space:pre-line;"></div>`;
 const showErr = (e) => { const el = $("pErr"); el.textContent = friendly(e); el.style.display = "block"; el.scrollIntoView({ block: "nearest" }); };
 
+function wireTabs() {
+  const tabs = $("staffTabs");
+  tabs.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]"); if (!b) return;
+    const which = b.dataset.tab;
+    [...tabs.children].forEach(x => { const on = x === b; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
+    ["board", "waiting", "find"].forEach(t => { const el = $("tab-" + t); if (el) el.style.display = (t === which) ? "" : "none"; });
+    if (which === "waiting") loadWait();
+    if (which === "find") { if (typeof loadRows === "function") loadRows(); }
+  });
+  // Shift or the old chips may still call these
+  window.showStaffTab = (name) => { const b = document.querySelector(`#staffTabs button[data-tab="${name}"]`); if (b) b.click(); };
+}
+
+
 /* ---------- init ---------- */
 (async () => {
   const session = await requireAuth(); if (!session) return;
   renderSidebar("staff.html");
       if ($("boardSkel")) $("boardSkel").innerHTML = UI.skeleton(4);
+      wireTabs();
+  $("collapseAll").onclick = () => setAllAics(true);
+  $("expandAll").onclick = () => setAllAics(false);
   { const { data: pr0 } = await supabaseClient.from("profiles").select("role").eq("id", session.user.id).maybeSingle(); ME = pr0?.role || null; }
   const [{ data: ucs }, { data: bk }, { data: camps }] = await Promise.all([
     supabaseClient.from("union_councils").select("id, name").order("name"),
@@ -111,7 +145,7 @@ const showErr = (e) => { const el = $("pErr"); el.textContent = friendly(e); el.
   $("bankList").innerHTML = banks.map(b => `<option value="${esc(bankLabel(b))}">`).join("");
   $("ucSel").innerHTML = (ucs || []).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("");
   if (!(ucs || []).length) { $("board").innerHTML = `<div class="card"><p>No union council exists yet. Create a campaign first (Campaign Details) — that creates the union council.</p></div>`; return; }
-  $("ucSel").onchange = () => { page = 0; loadBoard(); loadRows(); $("waitBox").open = false; };
+  $("ucSel").onchange = () => { page = 0; loadBoard(); loadRows(); loadWait(); };
   await loadBoard(); loadRows();
 })();
 
@@ -668,18 +702,20 @@ async function loadHistory() {
 }
 
 /* ---------- waiting list + search (load on demand) ---------- */
-$("waitBox").addEventListener("toggle", async () => {
-  if (!$("waitBox").open) return; $("waitList").innerHTML = UI.skeleton(3);
+async function loadWait() {
+
+  $("waitList").innerHTML = UI.skeleton(3);
   const { data } = await supabaseClient.from("staff").select("id, full_name, cnic, phone, status, planned_team_no, planned_member_no, team_members(active)").eq("uc_id", ucId()).eq("designation", "team_member").order("full_name").limit(300);
   const idle = (data || []).filter(s => !(s.team_members || []).some(m => m.active));
   $("waitList").innerHTML = idle.length ? `<div class="table-wrap"><table><tbody>${idle.map(s => `<tr><td>${esc(s.full_name)}</td><td>${esc(s.cnic)}</td><td>${badge(s.status)}</td><td>${s.planned_team_no ? `<span class="muted">Expected: Team ${s.planned_team_no}</span>` : ""}</td><td><button class="btn small ghost" onclick="openPerson({kind:'member',staff:'${s.id}'})">Edit / CNIC</button> ${s.status !== "active" ? `<button class="btn small ghost" style="color:#9b1c1c;" onclick="deleteListed('${s.id}')">Delete</button> ` : ""}${s.planned_team_no ? `<button class="btn small" onclick="placePlanned('${esc(s.id)}', ${Number(s.planned_team_no)})">Put on Team ${s.planned_team_no}</button>` : `<button class="btn small" onclick="openAdjust('${s.id}')">Put on a team</button>`} <button class="btn small ghost" onclick="openAdjust('${s.id}')">Other…</button></td></tr>`).join("")}</tbody></table></div>` : "Everyone is on a team.";
-});
+}
+
 async function placePlanned(id, teamNo) {
   const t = B.teams.find(x => x.team_no === teamNo);
   if (!t) return UI.bad(`Team ${teamNo} does not exist yet. Create it first from its Area Incharge's card (+ Add team).`);
   const { error } = await supabaseClient.rpc("adjust_team_member", { p_action: "assign", p_staff: id, p_campaign: campId(), p_to_team: t.id });
   if (error) return UI.bad(friendly(error));
-  await loadBoard(); loadRows(); $("waitBox").open = false; $("waitBox").open = true;
+  await loadBoard(); loadRows(); loadWait();
 }
 async function loadRows() {
   let q = supabaseClient.from("staff").select("id, full_name, cnic, phone, designation, status, aic_no, team_members(active, teams(team_no))", { count: "exact" }).eq("uc_id", ucId()).order("designation").order("full_name").range(page * PAGE, page * PAGE + PAGE - 1);
@@ -705,7 +741,7 @@ async function deleteListed(id) {
   }
   if (!await UI.confirm(`Delete ${s.full_name} (CNIC ${s.cnic}) permanently?\n\nThis cannot be undone. The deletion is written to the audit log.`)) return;
   const err = await removeStaffRow(s, "person"); if (err) return UI.say(err);
-  await loadBoard(); loadRows(); if ($("waitBox").open) { $("waitBox").open = false; $("waitBox").open = true; }
+  await loadBoard(); loadRows(); loadWait();
 }
 async function findEdit(id) {
   const { data: s } = await supabaseClient.from("staff").select("id, designation, aic_no, aic_staff_id, team_members(active, team_id)").eq("id", id).single();
