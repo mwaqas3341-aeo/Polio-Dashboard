@@ -103,7 +103,7 @@ assets/
   js/export.js                 Shared Excel export (SheetJS)
   js/cnicpdf.js                CNIC PDF layout (A4, cards at 85.6x54 mm proportion)
 supabase/migrations/           Schema, applied in order (0001 … 0046)
-tests/                         node --test: static checks + UI rules (see "Tests and checks")
+tests/                         node --test (glob unquoted — Node 20 cannot expand a quoted --test glob)
 ```
 
 ## Database
@@ -322,7 +322,7 @@ This is a static site — enable GitHub Pages on this repo (Settings → Pages
 No build step, no dependencies. The checks are plain Node scripts (`node:test`, Node 20+):
 
 ```bash
-node --test "tests/*.test.js"      # or: npm test
+node --test tests/*.test.js        # or: npm test
 ```
 
 What they cover:
