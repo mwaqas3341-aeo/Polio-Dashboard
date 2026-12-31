@@ -718,6 +718,37 @@ Fixed: thumbnails fill page-wide, the waiting list now shows the CNIC status lin
 thumbnails and View CNIC, and the wording is "not uploaded yet" instead of "missing".
 Full analysis and improvement plan in `ISSUES-PLAN.md`.
 
+### Phase 16 — desktop layout restored under Chrome "Desktop site" (2026-12-31)
+
+Screenshots from an Android phone in Chrome's *Desktop site* mode showed a broken desktop
+layout: a 47 px-wide white strip where the sidebar should be, the sidebar labels
+("Campaign / Plan / Team / Reports") spilling out over the page, and a large blank area
+above the context bar. Two genuine CSS bugs, both since the master-prompt pass:
+
+1. **The legacy `.app-shell` re-theme broke the modern shell.** Every page is
+   `<div class="app-shell ds-shell">`. `.ds-shell` (line 108) sets `display:flex` — the
+   sidebar beside the main column. `.app-shell` (line 594, the legacy re-theme block) sets
+   `display:block` with the **same specificity**, and being later in the file it won. The
+   shell became a block box, so `.ds-side` (width 232, `height:100vh`) and `.ds-main`
+   stacked vertically instead of sitting side by side, and the sticky sidebar
+   (`position:sticky; top:0`) ended up overlapping the context bar. Verified before/after
+   with jsdom: computed `display` was `block`, is now `flex`. The legacy rule is now
+   `.app-shell:not(.ds-shell)` — still styles any un-migrated page that uses the old class
+   alone, never overrides the shell it is paired with.
+2. **The icon rail never hid the group labels.** The collapse rules hid
+   `.ds-nav a > span.ds-lbl` but group rows are `<button class="ds-navbtn"><span
+   class="ds-lbl">…`, so "Campaign / Plan / Team / Reports" stayed visible in the 64 px
+   rail and spilled out of it. Both the `.is-rail` and the `<=1024px` rules now hide
+   `button.ds-navbtn > span.ds-lbl` as well, and the `<=720px` phone bar re-shows both
+   label types (the bar needs the words).
+
+Chrome's *Desktop site* mode lays the page out at ~980 px, which is the `<=1024px` rail
+band — so both bugs hit at once on a phone. A 47 px strip also matches a 232 px sidebar
+rendered beside a 980 px layout scaled to the 1080 px screen (232 x 1080/980/2.3 ≈ 47).
+
+Tests: 49 pass / 0 fail (two new regression checks plus the phone-bar label guard).
+Asset query `?v=20261231h`.
+
 ### Not done / deliberately out of scope
 - A real browser print comparison of 2A / 2B / microplan / UC summary / maps (no browser in the sandbox — the print CSS itself is unchanged).
 - The 10-minute usability test with an admin and an AIC.

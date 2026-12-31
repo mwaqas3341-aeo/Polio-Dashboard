@@ -166,6 +166,7 @@ p { margin: 0 0 var(--sp-3); }
 .ds-rail-btn i { font-size: .95rem; }
 .ds-side.is-rail { flex-basis: var(--rail-w); width: var(--rail-w); }
 .ds-side.is-rail .ds-brand span, .ds-side.is-rail .ds-nav a > span.ds-lbl,
+.ds-side.is-rail .ds-nav button.ds-navbtn > span.ds-lbl,
 .ds-side.is-rail .ds-nav .ds-sub, .ds-side.is-rail .ds-nav .ds-count,
 .ds-side.is-rail .ds-side-camp, .ds-side.is-rail .ds-user-txt, .ds-side.is-rail .ds-signout { display: none; }
 .ds-side.is-rail .ds-brand, .ds-side.is-rail .ds-side-foot { justify-content: center; padding-left: 0; padding-right: 0; }
@@ -591,7 +592,11 @@ dialog.ds-drawer[open] { animation: dsSlideIn .16s ease both; }
    Re-theme of the old class names so an un-migrated page
    still looks like the same product (removed with style.css).
    ============================================================ */
-.app-shell { display: block; min-height: 100vh; }
+/* .app-shell is the old class name; it must never override the .ds-shell layout when both
+   are on the same element (every page: <div class="app-shell ds-shell">). Keep it a no-op
+   when the modern class is present — the legacy pages that use .app-shell alone still get
+   display:block from the :not() selectors below. */
+.app-shell:not(.ds-shell) { display: block; min-height: 100vh; }
 .main { padding: var(--sp-5) var(--sp-5) var(--sp-7); max-width: 1240px; margin: 0 auto; }
 .topbar { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-4); }
 .topbar h1 { margin: 0; font-size: var(--fs-xl); }
@@ -653,7 +658,8 @@ a.locked { opacity: .55; }
 /* ---- responsive: sidebar -> icon rail -> bottom bar ---- */
 @media (max-width: 1024px) {
   .ds-side { flex-basis: var(--rail-w); width: var(--rail-w); }
-  .ds-side .ds-brand span, .ds-nav a > span.ds-lbl, .ds-nav .ds-sub, .ds-side-foot .ds-user-txt,
+  .ds-side .ds-brand span, .ds-nav a > span.ds-lbl, .ds-nav button.ds-navbtn > span.ds-lbl,
+  .ds-nav .ds-sub, .ds-side-foot .ds-user-txt,
   .ds-nav .ds-count, .ds-brand small { display: none; }
   .ds-brand { justify-content: center; padding: var(--sp-3) var(--sp-2); }
   .ds-nav { padding: var(--sp-3) 8px; }
@@ -684,6 +690,7 @@ a.locked { opacity: .55; }
   .ds-nav a, .ds-nav button.ds-navbtn { flex: 1 1 0; flex-direction: column; gap: 2px; font-size: .65rem; padding: 6px 2px; margin: 0; border-radius: 0; height: 100%; justify-content: center; }
   .ds-nav a i { font-size: 1.15rem; }
   .ds-nav a span.ds-lbl { display: block; }
+  .ds-nav button.ds-navbtn > span.ds-lbl { display: block; }   /* the phone bar shows group labels too */
   .ds-context { padding: 0 var(--sp-3); gap: var(--sp-2); }
   .ds-picker > span { display: none; }
   .ds-picker select { min-width: 0; width: 128px; font-size: var(--fs-xs); }
