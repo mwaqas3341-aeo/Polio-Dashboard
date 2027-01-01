@@ -187,3 +187,47 @@ test("migration 0046 has the missed-children write policies, audit triggers and 
       `day limit for ${t} should be 1..7`);
   }
 });
+
+test("the retired style.css is loaded by no page, and app.css still brings the icon font", () => {
+  // style.css (the old design system) was removed from all 28 pages on 2026-12-31. Two things it
+  // carried were NOT in app.css and would have gone with it silently:
+  //   • the Bootstrap Icons @import — every page uses <i class="bi bi-..."> (86 glyphs);
+  //   • the body.embed rules that hide the sidebar inside the PDF Downloads frame.
+  const stillLinked = htmlFiles().filter(f => /href="[^"]*style\.css/.test(fs.readFileSync(path.join(ROOT, f), "utf8")));
+  assert.deepEqual(stillLinked, [], "no page may load the retired style.css again");
+
+  const app = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  assert.ok(/bootstrap-icons@1\.10\.5\/font\/bootstrap-icons\.css/.test(app),
+    "app.css must import Bootstrap Icons or all 86 icons render as empty boxes");
+  assert.ok(/body\.embed\s+\.ds-side/.test(app), "app.css must hide the sidebar for embedded pages");
+  assert.equal(fs.existsSync(path.join(ROOT, "assets/css/style.css")), false, "style.css should be deleted, not just unlinked");
+});
+
+test("every page preconnects to the CDN before it asks for the library", () => {
+  // First paint waited on cdn.jsdelivr.net: the browser could not start the connection until it
+  // had parsed the <script> further down the head.
+  const problems = [];
+  for (const f of htmlFiles()) {
+    const html = fs.readFileSync(path.join(ROOT, f), "utf8");
+    if (!/cdn\.jsdelivr\.net/.test(html)) continue;
+    const pre = html.indexOf('rel="preconnect" href="https://cdn.jsdelivr.net"');
+    const cdn = html.indexOf("https://cdn.jsdelivr.net/npm/");
+    if (pre < 0) problems.push(`${f}: no preconnect to cdn.jsdelivr.net`);
+    else if (cdn >= 0 && pre > cdn) problems.push(`${f}: preconnect comes after the request`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+test("compact buttons keep a 44px touch target without a busy spinner collision", () => {
+  // UI-UX-PLAN.md § 3.4: 32–34px icon buttons are below the 44px target. The hit area is a
+  // pseudo-element, so it must not share ::after with the aria-busy spinner.
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/app.css"), "utf8");
+  assert.ok(/\.ds-btn--sm:not\(\[aria-busy="true"\]\)::after\s*\{[^}]*inset: -7px 0/.test(css),
+    ".ds-btn--sm needs a 44px hit area (30 + 7 + 7)");
+  assert.ok(/\.ds-btn--icon:not\(\[aria-busy="true"\]\)::after\s*\{[^}]*inset: -6px/.test(css),
+    ".ds-btn--icon needs a 44px hit area (32 + 6 + 6)");
+  assert.ok(/\.ds-btn\[aria-busy="true"\]::before\s*\{/.test(css),
+    "the busy spinner must move to ::before so it cannot overwrite the hit area");
+  assert.ok(!/\.ds-btn\[aria-busy="true"\]::after\s*\{/.test(css),
+    "no aria-busy spinner may be declared on ::after any more");
+});

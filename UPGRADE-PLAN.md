@@ -93,17 +93,40 @@ to `can_enter_data()` / `can_manage()` / `user_scope_uc_ids()` (one migration) *
 `requireAuth()` redirect when the profile says disabled. Zero effect on any existing
 account because the column defaults to `false`.
 
-**Smaller one:** the auth `site_url` is still `localhost:3000`. Point it at the GitHub
-Pages URL and add that origin to the redirect allow-list. Rotate the GitHub PAT that was
-pasted in chat earlier while you are in the settings page.
+**Smaller one:** ~~the auth `site_url` is still `localhost:3000`.~~ **FIXED 2026-12-31 (live auth
+config via the Supabase connector).** `site_url` is now `https://mwaqas3341-aeo.github.io/Polio-Dashboard/`
+and the redirect allow-list covers `https://mwaqas3341-aeo.github.io/Polio-Dashboard/*` plus
+`localhost:3000` / `localhost:5500` / `127.0.0.1:5500` for local work. Verified by re-reading
+`get_auth_config` after the write. Nothing else in the auth config was touched (signup, JWT
+expiry, token rotation all unchanged). **Still open: rotate the GitHub PAT** pasted in chat
+earlier — that is a credential the sandbox cannot rotate, only the account owner can.
 
 ---
 
 ## 3. Front end — upgrades worth doing (in order)
 
-### 3.1 Finish the half-built offline story (high value for field use)
-Today the app *warns* "Offline — changes may not save" and then loses the work. A
-half-day of work turns that into a queue:
+### 3.1 Finish the half-built offline story (high value for field use) — **DONE 2026-12-31**
+
+**Shipped as `assets/js/outbox.js`** (new module, loaded by `pages/reporting.html`, and the
+context bar now carries a "N changes waiting to send" chip). Deliberately narrow, because a
+replay queue that guesses is worse than none:
+
+- it engages **only** when a write failed *and* the failure is a network failure
+  (`navigator.onLine === false` or a fetch/TypeError message) — never on a database refusal
+  (RLS, a trigger exception, a duplicate key), which replaying would only repeat forever;
+- it queues **only** an `ON CONFLICT` upsert, which is idempotent by construction; a plain
+  UPDATE or DELETE is refused by `enqueue()` at runtime, not just by convention;
+- the payload is the exact row array the page was already sending, and `reporting.html`
+  passes the same `onConflict: "campaign_id,team_no,campaign_day,is_catchup"` it uses live —
+  so a replay cannot duplicate a daily report;
+- `flush()` runs on `online` and on page load, leaves the queue untouched while the browser
+  says it is offline, stops at the first network error so the rest stay queued **in order**,
+  and drops an entry only after 3 database refusals (and tells the user what was refused)
+  so one bad row cannot wedge every later save;
+- `tests/outbox.test.js` (9 tests) covers each of those rules against a fake client,
+  including the partial-flush and the drop-after-three cases.
+
+The rest of the original plan is still accurate as background:
 
 1. Wrap the save calls in **one place** (`assets/js/crud.js`) with a localStorage outbox:
    on a network failure or `navigator.onLine === false`, store `{table, payload, id}` and
@@ -136,20 +159,35 @@ pages stayed on "Select a campaign above" until the user touched the picker by h
 the bar remembers `autoPicked`, calls `pushUrl()` and notifies the listeners. Verified in
 jsdom: all ten pages render with two campaigns, and switching campaigns still works.
 
-### 3.3 Retire `assets/css/style.css`
-It is still loaded before `app.css` on every page (14.6 KB of legacy rules that `app.css`
-overrides). Keep it one release while reviewing each page against its own `pages/*.css`
-sheet, then delete the `<link>`. Add a test that no page loads both.
+### 3.3 Retire `assets/css/style.css` — **DONE 2026-12-31**
+The `<link>` is gone from all 28 pages and the file is deleted. Before deleting it, the two
+things it provided that `app.css` did **not** were moved across (both were silent breakages
+otherwise):
+
+- the **Bootstrap Icons `@import`** — every page uses `<i class="bi bi-...">` (86 glyphs);
+  without it the whole app renders empty boxes;
+- the **`body.embed` rules** that hide the sidebar when a page is opened inside the PDF
+  Downloads frame (`nav.js` sets that class).
+
+A test in `tests/static.test.js` now fails if a page links `style.css` again, if `app.css`
+loses the icon import or the embed rules, or if the file comes back.
 
 ### 3.4 Accessibility & mobility pass (WCAG-ish, no new deps)
-- Audit focus order after the sidebar rail and the context bar (`:focus-visible` exists).
-- Colour contrast on the pills and the "attention" orange against `--c-bg`.
-- Touch targets: currently 32–34 px for several icon buttons; the design target was 44 px.
-- `prefers-reduced-motion` is honoured globally — good; add it for the toast.
+- ~~Touch targets: currently 32–34 px for several icon buttons~~ — **DONE 2026-12-31.**
+  `.ds-btn--sm` (30px) and `.ds-btn--icon` (32px) now carry a 44px hit area through a
+  pseudo-element, so the visual size is unchanged. The busy spinner moved from `::after` to
+  `::before` so it cannot overwrite that hit area (a test pins both rules).
+- ~~`prefers-reduced-motion` — add it for the toast~~ — **DONE 2026-12-31**: the toast's own
+  animation is now opted out next to its declaration. The toast close button also got a 44px
+  hit area.
+- Still open: focus-order audit after the rail/context bar, and the pill/attention-orange
+  contrast pass against `--c-bg`.
 
 ### 3.5 Speed / loading (low effort, measurable)
-- Preload the single CDN script (`<link rel="preconnect">` to `cdn.jsdelivr.net`) — first
-  paint currently waits on it.
+- ~~Preload the single CDN script (`<link rel="preconnect">` to `cdn.jsdelivr.net`)~~ —
+  **DONE 2026-12-31**: every page preconnects to `cdn.jsdelivr.net` and `fonts.gstatic.com`
+  immediately before its first stylesheet (after the charset, so the encoding declaration
+  still comes first). A test fails if the preconnect is missing or comes after the request.
 - The 15 per-page CSS files tell the browser to fetch the shared sheet separately on every
   page view: one concatenated `app.css` build artefact (a tiny `npm run build:css`, no
   framework) would cut requests to 2. GitHub Pages caches by `?v=` — keep that.
@@ -228,7 +266,8 @@ the live database returns. Repo and live agree. 0046's own comment admits the sa
 ### 4.5 Optional: server-side where it belongs
 Everything today is client → PostgREST → RLS. That is appropriate for this app and I would
 not add a server tier now. The two places where a database function is genuinely better
-than client code, both cheap:
+than client code, both cheap — `roster_health()` would now also feed the roster-health card
+(§ 4.4):
 
 - **2A/2B totals**: `FS.sumReports` in JS re-sums every report on every render. A SQL view
   `2a_totals(campaign, aic, day, is_catchup)` would make the 2B page and the dashboard
@@ -257,12 +296,12 @@ than client code, both cheap:
 | 1 | Apply `0046` to live | back end | 1 h | broken undo + 14 unaudited tables live today |
 | 2 | Record it in `supabase_migrations`, add drift check | back end | 2 h | stops the whole class recurring |
 | 3 | ~~Enforce `login_disabled` in RLS + `requireAuth`~~ — **done 2026-12-31** (0047) | both | 1 h | ✅ |
-| 4 | `site_url` off localhost, rotate PAT | ops | 10 min | hygiene |
+| 4 | ~~`site_url` off localhost~~ **done 2026-12-31**; **rotate PAT still open** | ops | 10 min | hygiene |
 | 5 | ~~Reconcile `can_manage()` drift~~ — retracted, repo and live already agree | — | 0 | — |
 | 6 | ~~The 4 missing indexes~~ — **done 2026-12-31** (0048, 9 indexes) | back end | 20 min | ✅ |
 | 7 | ~~Convert the 10 campaign stubs~~ — **fixed 2026-12-31** (1 line in `context.js`; they were not stubs) | front end | 1 day | ✅ |
-| 8 | Offline outbox for Reporting | front end | 1 day | field reliability |
-| 9 | Retire `style.css`, preconnect CDN, 44px targets | front end | half day | polish |
+| 8 | ~~Offline outbox for Reporting~~ — **done 2026-12-31** (`assets/js/outbox.js`, 9 tests) | front end | 1 day | ✅ |
+| 9 | ~~Retire `style.css`, preconnect CDN, 44px targets~~ — **done 2026-12-31** | front end | half day | ✅ |
 | 10 | Roster-health card + CNIC-completion queue | both | 1 day | unlocks the 45 missing pictures |
 | 11 | SQL totals view + `roster_health()` | back end | half day | one source for numbers |
 | 12 | SQL/RLS test harness + weekly dump | back end/ops | 1 day | the safety net this audit showed is missing |
@@ -282,3 +321,27 @@ CHECKs, `supabase_migrations` (46 rows, last `aic_slots_only_for_active_staff`),
 `pg_get_functiondef` for `can_manage`, `team_members_guard`, `staff_deactivate_cascade`,
 `confirm_still_missed`, and `information_schema.columns` for `profiles`/`staff`.
 Repository statements are file/line references as given inline.
+
+---
+
+## 7. Added since the plan: the campaign lifecycle (2026-12-31)
+
+None of this was in the upgrade plan; it came from the user's reports.
+
+- **End a campaign** — a per-row *End campaign* button and an offer to end the remaining open
+  campaigns after creating a new one (PR #16). Ended campaigns show an *Ended* pill and no
+  button. Nothing is deleted: a closure snapshot of the roster is still saved and staff, teams
+  and all their data carry over.
+- **Admin override for the closure guard** (PR #17, migration 0050) — both live campaigns had
+  `missed_children_status = 'pending'` and, with only one or two Area Incharges actually using
+  the system, the report could never be completed, so **no campaign could ever be closed**.
+  `campaign_closure_guard()` now returns immediately for `app_user_role() = 'admin'`; every
+  other role still gets the original refusal. Verified on the live database, both directions,
+  inside a rolled-back transaction (admin closes a pending campaign ✓, UCMO still refused ✓).
+- **Start campaign** — nothing in the UI could move a campaign out of `planning`, even though
+  every page treats the first non-closed campaign as "the running campaign". A *Start* button
+  in each Planning row and in the campaign hub sets `status = 'active'` after a confirmation
+  that says the dates do not move. No trigger gates that transition (checked: the closure
+  guard only watches `closed`, the snapshot only fires on closure), so the only side effect is
+  the audit row. Confirmed in jsdom end to end: planning → active, and the button disappears
+  once it is no longer Planning.

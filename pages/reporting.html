@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Reporting — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231l">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231l"><link rel="stylesheet" href="../assets/css/forms.css?v=20261231l">
-  <link rel="stylesheet" href="../assets/css/pages/reporting.css?v=20261231l"></head>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="../assets/css/app.css?v=20261232a"><link rel="stylesheet" href="../assets/css/forms.css?v=20261232a">
+  <link rel="stylesheet" href="../assets/css/pages/reporting.css?v=20261232a"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -69,10 +70,10 @@
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261231l"></script><script src="../assets/js/supabaseClient.js?v=20261231l"></script><script src="../assets/js/nav.js?v=20261231l"></script>
-  <script src="../assets/js/ui.js?v=20261231l"></script>
-  <script src="../assets/js/kit.js?v=20261231l"></script>
-  <script src="../assets/js/context.js?v=20261231l"></script><script src="../assets/js/forms.js?v=20261231l"></script><script src="../assets/js/pdfx.js?v=20261231l"></script>
+<script src="../assets/js/config.js?v=20261232a"></script><script src="../assets/js/supabaseClient.js?v=20261232a"></script><script src="../assets/js/nav.js?v=20261232a"></script>
+  <script src="../assets/js/ui.js?v=20261232a"></script>
+  <script src="../assets/js/kit.js?v=20261232a"></script>
+  <script src="../assets/js/context.js?v=20261232a"></script><script src="../assets/js/outbox.js?v=20261232a"></script><script src="../assets/js/forms.js?v=20261232a"></script><script src="../assets/js/pdfx.js?v=20261232a"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = FS.esc;
 let B = null, me = null, uid = null, draft = {};
@@ -157,7 +158,16 @@ async function save() {
     cols.filter(c => c.calc && ["missed", "school", "mmp", "still", "cut"].includes(c.calc)).forEach(c => { row[c.k] = FS.cell(B, t, day, catchup, c, vals); });   // store the calculated figures too
     rows.push(row); });
   if (!rows.length) { $("msg").innerHTML = `<span class="error-text">Nothing to save — enter figures for at least one team.</span>`; $("saveBtn").disabled = false; return; }
-  const { data, error } = await supabaseClient.from("daily_reports").upsert(rows, { onConflict: "campaign_id,team_no,campaign_day,is_catchup" }).select();
+  let { data, error } = await supabaseClient.from("daily_reports").upsert(rows, { onConflict: "campaign_id,team_no,campaign_day,is_catchup" }).select();
+  /* Lost the connection? Keep the day's figures on this device instead of throwing them away.
+     The retry is the same ON CONFLICT upsert, so replaying it cannot duplicate a report.
+     This is the one page where a dropped connection costs a whole day's work. */
+  if (error && typeof Outbox !== "undefined" && Outbox.isNetworkError(error)) {
+    Outbox.enqueue({ table: "daily_reports", op: "upsert", onConflict: "campaign_id,team_no,campaign_day,is_catchup", payload: rows, what: "Daily report" });
+    draft = {}; draw();
+    $("msg").innerHTML = `<span class="error-text">No connection — this day's figures are saved on this device and will be sent when the connection returns.</span>`;
+    $("saveBtn").disabled = false; return;
+  }
   if (error) $("msg").innerHTML = `<span class="error-text">Could not save: ${E(error.message)}</span>`;
   else { (data || []).forEach(n => { const i = B.reports.findIndex(x => String(x.team_no) === String(n.team_no) && x.campaign_day === n.campaign_day && !!x.is_catchup === !!n.is_catchup); if (i >= 0) B.reports[i] = n; else B.reports.push(n); });
     draft = {}; draw();
