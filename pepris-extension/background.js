@@ -25,6 +25,7 @@ const defaultJob = () => ({
   perPage: 100,
   expectedTotal: null,
   pagesDone: 0,
+  fetchedRows: 0,
   consecutiveEmpty: 0,
   failCount: 0,
   reason: '',
@@ -127,9 +128,16 @@ const startJob = async (request) => {
     status: 'running',
     request: { url: req.url, method: req.method || 'GET', body: req.body || '' },
     perPage: 100,
+    keepExistingData: !!state.config.keepExistingData,
     startedAt: Date.now(),
     updatedAt: Date.now()
   });
+  // Start clean for the active filter unless the user opted to keep prior data
+  if (!state.config.keepExistingData) {
+    state.schools = [];
+    await saveState();
+  }
+  job.fetchedRows = 0;
   await saveJob();
   await wakeCollector();
   return job;
@@ -199,9 +207,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           break;
         }
         case 'ADD_ROWS': {
-          const added = mergeRows(state, msg.payload && msg.payload.rows, (msg.payload && msg.payload.source) || 'json');
+          const source = (msg.payload && msg.payload.source) || 'json';
+          const added = mergeRows(state, msg.payload && msg.payload.rows, source);
           await saveState();
-          sendResponse({ ok: true, added, total: state.schools.length });
+          if (source === 'background-pagination' && job.status === 'running') {
+            job.fetchedRows = (job.fetchedRows || 0) + added;
+            await saveJob();
+          }
+          sendResponse({ ok: true, added, total: state.schools.length, fetchedRows: job.fetchedRows });
           break;
         }
         case 'DOM_SNAPSHOT': {

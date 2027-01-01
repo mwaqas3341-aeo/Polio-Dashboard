@@ -5,18 +5,18 @@
   'use strict';
 
   const KEYS = {
-    school: /school.?name|institution.?name|school|name/i,
-    owner: /owner|principal|proprietor|person/i,
+    school: /institute.?name|school.?name|institution.?name|schoolname|^school$|^name$/i,
+    owner: /owner|principal|proprietor/i,
     level: /level|school.?type|category/i,
     gender: /gender|sex/i,
-    registration: /reg(istration)?\.?\s*(no|num|number)|regno|registration|license\.?no/i,
-    validTill: /valid|expir|till|license.?date/i,
+    registration: /registration.?number|reg.?no|regno|registration|license.?no/i,
+    validTill: /registration_valid_till|valid.?till|valid|expir|till|license.?date/i,
     district: /district/i,
     tehsil: /tehsil|taluka/i,
     address: /address/i,
-    status: /status|state|approval|provisional|category/i,
+    status: /status|state|approval|provisional/i,
     emis: /emis/i,
-    id: /^id$|application.?id|app.?id|school.?id|form.?id/i,
+    id: /^id$|institute.?id|application.?id|app.?id|school.?id|form.?id/i,
     certUrl: /public_elicense|certificate.?url|license.?url|elicense.?url/i
   };
 
@@ -27,8 +27,24 @@
     return v === null || v === undefined ? '' : String(v).trim();
   };
 
+  // Matches the actual DataTables column order on PEPRIS Parents Corner
   const POSITIONAL = ['#', 'School name', 'School Level', 'School Gender', 'Registration Number',
-    'eLicense Valid Till', 'District', 'Tehsil', 'Address'];
+    'eLicense Valid Till', 'District', 'Tehsil', 'Address', 'Action'];
+
+  const STATUS_RE = /valid[_\s-]?elicense|expired|provisional|pending[_\s-]?verification|approval[_\s-]?pending|pending[_\s-]?dra|ceo\s*approval|e[\s-]?licen[cs]e|registered/i;
+  const DATE_RE = /\d{1,2}\s+[A-Za-z]+\s*,?\s*\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/;
+  const TOOLTIP_RE = /valid|expir|till|date/i;
+
+  const scanHtml = (value) => {
+    const s = String(value == null ? '' : value);
+    if (!s.includes('<')) return { text: '', attrs: [] };
+    const attrs = [];
+    for (const m of s.matchAll(/\b(?:title|data-original-title|data-content|aria-label)\s*=\s*["']([^"']+)["']/gi)) {
+      attrs.push(m[1].trim());
+    }
+    const text = s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return { text, attrs };
+  };
 
   const normalizeRow = (raw, headers) => {
     const cols = headers && headers.length ? headers : POSITIONAL;
@@ -40,15 +56,35 @@
       if (field === 'owner') continue;
       out[field] = find(obj, regex);
     }
-    // Object text can contain HTML (e.g. action buttons with links)
     const blob = Object.values(obj).map((v) => (v == null ? '' : String(v))).join(' ');
     const link = blob.match(/https?:\/\/[^"'\s<>]*public_elicense\/[a-zA-Z0-9_-]+|public_elicense\/[a-zA-Z0-9_-]+/);
     if (link && !out.certUrl) out.certUrl = link[0];
-    // Keep raw fields for debugging / extra columns
+
+    // Status / expiry tooltip is often rendered as HTML in the Action column
+    let statusText = '';
+    let tooltipText = '';
+    for (const v of Object.values(obj)) {
+      if (v == null || !String(v).includes('<')) continue;
+      const { text, attrs } = scanHtml(v);
+      if (text && STATUS_RE.test(text) && !statusText) statusText = text;
+      for (const a of attrs) {
+        if (TOOLTIP_RE.test(a) && !tooltipText) tooltipText = a;
+        else if (STATUS_RE.test(a) && !statusText) statusText = a;
+      }
+    }
+    if (statusText && !out.status) out.status = statusText;
+    if (tooltipText) {
+      out.tooltip = tooltipText;
+      const date = tooltipText.match(DATE_RE);
+      if (date && !out.validity) out.validity = date[0];
+    }
+
     out.raw = obj;
-    const code = blob.match(/\b\d{7,10}\b/);
-    out.key = out.registration || out.emis || out.id || (code ? code[0] : '')
-      || `${out.school}|${out.district}|${out.address}`;
+    // Composite key avoids collisions when registration_number is blank or duplicated
+    const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    out.key = [out.id, out.school, out.registration, out.district, out.tehsil, out.address]
+      .map(norm).filter(Boolean).join('|');
+    if (!out.key) out.key = norm(blob).slice(0, 240);
     return out;
   };
 

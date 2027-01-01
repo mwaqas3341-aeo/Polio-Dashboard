@@ -96,7 +96,9 @@
     while (clicks < 2000) {
       const s = await send({ type: 'JOB_GET' });
       if (!s.job || s.job.status !== 'running') return { done: false, stopped: true, clicks };
-      if (expected && s.capturedTotal >= expected) return { done: true, stopped: false, clicks };
+      if (expected && ((s.job.fetchedRows || 0) >= expected || (!s.job.keepExistingData && s.capturedTotal >= expected))) {
+        return { done: true, stopped: false, clicks };
+      }
       let res;
       try { res = await send({ type: 'UI_NEXT' }); } catch (e) { return { done: false, stopped: false, reason: e.message, clicks }; }
       const r = (res && res.result) || {};
@@ -135,7 +137,7 @@
         job = state.job;
         if (!job || job.status !== 'running') break;
         const expected = job.expectedTotal;
-        if (expected && state.capturedTotal >= expected) {
+        if (expected && ((job.fetchedRows || 0) >= expected || (!job.keepExistingData && state.capturedTotal >= expected))) {
           await send({ type: 'JOB_FINISH', payload: { status: 'done', reason: 'reached reported total' } });
           break;
         }

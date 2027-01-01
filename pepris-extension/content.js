@@ -43,9 +43,11 @@
   });
 
   const rowKeyOf = (tr) => {
-    const text = (tr.innerText || '').replace(/\s+/g, ' ');
-    const num = text.match(/\b\d{7,10}\b/);
-    return num ? num[0] : text.slice(0, 100);
+    // Composite of School name, Registration No, District, Tehsil, Address
+    // (skip column 0 = row number) so duplicate/blank registration numbers never collide
+    const cells = Array.from(tr.querySelectorAll('td')).slice(1);
+    return cells.map((c) => (c.innerText || '').toLowerCase().replace(/\s+/g, ' ').trim())
+      .filter(Boolean).join('|').slice(0, 300) || (tr.innerText || '').trim().slice(0, 200);
   };
 
   const scrapeDom = () => {

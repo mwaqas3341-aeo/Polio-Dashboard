@@ -37,7 +37,7 @@
     if (running || j.status === 'paused' || j.status === 'done' || j.status === 'error') {
       $('progress').hidden = false;
       $('bar-fill').style.width = (expected ? Math.round((captured / expected) * 100) : 0) + '%';
-      $('progress-text').textContent = `${j.status.toUpperCase()} · ${captured}${expected ? ' / ' + expected : ''} rows · ${j.pagesDone || 0} pages · ${j.strategy || ''}${j.reason ? ' · ' + j.reason : ''}`;
+      $('progress-text').textContent = `${j.status.toUpperCase()} · ${j.fetchedRows || captured}${expected ? ' / ' + expected : ''} rows · ${j.pagesDone || 0} pages · ${j.strategy || ''}${j.reason ? ' · ' + j.reason : ''}`;
     } else {
       $('progress').hidden = true;
     }
@@ -47,6 +47,7 @@
     $('count').textContent = `${state.schools.length} school${state.schools.length === 1 ? '' : 's'}`;
     $('req-count').textContent = String(state.requests.length);
     $('cfg-delay').value = state.config.delayMs || 400;
+    $('cfg-keep').checked = !!state.config.keepExistingData;
     const box = $('requests');
     box.innerHTML = '';
     if (!state.requests.length) {
@@ -85,7 +86,10 @@
   };
 
   $('btn-save').onclick = async () => {
-    await send({ type: 'SAVE_CONFIG', payload: { delayMs: Math.max(200, Number($('cfg-delay').value) || 400) } });
+    await send({ type: 'SAVE_CONFIG', payload: {
+      delayMs: Math.max(200, Number($('cfg-delay').value) || 400),
+      keepExistingData: !!$('cfg-keep').checked
+    } });
     status('Settings saved');
     await reloadState();
   };
@@ -177,6 +181,14 @@
     }
   };
 
+  const STATUS_LABELS = {
+    valid_elicense: 'Valid eLicense',
+    expired_elicense: 'Expired',
+    pending_verification: 'Pending Verification',
+    approval_pending: 'CEO Approval Pending',
+    pending_dra_registration: 'Pending DRA Registration'
+  };
+
   const COLUMNS = [
     ['School name', 'school'], ['Level', 'level'], ['Gender', 'gender'],
     ['Registration No', 'registration'], ['eLicense Valid Till', 'validTill'],
@@ -188,7 +200,9 @@
   $('btn-excel').onclick = async () => {
     if (!state.schools.length) { status('No schools captured yet.'); return; }
     const aoa = [COLUMNS.map(([h]) => h)];
-    for (const s of state.schools) aoa.push(COLUMNS.map(([, k]) => s[k] || ''));
+    for (const s of state.schools) {
+      aoa.push(COLUMNS.map(([, k]) => k === 'status' ? (STATUS_LABELS[s.status] || s.status || '') : (s[k] || '')));
+    }
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = COLUMNS.map(([h]) => ({ wch: Math.min(60, Math.max(13, h.length + 4)) }));
     const wb = XLSX.utils.book_new();
