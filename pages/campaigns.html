@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Campaign Details — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231k">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231k">
-  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261231k"></head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231l">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231l">
+  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261231l"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -105,14 +105,14 @@
     </div>
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261231k"></script>
-<script src="../assets/js/supabaseClient.js?v=20261231k"></script>
-<script src="../assets/js/nav.js?v=20261231k"></script>
-  <script src="../assets/js/ui.js?v=20261231k"></script>
-  <script src="../assets/js/kit.js?v=20261231k"></script>
-  <script src="../assets/js/context.js?v=20261231k"></script>
-<script src="../assets/js/crud.js?v=20261231k"></script>
-<script src="../assets/js/validators.js?v=20261231k"></script>
+<script src="../assets/js/config.js?v=20261231l"></script>
+<script src="../assets/js/supabaseClient.js?v=20261231l"></script>
+<script src="../assets/js/nav.js?v=20261231l"></script>
+  <script src="../assets/js/ui.js?v=20261231l"></script>
+  <script src="../assets/js/kit.js?v=20261231l"></script>
+  <script src="../assets/js/context.js?v=20261231l"></script>
+<script src="../assets/js/crud.js?v=20261231l"></script>
+<script src="../assets/js/validators.js?v=20261231l"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -236,14 +236,14 @@ $("campaignForm").addEventListener("submit", async (e) => {
           title: "End the previous campaign?",
           body: `“${data.name}” has been created. These campaigns are still open:\n\n${names}\n\n` +
                 "Mark them as ended? Staff, teams and all their data stay in the system and carry over to the new campaign. " +
-                "A campaign whose Missed Children Report is still pending cannot be ended — you will be told which.",
+                "An administrator can end a campaign whose Missed Children Report is still pending; anyone else will be told which.",
           confirmLabel: "End them", cancelLabel: "Leave them open",
         });
         if (yes) {
           const refused = [];
           for (const c of stillOpen) {
             const { error: ee } = await supabaseClient.from("campaigns").update({ status: "closed" }).eq("id", c.id);
-            if (ee) refused.push(`${c.name}: ${/Missed Children Report/i.test(ee.message || "") ? "Missed Children Report still pending" : (ee.message || "could not be ended")}`);
+            if (ee) refused.push(`${c.name}: ${/Missed Children Report/i.test(ee.message || "") ? "Missed Children Report still pending — only an administrator can end it" : (ee.message || "could not be ended")}`);
           }
           await loadList();
           if (refused.length) UI.bad("Some campaigns were left open:\n\n" + refused.join("\n"));
@@ -265,11 +265,23 @@ async function endCampaign(id) {
   if (!c) return UI.bad("That campaign no longer exists.");
   if (c.status === "closed") return UI.ok("This campaign is already ended.");
 
+  const me = await loadCurrentProfile().catch(() => null);
+  const isAdmin = me && me.role === "admin";
+  const mcPending = c.missed_children_status === "pending";
+  /* The database guard (campaign_closure_guard, migration 0050) lets an administrator end a
+     campaign while the Missed Children Report is pending — only one or two Area Incharges
+     use the system, so the report cannot always be completed. Say so before asking. */
+  const pendingNote = mcPending
+    ? (isAdmin
+        ? "The Missed Children Report for this campaign is still pending. As an administrator you can end it anyway."
+        : "The Missed Children Report for this campaign is still pending, and only an administrator can end a campaign without it.")
+    : "";
   const ok = await UI.confirm({
     title: `End “${c.name}”?`,
     body: "The campaign is marked as ended. Staff, teams and all their data stay in the system and " +
           "carry over to the next campaign; a copy of the final roster is saved. " +
-          "You can set it back to another status later from the Status dropdown.",
+          "You can set it back to another status later from the Status dropdown." +
+          (pendingNote ? "\n\n" + pendingNote : ""),
     confirmLabel: "End campaign", cancelLabel: "Keep it open", danger: true,
   });
   if (!ok) return;
@@ -279,7 +291,8 @@ async function endCampaign(id) {
   if (error) {
     if (/Missed Children Report/i.test(error.message || "")) {
       UI.bad(`${c.name} cannot be ended yet — its Missed Children Report is still pending. ` +
-             `Open the campaign, enter the missed children (or mark that none were missed), then end it.`);
+             `Only an administrator can end a campaign without it. ` +
+             `An administrator can end it here; otherwise enter the missed children (or mark that none were missed) first.`);
       return;
     }
     return UI.bad(error.message || "The campaign could not be ended.");
