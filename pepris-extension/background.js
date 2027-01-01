@@ -1,24 +1,28 @@
 /* PEPRIS Exporter — Manifest V3 service worker.
- * Owns captured rows, the durable collection job, and the offscreen collector
- * that keeps running when tabs are switched or minimized.
+ * Chunked local storage (scales to 70,000+ rows), filter-aware request
+ * builder, durable job state, and the offscreen collector lifecycle.
  */
 importScripts('shared.js');
 const S = self.PeprisShared;
 
-const STATE_KEY = 'peprisExporterState';
+const META_KEY = 'peprisExporterMeta';
 const JOB_KEY = 'peprisExporterJob';
 const OFFSCREEN_URL = 'offscreen.html';
 const WATCHDOG = 'pepris-job-watchdog';
+const CHUNK_SIZE = 500;
 
-const defaultState = () => ({
-  schools: [],
+const chunkKey = (i) => `peprisExporterRows_${i}`;
+const defaultMeta = () => ({
+  chunkCount: 0,
+  rowCount: 0,
+  config: { ...S.DEFAULT_CONFIG, delayMs: 100 },
   requests: [],
-  listRequest: null,
-  config: { ...S.DEFAULT_CONFIG }
+  listRequest: null
 });
 const defaultJob = () => ({
   status: 'idle',
   request: null,
+  filterLabel: '',
   strategy: 'start',
   cursorStart: 0,
   cursorPage: 1,
@@ -28,6 +32,7 @@ const defaultJob = () => ({
   fetchedRows: 0,
   consecutiveEmpty: 0,
   failCount: 0,
+  keepExistingData: false,
   reason: '',
   trace: [],
   startedAt: null,
@@ -35,21 +40,38 @@ const defaultJob = () => ({
   uiClicks: 0
 });
 
-let stateCache = null;
+let metaCache = null;
+let rowsCache = null;
+let rowIndex = null; // Map<key, index>
 let jobCache = null;
 let creatingOffscreen = null;
 
-const loadState = async () => {
-  if (stateCache) return stateCache;
-  const stored = await chrome.storage.local.get(STATE_KEY);
-  stateCache = { ...defaultState(), ...(stored[STATE_KEY] || {}) };
-  stateCache.config = { ...S.DEFAULT_CONFIG, ...(stateCache.config || {}) };
-  return stateCache;
+const loadAll = async () => {
+  if (rowsCache) return;
+  const stored = await chrome.storage.local.get(META_KEY);
+  metaCache = { ...defaultMeta(), ...(stored[META_KEY] || {}) };
+  metaCache.config = { ...S.DEFAULT_CONFIG, ...(metaCache.config || {}) };
+  const keys = Array.from({ length: Number(metaCache.chunkCount) || 0 }, (_, i) => chunkKey(i));
+  const chunks = keys.length ? await chrome.storage.local.get(keys) : {};
+  rowsCache = [];
+  rowIndex = new Map();
+  for (let i = 0; i < keys.length; i++) {
+    for (const r of (chunks[chunkKey(i)] || [])) {
+      if (!rowIndex.has(String(r.key))) {
+        rowIndex.set(String(r.key), rowsCache.length);
+        rowsCache.push(r);
+      }
+    }
+  }
+  metaCache.rowCount = rowsCache.length;
+  metaCache.chunkCount = Math.ceil(rowsCache.length / CHUNK_SIZE);
 };
-const saveState = async () => {
-  if (!stateCache) return;
-  stateCache.requests = (stateCache.requests || []).slice(0, 150);
-  await chrome.storage.local.set({ [STATE_KEY]: stateCache });
+const saveMeta = async () => {
+  if (!metaCache) return;
+  metaCache.requests = (metaCache.requests || []).slice(0, 120);
+  metaCache.rowCount = rowsCache.length;
+  metaCache.chunkCount = Math.ceil(rowsCache.length / CHUNK_SIZE);
+  await chrome.storage.local.set({ [META_KEY]: metaCache });
 };
 const loadJob = async () => {
   if (jobCache) return jobCache;
@@ -58,33 +80,45 @@ const loadJob = async () => {
   return jobCache;
 };
 const saveJob = async () => {
-  if (!jobCache) return;
-  await chrome.storage.local.set({ [JOB_KEY]: jobCache });
+  if (jobCache) await chrome.storage.local.set({ [JOB_KEY]: jobCache });
 };
 
-const mergeRows = (state, rows, source) => {
+const mergeRows = async (rows, source) => {
+  const dirty = new Set();
   let added = 0;
-  const byKey = new Map(state.schools.map((s) => [String(s.key), s]));
   for (const row of rows || []) {
     if (!row || !row.school) continue;
     const key = String(row.key);
-    const existing = byKey.get(key);
-    const merged = { ...(existing || {}), ...row };
-    delete merged.raw;
-    if (source && !merged.source) merged.source = source;
-    for (const field of ['emis', 'status', 'tooltip', 'validity']) {
-      if (existing && existing[field] && !merged[field]) merged[field] = existing[field];
+    delete row.raw;
+    const idx = rowIndex.get(key);
+    if (idx === undefined) {
+      const pos = rowsCache.length;
+      rowIndex.set(key, pos);
+      rowsCache.push({ ...row, source: row.source || source });
+      dirty.add(Math.floor(pos / CHUNK_SIZE));
+      added += 1;
+    } else {
+      const existing = rowsCache[idx];
+      let changed = false;
+      for (const field of ['status', 'tooltip', 'validity', 'emis', 'validTill']) {
+        if (!existing[field] && row[field]) { existing[field] = row[field]; changed = true; }
+      }
+      if (changed) dirty.add(Math.floor(idx / CHUNK_SIZE));
     }
-    if (!byKey.has(key)) added += 1;
-    byKey.set(key, merged);
   }
-  state.schools = Array.from(byKey.values());
+  if (dirty.size) {
+    const writes = {};
+    for (const idx of dirty) writes[chunkKey(idx)] = rowsCache.slice(idx * CHUNK_SIZE, (idx + 1) * CHUNK_SIZE);
+    await chrome.storage.local.set(writes);
+    await saveMeta();
+  }
   return added;
 };
 
 const isListRequest = (rec) => !!(
-  rec && rec.hasJson && /(start|length|draw|page|per_page|district|filter|search|list|school)/i.test((rec.url || '') + ' ' + (rec.body || ''))
+  rec && rec.hasJson && /get_parent_corner_schools_listing|parent_corner.*list/i.test(rec.url || '')
 );
+const findTemplate = () => (metaCache.requests || []).find(isListRequest) || metaCache.listRequest;
 
 const tabForDomain = async () => {
   const tabs = await chrome.tabs.query({ url: ['https://pepris.pesrp.edu.pk/*', 'https://pepris.punjab.gov.pk/*'] });
@@ -96,10 +130,8 @@ const sendToTab = async (tabId, message) => {
 };
 
 const ensureOffscreen = async () => {
-  let contexts = [];
-  if (chrome.runtime.getContexts) {
-    contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
-  }
+  const contexts = chrome.runtime.getContexts
+    ? await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] }) : [];
   if (contexts.some((c) => (c.documentUrl || '').endsWith(OFFSCREEN_URL))) return;
   if (creatingOffscreen) return creatingOffscreen;
   creatingOffscreen = chrome.offscreen.createDocument({
@@ -119,23 +151,65 @@ const wakeCollector = async () => {
   chrome.runtime.sendMessage({ type: 'WAKE_UP' }, () => { void chrome.runtime.lastError; });
 };
 
-const startJob = async (request) => {
-  const state = await loadState();
-  const req = request || state.listRequest;
-  if (!req) throw new Error('No list request captured yet. Open Parents Corner and apply your filter first.');
+// Build a fresh 100-row/start=0 request from the site's own DataTables call,
+// substituting the currently selected filter values from the page.
+const buildInitialRequest = (template, filters) => {
+  const sp = new URLSearchParams(template.body || '');
+  if (filters) {
+    let cur = {};
+    try { cur = JSON.parse(sp.get('post_params') || '{}'); } catch (_) { cur = {}; }
+    const merged = { ...cur };
+    if (filters.district !== undefined && filters.district !== '') merged.district = filters.district;
+    if (filters.tehsil !== undefined) merged.tehsil = filters.tehsil;
+    if (filters.school_name !== undefined) merged.school_name = filters.school_name;
+    if (filters.status && filters.status.length) merged.status = filters.status;
+    sp.set('post_params', JSON.stringify(merged));
+  }
+  sp.set('start', '0');
+  sp.set('length', '100');
+  sp.set('draw', '1');
+  return { url: template.url, method: template.method || 'POST', body: sp.toString() };
+};
+
+const getCurrentFilters = async () => {
+  const tab = await tabForDomain();
+  if (!tab) return null;
+  try {
+    const res = await sendToTab(tab.id, { type: 'GET_FILTERS' });
+    return res && res.filters ? res.filters : null;
+  } catch (_) { return null; }
+};
+
+const statusNames = {
+  valid_elicense: 'Valid eLicense', expired_elicense: 'Expired',
+  pending_verification: 'Pending Verification', approval_pending: 'CEO Approval Pending',
+  pending_dra_registration: 'Pending DRA Registration'
+};
+
+const startJob = async () => {
+  const filters = await getCurrentFilters();
+  const template = findTemplate();
+  if (!template) throw new Error('Open Parents Corner and let the school table load once first.');
+  const req = buildInitialRequest(template, filters);
   const job = await loadJob();
+  const filterLabel = filters
+    ? `District ${filters.district || 'All'}${filters.tehsil ? ' / ' + filters.tehsil : ''} · ${(filters.status || []).map((s) => statusNames[s] || s).join(', ') || 'All statuses'}`
+    : 'Current filter';
   Object.assign(job, defaultJob(), {
     status: 'running',
-    request: { url: req.url, method: req.method || 'GET', body: req.body || '' },
+    request: req,
+    filterLabel,
     perPage: 100,
-    keepExistingData: !!state.config.keepExistingData,
+    keepExistingData: !!metaCache.config.keepExistingData,
     startedAt: Date.now(),
     updatedAt: Date.now()
   });
-  // Start clean for the active filter unless the user opted to keep prior data
-  if (!state.config.keepExistingData) {
-    state.schools = [];
-    await saveState();
+  if (!job.keepExistingData) {
+    const oldChunks = Array.from({ length: metaCache.chunkCount || 0 }, (_, i) => chunkKey(i));
+    rowsCache = [];
+    rowIndex = new Map();
+    await chrome.storage.local.remove(oldChunks);
+    await saveMeta();
   }
   job.fetchedRows = 0;
   await saveJob();
@@ -148,12 +222,9 @@ const domRowToSchool = (snap, r) => {
   const headers = snap.headers || [];
   const obj = {};
   r.cells.forEach((c, i) => { obj[headers[i] || `col_${i}`] = c.text; });
-  let text = Object.values(obj).map((v) => (v == null ? '' : String(v))).join(' ');
-  for (const c of r.cells) for (const b of c.buttons) if (b.href) text += ' ' + b.href;
   const school = S.normalizeRow(obj, headers);
   school.key = r.key || school.key;
   school.source = 'dom';
-
   const buttonLabels = [];
   let tooltip = '';
   const looksLikeStatus = /e[\s-]?licen[cs]e|expired|provisional|pending|registered|valid|approved|renew/i;
@@ -164,29 +235,46 @@ const domRowToSchool = (snap, r) => {
       if (candidate && looksLikeDate.test(candidate) && !tooltip) tooltip = candidate.trim();
     }
     for (const b of c.buttons) {
-      if (b.text && looksLikeStatus.test(b.text)) {
-        buttonLabels.push(b.text.trim());
-        for (const a of [b.attrs]) {
-          const candidate = [a.originalTitle, a.title, a.content, a.ariaLabel].find((v) => v && v.trim());
-          if (candidate && !tooltip) tooltip = candidate.trim();
-        }
-      }
+      if (b.text && looksLikeStatus.test(b.text)) buttonLabels.push(b.text.trim());
     }
   }
   if (buttonLabels.length && !school.status) school.status = buttonLabels.join(' | ');
-  if (tooltip) school.tooltip = tooltip;
-  if (!school.validTill && tooltip) {
+  if (tooltip) {
+    school.tooltip = tooltip;
     const date = tooltip.match(/\d{1,2}\s+[A-Za-z]+\s*,?\s*\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/);
     if (date) school.validity = date[0];
   }
   return school;
 };
 
+// --- Excel export in the service worker (avoids shipping 70k rows to popup) -
+const exportExcel = async () => {
+  importScripts('lib/xlsx.full.min.js');
+  const headers = ['School name', 'Level', 'Gender', 'Registration No', 'eLicense Valid Till',
+    'Validity / Expiry (tooltip)', 'Tooltip text', 'Status', 'District', 'Tehsil', 'Address', 'Source'];
+  const fields = ['school', 'level', 'gender', 'registration', 'validTill', 'validity', 'tooltip', 'status', 'district', 'tehsil', 'address', 'source'];
+  const aoa = [headers];
+  for (const row of rowsCache) {
+    aoa.push(fields.map((f) => f === 'status' ? (statusNames[row.status] || row.status || '') : (row[f] || '')));
+  }
+  const ws = XLSX.utils.aoa_to_sheet(aoa, { dense: true });
+  ws['!cols'] = headers.map((h) => ({ wch: Math.min(60, Math.max(13, h.length + 4)) }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Private Schools');
+  const b64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+  const filename = `PEPRIS_Parents_Corner_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  await chrome.downloads.download({
+    url: 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + b64,
+    filename, saveAs: false, conflictAction: 'uniquify'
+  });
+  return { filename, rows: rowsCache.length };
+};
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || !msg.type) return false;
   (async () => {
     try {
-      const state = await loadState();
+      await loadAll();
       const job = await loadJob();
       switch (msg.type) {
         case 'NETWORK_EVENT': {
@@ -196,91 +284,90 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             status: p.status, contentType: p.contentType || '', size: p.size || 0,
             hasJson: !!p.text, hasPdf: !!p.pdf, time: Date.now()
           };
-          const idx = state.requests.findIndex((r) => r.url === rec.url && r.method === rec.method && r.body === rec.body);
-          if (idx >= 0) state.requests[idx] = { ...state.requests[idx], ...rec };
-          else state.requests.unshift(rec);
-          if (isListRequest(rec)) state.listRequest = { url: rec.url, method: rec.method, body: rec.body };
+          const idx = metaCache.requests.findIndex((r) => r.url === rec.url && r.method === rec.method && r.body === rec.body);
+          if (idx >= 0) metaCache.requests[idx] = { ...metaCache.requests[idx], ...rec };
+          else metaCache.requests.unshift(rec);
+          if (isListRequest(rec)) metaCache.listRequest = { url: rec.url, method: rec.method, body: rec.body };
           const parsed = S.extractRows(p.text);
-          const added = parsed ? mergeRows(state, parsed.rows, 'json') : 0;
-          await saveState();
-          sendResponse({ ok: true, added, total: state.schools.length });
+          const added = parsed ? await mergeRows(parsed.rows, 'json') : 0;
+          await saveMeta();
+          sendResponse({ ok: true, added, total: rowsCache.length });
           break;
         }
         case 'ADD_ROWS': {
           const source = (msg.payload && msg.payload.source) || 'json';
-          const added = mergeRows(state, msg.payload && msg.payload.rows, source);
-          await saveState();
+          const added = await mergeRows(msg.payload && msg.payload.rows, source);
           if (source === 'background-pagination' && job.status === 'running') {
             job.fetchedRows = (job.fetchedRows || 0) + added;
             await saveJob();
           }
-          sendResponse({ ok: true, added, total: state.schools.length, fetchedRows: job.fetchedRows });
+          sendResponse({ ok: true, added, total: rowsCache.length, fetchedRows: job.fetchedRows });
           break;
         }
         case 'DOM_SNAPSHOT': {
           let added = 0;
           for (const snap of msg.payload || []) {
-            added += mergeRows(state, (snap.rows || []).map((r) => domRowToSchool(snap, r)), 'dom');
+            added += await mergeRows((snap.rows || []).map((r) => domRowToSchool(snap, r)), 'dom');
           }
-          await saveState();
-          sendResponse({ ok: true, added, total: state.schools.length });
+          sendResponse({ ok: true, added, total: rowsCache.length });
           break;
         }
         case 'TOOLTIP_RESULTS': {
           let updated = 0;
-          const byKey = new Map(state.schools.map((s, i) => [String(s.key), i]));
+          const dirty = new Set();
           for (const item of (msg.payload && msg.payload.results) || []) {
-            const idx = byKey.has(String(item.key)) ? byKey.get(String(item.key))
-              : (Number.isInteger(item.index) && state.schools[item.index] ? item.index : -1);
-            if (idx < 0) continue;
-            const s = state.schools[idx];
+            const idx = rowIndex.get(String(item.key));
+            if (idx === undefined) continue;
+            const s = rowsCache[idx];
             s.tooltip = item.text;
             const date = item.text.match(/\d{1,2}\s+[A-Za-z]+\s*,?\s*\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/);
             if (date) s.validity = date[0];
-            if (/expired/i.test(item.text) && !s.status) s.status = 'Expired';
-            else if (/provisional/i.test(item.text) && !s.status) s.status = 'Provisional';
-            else if (/pending/i.test(item.text) && !s.status) s.status = 'CEO Approval Pending';
+            if (/expired/i.test(item.text) && !s.status) s.status = 'expired_elicense';
+            else if (/provisional/i.test(item.text) && !s.status) s.status = 'pending_verification';
+            else if (/pending/i.test(item.text) && !s.status) s.status = 'approval_pending';
+            dirty.add(Math.floor(idx / CHUNK_SIZE));
             updated += 1;
           }
-          await saveState();
-          sendResponse({ ok: true, updated, total: state.schools.length });
+          if (dirty.size) {
+            const writes = {};
+            for (const idx of dirty) writes[chunkKey(idx)] = rowsCache.slice(idx * CHUNK_SIZE, (idx + 1) * CHUNK_SIZE);
+            await chrome.storage.local.set(writes);
+          }
+          sendResponse({ ok: true, updated, total: rowsCache.length });
           break;
         }
         case 'GET_STATE': {
-          sendResponse({ ok: true, schools: state.schools, requests: state.requests,
-            listRequest: state.listRequest, config: state.config, job });
+          sendResponse({ ok: true, rowCount: rowsCache.length, requests: metaCache.requests,
+            listRequest: metaCache.listRequest, config: metaCache.config, job });
           break;
         }
         case 'SAVE_CONFIG': {
-          state.config = { ...state.config, ...(msg.payload || {}) };
-          await saveState();
-          sendResponse({ ok: true, config: state.config });
-          break;
-        }
-        case 'SET_LIST_REQUEST': {
-          const r = msg.payload;
-          if (r && r.url) state.listRequest = { url: r.url, method: r.method || 'GET', body: r.body || '' };
-          await saveState();
-          sendResponse({ ok: true, listRequest: state.listRequest });
+          metaCache.config = { ...metaCache.config, ...(msg.payload || {}) };
+          await saveMeta();
+          sendResponse({ ok: true, config: metaCache.config });
           break;
         }
         case 'CLEAR_DATA': {
-          const keepConfig = state.config;
-          stateCache = defaultState();
-          stateCache.config = keepConfig;
+          const keepConfig = metaCache.config;
+          const oldChunks = Array.from({ length: metaCache.chunkCount || 0 }, (_, i) => chunkKey(i));
+          await chrome.storage.local.remove(oldChunks);
+          metaCache = defaultMeta();
+          metaCache.config = keepConfig;
+          rowsCache = [];
+          rowIndex = new Map();
           Object.assign(job, defaultJob());
-          await saveState(); await saveJob();
+          await saveMeta(); await saveJob();
           await closeOffscreen();
           sendResponse({ ok: true });
           break;
         }
         case 'JOB_GET':
         case 'GET_JOB': {
-          sendResponse({ ok: true, job, capturedTotal: state.schools.length, config: state.config });
+          sendResponse({ ok: true, job, capturedTotal: rowsCache.length, config: metaCache.config });
           break;
         }
         case 'START_JOB': {
-          const j = await startJob(msg.request);
+          const j = await startJob();
           sendResponse({ ok: true, job: j });
           break;
         }
@@ -317,6 +404,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: true, job });
           break;
         }
+        case 'EXPORT_EXCEL': {
+          const res = await exportExcel();
+          sendResponse({ ok: true, ...res });
+          break;
+        }
         case 'UI_NEXT': {
           const tab = await tabForDomain();
           if (!tab) throw new Error('Open a PEPRIS tab first.');
@@ -333,11 +425,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const tab = await tabForDomain();
           if (!tab) throw new Error('Open a PEPRIS tab first.');
           sendResponse(await sendToTab(tab.id, { type: 'PROBE_TOOLTIPS', start: msg.start, count: msg.count }));
-          break;
-        }
-        case 'DOWNLOAD_FILE': {
-          await chrome.downloads.download({ url: msg.mime, filename: msg.filename, saveAs: false, conflictAction: 'uniquify' });
-          sendResponse({ ok: true });
           break;
         }
         case 'PING': {
@@ -366,7 +453,6 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     await wakeCollector();
   }
 });
-
 chrome.runtime.onStartup.addListener(async () => {
   const job = await loadJob();
   if (job.status === 'running') await wakeCollector();

@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <title>PEPRIS Exporter</title>
   <link rel="stylesheet" href="popup.css">
-  <script src="lib/xlsx.full.min.js"></script>
   <script src="shared.js"></script>
 </head>
 <body>
@@ -17,7 +16,7 @@
 
   <div class="actions">
     <button id="btn-refresh" title="Re-read the visible table">Refresh data</button>
-    <button id="btn-collect" class="primary" title="Collect every page in the background (survives tab switching)">Start collection</button>
+    <button id="btn-collect" class="primary" title="Fetch all pages for the currently selected filter in the background">Fetch all (current filter)</button>
     <button id="btn-pause" class="danger" hidden>Pause</button>
     <button id="btn-tooltips" class="primary" title="Read validity / expiry shown on hovering status buttons">Read tooltips</button>
     <button id="btn-excel" class="primary" title="Export captured rows as .xlsx">Export Excel</button>
@@ -33,7 +32,7 @@
   <details>
     <summary>Settings</summary>
     <label>Delay between requests (ms)
-      <input id="cfg-delay" type="number" min="200" step="100" value="400">
+      <input id="cfg-delay" type="number" min="100" step="50" value="100">
     </label>
     <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:8px">
       <input id="cfg-keep" type="checkbox" style="width:auto"> Keep rows from previous runs (unchecked = fresh data per start)

@@ -143,7 +143,7 @@
     .slice(0, 120);
 
   const DEFAULT_CONFIG = {
-    delayMs: 500
+    delayMs: 100
   };
 
   self.PeprisShared = { normalizeRow, isSchoolObject, extractRows, sanitizeFilename, DEFAULT_CONFIG };

@@ -202,12 +202,40 @@
     return { ok: changed, changed };
   };
 
+  const getFilters = () => {
+    const out = { district: '', tehsil: '', school_name: '', status: [] };
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const el of document.querySelectorAll('select, input[type="text"], input[type="hidden"]')) {
+      const id = norm(el.id);
+      const name = norm(el.name);
+      const val = el.value || '';
+      if (!val) continue;
+      if (id.includes('district') || name.includes('district')) out.district = val;
+      else if (id.includes('tehsil') || name.includes('tehsil')) out.tehsil = val;
+      else if ((id.includes('school') || name.includes('school')) && (id.includes('name') || name.includes('school'))) out.school_name = val;
+    }
+    const statusSet = new Set();
+    for (const el of document.querySelectorAll('input[type="checkbox"]')) {
+      if (!el.checked) continue;
+      const v = el.value || '';
+      const text = (el.closest('label') || el.parentElement || {}).innerText || '';
+      if (/elicense|verification|approval|dra|pending|expired|registered|provisional/i.test(v + ' ' + text)) statusSet.add(v);
+    }
+    for (const el of document.querySelectorAll('[data-status].active, [data-status][aria-pressed="true"], [data-status].selected')) {
+      if (el.getAttribute('data-status')) statusSet.add(el.getAttribute('data-status'));
+    }
+    out.status = Array.from(statusSet);
+    return out;
+  };
+
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg || !msg.type) return false;
     (async () => {
       try {
         if (msg.type === 'DOM_SNAPSHOT_REQUEST') {
           sendResponse({ ok: true, snapshots: scrapeDom() });
+        } else if (msg.type === 'GET_FILTERS') {
+          sendResponse({ ok: true, filters: getFilters() });
         } else if (msg.type === 'PROBE_TOOLTIPS') {
           const result = await probeTooltips(Number(msg.start) || 0, Number(msg.count) || 50);
           sendResponse({ ok: true, result });

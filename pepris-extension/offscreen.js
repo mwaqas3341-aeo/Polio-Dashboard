@@ -115,7 +115,7 @@
         stagnant += 1;
         if (stagnant >= 2) return { done: false, stopped: false, reason: 'no further pages', clicks };
       }
-      await sleep(Math.max(150, delayMs));
+      await sleep(Math.max(100, delayMs));
     }
     return { done: false, stopped: false, reason: 'UI click limit', clicks };
   };
@@ -127,8 +127,8 @@
       let state = await send({ type: 'JOB_GET' });
       let job = state.job;
       if (!job || job.status !== 'running' || !job.request) return;
-      const delay = Math.max(200, Number(state.config.delayMs) || 400);
-      const perPage = Math.min(100, Math.max(10, Number(job.perPage) || 100));
+      const delay = Math.max(100, Number(state.config.delayMs) || 100);
+      let perPage = Math.min(100, Math.max(10, Number(job.perPage) || 100));
       const baseRequest = job.request;
       const detected = detectPaging(baseRequest);
 
@@ -141,7 +141,7 @@
           await send({ type: 'JOB_FINISH', payload: { status: 'done', reason: 'reached reported total' } });
           break;
         }
-        if (job.pagesDone >= 3000) {
+        if (job.pagesDone >= 20000) {
           await send({ type: 'JOB_FINISH', payload: { status: 'done', reason: 'page limit reached' } });
           break;
         }
@@ -191,10 +191,18 @@
           strategy = 'start';
           cursorStart = perPage;
           reason = 'switched to start/length';
+        } else if (consecutiveEmpty >= 2 && perPage > 10 && strategy === 'start') {
+          // Some servers cap offset/limit at high offsets — retry with a smaller page size
+          perPage = perPage >= 100 ? 50 : (perPage >= 50 ? 25 : 10);
+          cursorStart = job.cursorStart;
+          consecutiveEmpty = 0;
+          reason = `reduced page size to ${perPage}`;
         } else if (consecutiveEmpty >= 2) {
           useUi = true;
           reason = 'API replay stalled; using table Next';
         }
+
+        if (!useUi && rows.length && rows.length < perPage) perPage = rows.length;
 
         const traceEntry = {
           p: (job.pagesDone || 0) + 1, style: strategy,
@@ -205,7 +213,7 @@
         await send({
           type: 'JOB_CHECKPOINT',
           payload: {
-            strategy, cursorStart, cursorPage, expectedTotal: newExpected,
+            strategy, cursorStart, cursorPage, perPage, expectedTotal: newExpected,
             pagesDone: (job.pagesDone || 0) + 1, consecutiveEmpty, failCount, reason,
             trace: [...(job.trace || []).slice(-59), traceEntry], updatedAt: Date.now()
           }
@@ -228,7 +236,7 @@
           break;
         }
         await send({ type: 'PING' });
-        await sleep(delay);
+        await sleep(Math.max(100, delay));
       }
     } catch (e) {
       try { await send({ type: 'JOB_FINISH', payload: { status: 'error', reason: String(e && e.message || e) } }); } catch (_) { /* ignore */ }

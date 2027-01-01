@@ -1,49 +1,45 @@
 # PEPRIS Parents Corner Exporter (Chrome / Edge MV3)
 
-A local browser extension for `https://pepris.pesrp.edu.pk/parent_corner` that:
+A local browser extension for `https://pepris.pesrp.edu.pk/parent_corner` that fetches **all pages for the currently selected filter** — from a single district (~1,100 rows) to all of Punjab (70,000+ rows) — and exports them to Excel.
 
-- captures private-school rows from the Parents Corner table,
-- **collects every page in the background** via an offscreen document (100 rows per page, checkpointed after each page so it survives tab switching, minimization, popup closing and browser restarts),
-- preserves the active **district / tehsil filter** from the site's own request,
-- reads the **hover tooltips** on the e-license / expired / pending buttons for validity / expiry details,
-- exports everything to `.xlsx` (SheetJS, bundled in `lib/`).
-
-**Certificate PDF download is intentionally omitted** — e-license certificates no longer open from Parents Corner, and no EMIS code is shown there. The number in the **Registration Number** column is the PEPRIS registration number (e.g. `382323523`), not an EMIS code.
+- **One-click full fetch**: **Fetch all (current filter)** reads the live district / tehsil / school-name / status selections from the page, builds a fresh `POST /get_parent_corner_schools_listing` request at 100 rows/page, and fetches every page automatically. No need to choose "Show entries" or pin endpoints.
+- **Background durable collector**: runs in an offscreen document with checkpoint/resume after every page, so switching tabs, minimizing Chrome, closing the popup, or browser restarts do not stop it. A 1-minute watchdog auto-resumes if suspended.
+- **Scales to 70,000+ rows**: rows are stored in 500-row chunks with an in-memory key index (`unlimitedStorage` permission), and Excel is generated in the service worker so the popup never handles the full dataset.
+- **Status & validity**: parses the Action column HTML for status / hover tooltip text; **Read tooltips** can additionally probe buttons in the open tab.
+- **Certificate PDF download is intentionally omitted** — e-license certificates no longer open from Parents Corner and no EMIS code is shown there. The number in the **Registration Number** column is the PEPRIS registration number.
 
 No data leaves your browser; the extension uses your existing PEPRIS session and stores captured rows only in `chrome.storage.local`.
 
 ## Install (unpacked)
 
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Enable **Developer mode**.
-3. Click **Load unpacked** and select this `pepris-extension` folder.
-4. Open <https://pepris.pesrp.edu.pk/parent_corner>, set **Show entries = 100**, and apply your district filter.
+1. Open `chrome://extensions` (or `edge://extensions`) → **Developer mode**.
+2. **Load unpacked** → select this `pepris-extension` folder.
+3. Open <https://pepris.pesrp.edu.pk/parent_corner> and let the table load once.
 
 ## Use
 
-1. **Start collection** — captures the most recent filtered list request (`/get_parent_corner_schools_listing`, including `post_params` with district/tehsil/status) and runs the pagination loop in an offscreen document at 100 rows/page (`start/length`, with automatic `page=N` and table-Next fallbacks). By default it clears previously captured rows so the Excel reflects the active filter only (tick **Keep rows from previous runs** in Settings to accumulate). The cursor and fetched-row count are checkpointed in `chrome.storage.local` after every page; a 1-minute alarm auto-resumes if the browser suspends the job. Rows are deduplicated by a composite key (school + registration + district + tehsil + address) so duplicate or blank registration numbers never drop a school.
-2. You can **switch tabs, minimize Chrome, or close the popup** — collection keeps running. **Pause** stops it cleanly; **Resume** continues from the saved cursor without duplicating rows.
-3. **Read tooltips** — probes the status / e-license buttons in the open tab to collect the validity / expiry text shown on hover and merges it into the rows (requires the PEPRIS tab to be open).
-4. **Export Excel** — writes `PEPRIS_Parents_Corner_YYYY-MM-DD.xlsx` to Downloads with columns: School name, Level, Gender, Registration No, eLicense Valid Till, Validity / Expiry (tooltip), Tooltip text, Status, District, Tehsil, Address, Source.
-5. **Copy diagnostics** — copies job status, page-by-page trace, stop reason and the captured request to the clipboard for troubleshooting.
+1. Set whatever filter you want on the page (district, tehsil, school name, status buttons) — or leave all filters blank for all of Punjab.
+2. Click **Fetch all (current filter)**. Progress shows `fetched / expected` rows and pages, plus the detected filter label. You can **Pause** and **Resume** anytime; closing the popup or switching/minimizing tabs is safe.
+3. Click **Export Excel** → `PEPRIS_Parents_Corner_YYYY-MM-DD.xlsx` in Downloads (columns: School name, Level, Gender, Registration No, eLicense Valid Till, Validity / Expiry, Tooltip text, Status, District, Tehsil, Address, Source).
+4. Optional: **Read tooltips** captures hover expiry text from the currently visible page buttons.
+5. **Copy diagnostics** copies job state, page trace and stop reason to the clipboard.
 
-**Detected requests** lists the endpoints the page called; **Use as list** pins a specific list endpoint. Delay between requests is configurable in Settings (default 400 ms).
+**Settings**: request delay (default 100 ms; raise it if the portal feels slow) and **Keep rows from previous runs** (unchecked by default so each fetch starts with a clean dataset for the active filter). If the server silently caps the page size, the collector detects the shortfall and keeps paging with the smaller size until it reaches `recordsFiltered`.
 
-## How background persistence works
+## How it works
 
-- `hook.js` (MAIN world) observes `fetch`/XHR without modifying them.
-- `content.js` relays network events, captures visible rows on every table redraw, probes tooltips, and can click the table's Next button as a last-resort fallback.
-- `offscreen.js` runs the durable 100-row/page collector in an extension offscreen document — independent of tab visibility.
-- `background.js` owns `chrome.storage.local` state, deduplicates rows by registration code, manages the offscreen document and a watchdog alarm.
-- `popup.js` is only a control panel; closing it does not stop collection.
+- `hook.js` (MAIN world) passively observes `fetch`/XHR to learn the exact DataTables request.
+- `content.js` reads active filter controls, captures visible rows on every redraw, probes tooltips, and can click the table's Next button as a last-resort fallback.
+- `background.js` builds the filter-aware request, stores rows in 500-row chunks, deduplicates by composite key (school + registration + district + tehsil + address), manages the offscreen document and watchdog alarm, and generates Excel.
+- `offscreen.js` runs the durable 100-row/page collector with adaptive paging (`start/length` ↔ `page=N`, reduced page sizes, UI fallback) and checkpointing.
 
 ## Files
 
-- `manifest.json` — MV3 manifest (`offscreen`, `alarms`, `downloads`, `storage`, `webRequest`)
-- `hook.js`, `content.js`, `offscreen.js`, `offscreen.html`, `background.js`, `shared.js`
-- `popup.html` / `popup.css` / `popup.js`
+- `manifest.json` — MV3 manifest (`offscreen`, `alarms`, `unlimitedStorage`, `downloads`, `storage`, `webRequest`)
+- `hook.js`, `content.js`, `offscreen.html`, `offscreen.js`, `background.js`, `shared.js`
+- `popup.html`, `popup.css`, `popup.js`
 - `lib/xlsx.full.min.js` — SheetJS 0.18.5 (Apache-2.0, see `lib/XLSX-LICENSE`)
 
 ## Privacy & authorization
 
-School records from PEPRIS may include owner or contact details. Only collect data your account is authorized to view, keep the exported file secure, and use a conservative delay so the portal isn't overloaded.
+School records from PEPRIS may include owner or contact details. Only collect data your account is authorized to view, keep exported files secure, and use a conservative delay so the portal isn't overloaded.
