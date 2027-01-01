@@ -63,7 +63,7 @@ pages/
   campaigns.html               Campaign list, create/edit, dates and days, status, copy-forward, closed rosters
   area-summary.html            Area-level grand totals + missed children + field performance
   formulas.html                Calculation formulas (vaccine doses, Vitamin A capsules) per union council
-  plan-setup.html              Plan questionnaire — the gate that unlocks the registers
+  plan-setup.html              Plan questionnaire — one team at a time; the gate that unlocks the registers
   schools.html                 School register + campaign team/day assignment (table-first, drawer forms)
   mmp.html                     MMP / CNIC contact register + campaign assignment
   households.html              Door-to-door household census
@@ -297,7 +297,7 @@ This is a static site — enable GitHub Pages on this repo (Settings → Pages
 - Look and feel follows the AEO Schools Portal (A-I-DB): dark top bar, three module groups (Campaign / Staff / Plan Management), module cards.
 
 ## Plan questionnaire, single PDF menu, auto desk review (migration 0031 — applied)
-- `pages/plan-setup.html` — questions answered first: the Vitamin A capsule question (Blue / Red quantities asked only when Yes) and, per team, MMP / schools / missed children / refusals (details asked only when Yes), then the micro-plan status. Plan Management links stay locked until everything is answered (soft lock in the menus; it is not a server rule).
+- `pages/plan-setup.html` — one team at a time (Back/Next, a dot per team, first unanswered team opened): the Vitamin A capsule question (Blue / Red quantities asked only when Yes) and, per team, missed children (fetched automatically), MMP and school (details asked only when Yes), then Check and confirm. A *Show all teams at once* button gives the full list. Plan Management links stay locked until everything is answered (soft lock in the menus; it is not a server rule).
 - `pages/pdf-downloads.html` — the only PDF menu: plan package (all AICs, each AIC, one AIC, each team separate, one click per AIC), CNIC lists, staff PDF, DDM cards, payment lists, 2A forms for all teams.
 - Desk review is filled automatically from real plan data (plans, maps, questionnaire, forms); indicators that cannot be verified from data stay blank and are not counted. Scores are calculated, never forced.
 

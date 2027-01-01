@@ -15,3 +15,15 @@
 .review { border:2px solid var(--brand); border-radius:var(--r2); padding:10px 12px; margin-top:10px; } .review table { width:100%; border-collapse:collapse; font-size:.9rem; } .review td, .review th { padding:4px 6px; border-bottom:1px solid var(--b0); text-align:left; }
 .scrollx { overflow-x:auto; } details.mc summary { cursor:pointer; color:var(--brand); font-weight:700; }
 @media (max-width:640px) { .cvrow input[type=number] { width:90px; } .sub { margin-left:0; } }
+
+/* ---- guided, one-team-at-a-time questionnaire (2026-12-31) ---- */
+.wsteps { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
+.wdot { min-width:30px; height:30px; border-radius:999px; border:1.5px solid var(--b0); background:#fff; color:var(--t2); font-weight:800; font-size:.8rem; cursor:pointer; }
+.wdot.is-done { border-color:var(--ok); color:var(--ok); }
+.wdot.is-cur { background:var(--brand); border-color:var(--brand); color:#fff; }
+.wnav { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; }
+.tchead { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+.rline { display:flex; gap:10px; align-items:baseline; padding:5px 0; border-bottom:1px solid var(--b0); font-size:.9rem; }
+.rline > span:first-child { flex:1; color:var(--t2); } .rline b { font-weight:800; }
+.review .warnt { font-weight:700; }
+@media (max-width:640px) { .wnav { flex-wrap:wrap; } }

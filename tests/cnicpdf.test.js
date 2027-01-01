@@ -90,3 +90,28 @@ test("a missing picture prints the recorded placeholder, not an error", () => {
   assert.equal(stats.withBoth, 0);
   assert.match(doc.log.join(" | "), /picture not available/);
 });
+
+test("the tail pages are balanced instead of one full page and one nearly empty page", () => {
+  // AIC 1's live roster: two teams of two, then four single-member teams and an empty team
+  const counts = [2, 2, 1, 1, 0, 1, 1];
+  let n = 0;
+  const teams = counts.map((c, i) => ({ heading: `Team ${i + 1} — Fixed`, note: c ? null : "No member assigned yet",
+    people: Array.from({ length: c }, () => person(`P${++n}`)) }));
+  const { stats, layout } = build([{ heading: "AIC 1 — Name", teams }]);
+  const pages = [...new Set(stats.blocks.map(b => b.page))];
+  assert.equal(pages.length, stats.pages);
+  // last page must not be the only lightly loaded one: the two tail pages should be close
+  const fill = pages.map(p => {
+    const bs = stats.blocks.filter(b => b.page === p);
+    return bs.length ? Math.max(...bs.map(b => b.bottom)) : layout.headBottom;
+  });
+  const tail = fill.slice(-2);
+  assert.ok(Math.abs(tail[0] - tail[1]) <= layout.blockH + 12,
+    `tail pages should be balanced, got fills ${tail.map(f => f.toFixed(1)).join(" and ")} mm`);
+  assert.ok(stats.blocks.every(b => b.bottom <= layout.bottom + 0.001), "nothing runs past the printable area");
+  // every team stays whole
+  for (const t of teams) {
+    const pg = new Set(t.people.map(p => stats.blocks.find(b => b.name === p.name).page));
+    assert.equal(pg.size <= 1, true, `${t.heading} split across pages`);
+  }
+});
