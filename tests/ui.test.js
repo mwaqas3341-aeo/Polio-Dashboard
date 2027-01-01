@@ -483,3 +483,44 @@ test("a campaign in Planning can be started from its own row or the hub", () => 
   assert.ok(page.indexOf("async function openCampaign") < page.indexOf("async function startCampaign"),
     "startCampaign() must be declared after openCampaign() so the endCampaign() slice stays intact");
 });
+
+test("the dashboard shows roster health, counting real gaps instead of hiding them", () => {
+  // 45 of 66 active team members have no CNIC picture and 5 AICs have no area map (live DB,
+  // 2026-12-31). Nothing showed that. Read-only, scope-filtered through user_scope_uc_ids() so
+  // no new SQL function or RLS change is needed.
+  const page = read("dashboard.html");
+  assert.ok(/async function loadRosterHealth\(/.test(page), "dashboard.html must define loadRosterHealth()");
+  assert.ok(/id="healthCards"/.test(page) && /id="healthSection" hidden/.test(page),
+    "the health section must exist and start hidden, so a failed read cannot show an empty card");
+  assert.ok(/rpc\("user_scope_uc_ids"\)/.test(page),
+    "it must scope the staff read through user_scope_uc_ids() — crud.js is not loaded on this page");
+  assert.ok(/cnic_pic_front_path/.test(page) && /cnic_pic_back_path/.test(page),
+    "a person is only complete with BOTH pictures");
+  assert.ok(/cnic_expiry/.test(page) && /cnic_lifetime/.test(page), "a lifetime CNIC must not be counted as expiring");
+  assert.ok(/area_map_path/.test(page), "AICs without an area map must be counted");
+  assert.ok(/a health card must never break the dashboard/.test(page), "the section must be hidden on any error");
+  assert.ok(/loadRosterHealth\(\)/.test(page.slice(page.indexOf("Promise.all([loadTodo()"))),
+    "it must be loaded with the other dashboard cards");
+});
+
+test("Accounts can list the people whose CNIC picture is missing", () => {
+  const page = read("pages/accounts.html");
+  assert.ok(/id="picSel"/.test(page), "Accounts needs a CNIC-pictures filter");
+  assert.ok(/<option value="missing">Missing a picture<\/option>/.test(page), "it must offer a missing-a-picture option");
+  assert.ok(/cnic_pic_front_path/.test(page) && /cnic_pic_back_path/.test(page),
+    "the filter must read the actual picture columns");
+  assert.ok(/picMissing: !s\.cnic_pic_front_path \|\| !s\.cnic_pic_back_path/.test(page),
+    "either picture missing counts as incomplete");
+  assert.ok(/pics === "missing" \? p\.picMissing : !p\.picMissing/.test(page), "the filter must be applied in draw()");
+  assert.ok(/Pic missing/.test(page), "the row itself must show the gap, not only the filter");
+  assert.ok(/\["kindSel", "stSel", "picSel"\]/.test(page), "changing the picture filter must redraw the table");
+});
+
+test("team-targets carries the breadcrumb the other deep pages have", () => {
+  const page = read("pages/team-targets.html");
+  assert.ok(/<div class="ds-contextline" id="crumb"><\/div>/.test(page), "team-targets must have the breadcrumb mount");
+  assert.ok(/PDC\.crumb\(\[/.test(page), "it must fill the breadcrumb through context.js, like reporting.html");
+  assert.ok(/href: "campaigns\.html"/.test(page), "the campaign crumb must link back to Campaigns");
+  assert.ok(/async function paintCrumb\(/.test(page) && /await paintCrumb\(campaignId\)/.test(page),
+    "it must be repainted for the selected campaign");
+});
