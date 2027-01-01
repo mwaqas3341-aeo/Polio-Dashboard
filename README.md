@@ -101,7 +101,7 @@ assets/
   js/forms.js                  Shared planning loaders and the official sheet builders
   js/pdfx.js                   PDF helpers (html2pdf, jsPDF)
   js/export.js                 Shared Excel export (SheetJS)
-  js/cnicpdf.js                CNIC PDF layout (A4, cards at 85.6x54 mm proportion)
+  js/cnicpdf.js                CNIC PDF layout (A4, cards at 85.6x54 mm; two teams of two fit one page)
 supabase/migrations/           Schema, applied in order (0001 … 0046)
 tests/                         node --test (glob unquoted — Node 20 cannot expand a quoted --test glob)
 ```
