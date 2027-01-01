@@ -5,7 +5,7 @@
 <title>Team targets — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20261232a">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261232b">
 </head>
 <body>
   <div class="app-shell ds-shell">
@@ -15,6 +15,7 @@
 
       <div class="ds-pagehead">
         <div class="ds-titles">
+          <div class="ds-contextline" id="crumb"></div>
           <h1>Team targets</h1>
           <p class="ds-sub">Set the target for one team and day; the total is summed live.</p>
         </div>
@@ -91,15 +92,15 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-  <script src="../assets/js/config.js?v=20261232a"></script>
-  <script src="../assets/js/supabaseClient.js?v=20261232a"></script>
-  <script src="../assets/js/nav.js?v=20261232a"></script>
-  <script src="../assets/js/ui.js?v=20261232a"></script>
-  <script src="../assets/js/kit.js?v=20261232a"></script>
-  <script src="../assets/js/context.js?v=20261232a"></script>
-  <script src="../assets/js/validators.js?v=20261232a"></script>
-  <script src="../assets/js/crud.js?v=20261232a"></script>
-  <script src="../assets/js/export.js?v=20261232a"></script>
+  <script src="../assets/js/config.js?v=20261232b"></script>
+  <script src="../assets/js/supabaseClient.js?v=20261232b"></script>
+  <script src="../assets/js/nav.js?v=20261232b"></script>
+  <script src="../assets/js/ui.js?v=20261232b"></script>
+  <script src="../assets/js/kit.js?v=20261232b"></script>
+  <script src="../assets/js/context.js?v=20261232b"></script>
+  <script src="../assets/js/validators.js?v=20261232b"></script>
+  <script src="../assets/js/crud.js?v=20261232b"></script>
+  <script src="../assets/js/export.js?v=20261232b"></script>
   <script>
     let DOSE = 1.11;          // doses per child from the Calculation formulas page (1.11 until it is changed there)
     const COLSPAN = 10;
@@ -201,7 +202,18 @@
       await loadTable(st.campaignId);
     });
 
+    /* Breadcrumb (ISSUES-PLAN.md § 4.14 — the one page that had none): Campaign › Team targets. */
+    async function paintCrumb(campaignId) {
+      const el = document.getElementById("crumb"); if (!el) return;
+      let name = "Campaign";
+      if (campaignId && PDC && PDC.campaigns) {
+        try { const rows = await PDC.campaigns(); const c = (rows || []).find(r => r.id === campaignId); if (c) name = c.name; } catch (e) { /* keep the generic label */ }
+      }
+      el.innerHTML = PDC.crumb([{ label: name, href: "campaigns.html" }, { label: "Team targets" }]);
+    }
+
     async function loadTable(campaignId) {
+      await paintCrumb(campaignId);
       const tbody = document.querySelector("#table tbody");
       if (!campaignId) {
         tbody.innerHTML = `<tr><td colspan="${COLSPAN}" class="empty-state">Select a campaign above.</td></tr>`;

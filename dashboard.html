@@ -6,7 +6,7 @@
 <title>Today — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="assets/css/app.css?v=20261232a">
+<link rel="stylesheet" href="assets/css/app.css?v=20261232b">
 </head>
 <body>
   <div class="app-shell ds-shell">
@@ -29,6 +29,9 @@
         <div class="ds-section">What needs doing <span class="ds-section-sub" id="todoSub"></span></div>
         <div class="ds-stats" id="todoCards"></div>
 
+        <div class="ds-section" id="healthSection" hidden>Roster health <span class="ds-section-sub" id="healthSub"></span></div>
+        <div class="ds-stats" id="healthCards"></div>
+
         <div class="ds-section">Campaigns</div>
         <section class="ds-card ds-card--flush">
           <div class="ds-table-wrap ds-table-wrap--flush" id="campaignsWrap"></div>
@@ -38,14 +41,14 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-  <script src="assets/js/config.js?v=20261232a"></script>
-  <script src="assets/js/supabaseClient.js?v=20261232a"></script>
-  <script src="assets/js/password.js?v=20261232a"></script>
-  <script src="assets/js/nav.js?v=20261232a"></script>
-  <script src="assets/js/ui.js?v=20261232a"></script>
-  <script src="assets/js/kit.js?v=20261232a"></script>
-  <script src="assets/js/context.js?v=20261232a"></script>
-  <script src="assets/js/validators.js?v=20261232a"></script>
+  <script src="assets/js/config.js?v=20261232b"></script>
+  <script src="assets/js/supabaseClient.js?v=20261232b"></script>
+  <script src="assets/js/password.js?v=20261232b"></script>
+  <script src="assets/js/nav.js?v=20261232b"></script>
+  <script src="assets/js/ui.js?v=20261232b"></script>
+  <script src="assets/js/kit.js?v=20261232b"></script>
+  <script src="assets/js/context.js?v=20261232b"></script>
+  <script src="assets/js/validators.js?v=20261232b"></script>
   <script>
     const E = UI.esc;
     let ME = null, CAMP = null;
@@ -80,7 +83,7 @@
         await loadTodo();
         await loadCampaigns();
       });
-      await Promise.all([loadTodo(), loadCampaigns()]);
+      await Promise.all([loadTodo(), loadCampaigns(), loadRosterHealth()]);
     })();
 
     function paintSub() {
@@ -189,6 +192,70 @@
       btn.onclick = () => { location.href = href; };
       const sub = document.getElementById("subTitle");
       if (sub && sub.dataset.base) sub.textContent = sub.dataset.base + (why ? ` · ${why}` : "");
+    }
+
+    /* Roster health (UPGRADE-PLAN.md § 4.4 — 45 of 66 active team members had no CNIC picture
+       and the gap was invisible). Read-only, and every query is filtered by a column the
+       database already lets this user select: staff by user_scope_uc_ids() (the staff select
+       policy), the in-team set by the leaders returned from that same staff query. So no new
+       SQL function and no RLS change is needed to show it. */
+    async function loadRosterHealth() {
+      const host = document.getElementById("healthCards");
+      const section = document.getElementById("healthSection");
+      if (!host || !section) return;
+      try {
+        /* crud.js is not loaded on this page, so ask the RPC directly instead of relying on
+           myScopeUcIds(). A failed lookup leaves scope null and the database decides. */
+        let scope = null;
+        try {
+          const rpc = await supabaseClient.rpc("user_scope_uc_ids");
+          if (!rpc.error && Array.isArray(rpc.data)) scope = rpc.data.map(r => (typeof r === "string" ? r : r.user_scope_uc_ids));
+        } catch (e) { scope = null; }
+        let q = supabaseClient.from("staff")
+          .select("id, full_name, designation, status, uc_id, aic_staff_id, cnic_expiry, cnic_lifetime, cnic_pic_front_path, cnic_pic_back_path, area_map_path")
+          .eq("status", "active");
+        if (scope && scope.length) q = q.in("uc_id", scope);
+        const { data: staff, error } = await q;
+        if (error || !staff) { section.hidden = true; return; }
+        if (ME.role === "aic" && ME.staff_id) {
+          /* an AIC sees their own staff row and their direct reports, nothing else */
+          const mine = staff.filter(s => s.id === ME.staff_id || s.aic_staff_id === ME.staff_id);
+          if (mine.length) staff.splice(0, staff.length, ...mine);
+        }
+        const leaders = staff.filter(s => s.designation === "team_member");
+        const leaderIds = new Set(leaders.map(s => s.id));
+        const noPic = staff.filter(s => !s.cnic_pic_front_path || !s.cnic_pic_back_path);
+        const soon = new Date(); soon.setDate(soon.getDate() + 60);
+        const expired = staff.filter(s => !s.cnic_lifetime && s.cnic_expiry && new Date(s.cnic_expiry) < new Date());
+        const expiring = staff.filter(s => !s.cnic_lifetime && s.cnic_expiry && new Date(s.cnic_expiry) >= new Date() && new Date(s.cnic_expiry) <= soon);
+        const noMap = staff.filter(s => s.designation === "aic" && !s.area_map_path);
+
+        const cards = [];
+        cards.push(K.stat({
+          label: "No CNIC picture", value: noPic.length,
+          note: noPic.length ? `${noPic.length} person(s) print with a “picture not uploaded” box` : "Every person has both pictures",
+          tone: noPic.length ? "warn" : "ok", href: PDC.href("pages/staff.html"),
+        }));
+        if (expired.length || expiring.length)
+          cards.push(K.stat({
+            label: "CNIC expiry", value: expired.length ? expired.length : expiring.length,
+            note: expired.length ? `${expired.length} expired · ${expiring.length} expiring within 60 days` : "Expiring within 60 days",
+            tone: expired.length ? "bad" : "warn", href: PDC.href("pages/staff.html"),
+          }));
+        if (noMap.length)
+          cards.push(K.stat({ label: "AIC without area map", value: noMap.length, note: "Area maps are needed for the micro plan", tone: "warn", href: PDC.href("pages/maps.html") }));
+        cards.push(K.stat({ label: "Active people", value: staff.length, note: `${leaderIds.size} team member(s) · ${staff.length - leaderIds.size} other`, href: PDC.href("pages/staff.html") }));
+
+        host.innerHTML = "";
+        cards.forEach(c => host.appendChild(c));
+        section.hidden = false;
+        document.getElementById("healthSub").textContent = noPic.length
+          ? `${noPic.length} of ${staff.length} still to complete — open Staff to upload`
+          : "Everything on file";
+      } catch (err) {
+        section.hidden = true;   /* a health card must never break the dashboard */
+        console.error("Roster health", err);
+      }
     }
 
     async function loadCampaigns() {

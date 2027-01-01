@@ -254,10 +254,25 @@ the live database returns. Repo and live agree. 0046's own comment admits the sa
 
 ### 4.4 Data hygiene the live data actually shows
 - **45 team members have no CNIC picture, 1 driver has none** (all 45 are active on a
-  team). The rule that would have stopped this applies only to new joins. Add a
-  "roster health" query + card (already planned in ISSUES-PLAN §4) and one batch pass to
-  complete them. Decide whether a missing picture should block *reporting* for that team
-  next campaign — I would not block it, only flag it.
+  team). The rule that would have stopped this applies only to new joins.
+  **Roster-health card — DONE 2026-12-31 (client-side, no migration).** The dashboard now has
+  a *Roster health* section: no CNIC picture (count + how many print with the placeholder),
+  CNIC expired / expiring within 60 days (a lifetime CNIC is never counted), AICs without an
+  area map, and the active headcount. Re-measured against live: 45 of 66 active team members
+  have no picture, 5 AICs have no area map, 0 CNICs expired.
+  It needed no SQL function and no RLS change: `staff` is already readable within
+  `user_scope_uc_ids()` (the staff select policy), so the read is 2–3 scope-filtered queries.
+  **One honest limit:** it counts *people rows*, not *team membership* — the in-team set is a
+  `team_members` read, and the `staff` policy hides same-UC team members from a UCMO/AIC
+  (§ 4.3), so the card would silently undercount for non-admins. It counts people instead,
+  which is exact for an admin. `roster_health(campaign)` as a SQL function would fix both
+  that and the round trips — still worth doing (§ 4.5).
+  **Also done:** the Accounts page now has a *CNIC pictures* filter (Missing a picture /
+  Both pictures) and a "Pic missing" pill on the row, so the 45 can actually be found and
+  worked through instead of being counted on a card and nowhere else.
+- One batch pass to complete the pictures is still a data-entry job for the UCs.
+  Decide whether a missing picture should block *reporting* for that team next campaign — I
+  would not block it, only flag it.
 - **`campaign_roster_snapshots` / `staff_adjustment_history` had no audit trigger until
   0046**; once 0046 is applied they do. Note the roster snapshot table is the intended
   immutable record — add an explicit `revoke update, delete` on it if it is meant to be
@@ -302,7 +317,7 @@ than client code, both cheap — `roster_health()` would now also feed the roste
 | 7 | ~~Convert the 10 campaign stubs~~ — **fixed 2026-12-31** (1 line in `context.js`; they were not stubs) | front end | 1 day | ✅ |
 | 8 | ~~Offline outbox for Reporting~~ — **done 2026-12-31** (`assets/js/outbox.js`, 9 tests) | front end | 1 day | ✅ |
 | 9 | ~~Retire `style.css`, preconnect CDN, 44px targets~~ — **done 2026-12-31** | front end | half day | ✅ |
-| 10 | Roster-health card + CNIC-completion queue | both | 1 day | unlocks the 45 missing pictures |
+| 10 | ~~Roster-health card~~ **done 2026-12-31** (client-side, 2–3 scoped reads) + Accounts *CNIC pictures* filter; `roster_health()` SQL function still open | both | 1 day | ✅ |
 | 11 | SQL totals view + `roster_health()` | back end | half day | one source for numbers |
 | 12 | SQL/RLS test harness + weekly dump | back end/ops | 1 day | the safety net this audit showed is missing |
 
@@ -338,6 +353,8 @@ None of this was in the upgrade plan; it came from the user's reports.
   `campaign_closure_guard()` now returns immediately for `app_user_role() = 'admin'`; every
   other role still gets the original refusal. Verified on the live database, both directions,
   inside a rolled-back transaction (admin closes a pending campaign ✓, UCMO still refused ✓).
+- **team-targets breadcrumb** — the one deep page that had none now reads
+  `Campaign › Team targets` (through `PDC.crumb`, like reporting.html).
 - **Start campaign** — nothing in the UI could move a campaign out of `planning`, even though
   every page treats the first non-closed campaign as "the running campaign". A *Start* button
   in each Planning row and in the campaign hub sets `status = 'active'` after a confirmation
