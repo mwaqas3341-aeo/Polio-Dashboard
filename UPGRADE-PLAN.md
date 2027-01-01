@@ -288,6 +288,17 @@ the live database returns. Repo and live agree. 0046's own comment admits the sa
   invalid — 45 of 66 active team members, and the 5 AICs without an area map, are unchanged.
   Still open: whether a missing picture should block *reporting* for that team next campaign
   (I would not block it, only note it).
+- **CNIC PDF page packing** — the generated per-AIC CNIC PDF used to enlarge every card by
+  5% (89.88 x 56.68 mm), which left height for only **three** CNIC pairs per page, so a team
+  of two members could not sit with a second team: the 4th member was pushed onto the next
+  page and a team was split. The cards are now drawn at the official proportion
+  (85.60 x 53.98 mm) with a compact caption line (name + CNIC number over the front, cell
+  number over the back) and lighter team bars, which fits **two complete teams (4 members)
+  on one page** — verified with real jsPDF output: group bar 7.5 + 2 x (team bar 6.4 + 2 x
+  59.58 + 1.2) = 261.0 mm of the 264.0 mm usable height. A team heading and its members now
+  always travel together (`ensure()` reserves the whole team), and a page that breaks shows
+  the AIC name in the running header. `tests/cnicpdf.test.js` pins the fit and asserts no
+  member of a two-member team ever lands on a second page, for all 8 live AIC rosters.
 - **`campaign_roster_snapshots` / `staff_adjustment_history` had no audit trigger until
   0046**; once 0046 is applied they do. Note the roster snapshot table is the intended
   immutable record — add an explicit `revoke update, delete` on it if it is meant to be
