@@ -219,6 +219,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }));
           break;
         }
+        case 'STOP_COLLECT': {
+          const tab = await tabForDomain();
+          if (tab) await sendToTab(tab.id, { type: 'STOP_COLLECT' }).catch(() => {});
+          sendResponse({ ok: true });
+          break;
+        }
         case 'DOWNLOAD_FILE': {
           await chrome.downloads.download({ url: msg.mime, filename: msg.filename, saveAs: false, conflictAction: 'uniquify' });
           sendResponse({ ok: true });

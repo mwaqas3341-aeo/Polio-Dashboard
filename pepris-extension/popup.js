@@ -7,6 +7,7 @@
   let selectedListRequest = null;
   let listPinned = false;
   let stopped = false;
+  let lastDiagnostics = null;
 
   const send = (msg) => new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(msg, (res) => {
@@ -24,10 +25,10 @@
     $('log').appendChild(div);
     $('log').scrollTop = $('log').scrollHeight;
   };
-  const showProgress = (done, total, label) => {
+  const showProgress = (done, total, label, extra) => {
     $('progress').hidden = false;
     $('bar-fill').style.width = (total ? Math.round((done / total) * 100) : 0) + '%';
-    $('progress-text').textContent = `${label}: ${done} / ${total}`;
+    $('progress-text').textContent = `${label}: ${done} / ${total}${extra ? ' · ' + extra : ''}`;
   };
 
   const render = () => {
@@ -98,7 +99,22 @@
     status('Data cleared');
   };
 
-  $('btn-stop').onclick = () => { stopped = true; status('Stopping after current batch…'); };
+  $('btn-stop').onclick = () => {
+    stopped = true;
+    send({ type: 'STOP_COLLECT' }).catch(() => {});
+    status('Stopping…');
+  };
+
+  $('btn-diag').onclick = async () => {
+    const text = JSON.stringify(lastDiagnostics || { note: 'No collection run yet', schools: state.schools.length, requests: state.requests.slice(0, 10) }, null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      status('Diagnostics copied to clipboard');
+    } catch (_) {
+      log('Diagnostics: ' + text.slice(0, 2000));
+      status('Clipboard unavailable — see Activity log');
+    }
+  };
 
   $('btn-collect').onclick = async () => {
     const req = selectedListRequest || state.requests.find((r) => r.hasJson);
@@ -111,14 +127,20 @@
       status(`Collecting all pages from ${req.url.slice(0, 90)}…`);
       const res = await send({ type: 'COLLECT_ALL', request: { url: req.url, method: req.method, body: req.body } });
       const r = res.result || {};
+      lastDiagnostics = { request: req, result: r, capturedTotal: null };
       await reloadState();
-      const short = r.incomplete ? ' — partial data only; check Detected requests' : '';
-      status(`Captured ${state.schools.length} rows total (${r.rows} new, ${r.pages} pages, ${r.style} paging)${short}.`);
-      log(`Pagination: ${r.rows} new rows / ${r.pages} pages / total=${r.total} / style=${r.style} / incomplete=${!!r.incomplete}`);
+      lastDiagnostics.capturedTotal = state.schools.length;
+      const short = r.incomplete ? ` — partial (${r.reason || 'stopped early'})` : '';
+      status(`Captured ${state.schools.length} rows (${r.rows} new in ${r.pages} API pages, ${r.style} paging)${short}.`);
+      log(`Collect: ${r.rows} new / ${r.pages} pages / total=${r.total} / ${r.style} / ${r.reason || 'done'}`);
+      if (r.ui) log(`UI fallback: show entries=${r.ui.pageSizeLabel || 'unchanged'}, next clicks=${r.ui.clicks}`);
+      for (const t of (r.trace || []).slice(-12)) {
+        log(`  p${t.p} ${t.style}=${t.start} len=${t.size} rows=${t.rows} new=${t.new} total=${t.total} first=${t.first}`);
+      }
     } catch (e) {
       status('Collection failed: ' + e.message);
       log('Collection error: ' + e.message);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); $('progress').hidden = true; }
   };
 
   $('btn-tooltips').onclick = async () => {
@@ -174,6 +196,14 @@
       log('Excel saved: ' + filename);
     } catch (e) { status('Excel export failed: ' + e.message); }
   };
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === 'PROGRESS') {
+      const p = msg.payload || {};
+      showProgress(p.rows || 0, p.total || 0, p.uiClicks ? 'Next clicks' : 'Pages',
+        p.uiClicks ? `${p.uiClicks}` : `${p.pages || 0}`);
+    }
+  });
 
   reloadState().then(() => {
     status(state.schools.length

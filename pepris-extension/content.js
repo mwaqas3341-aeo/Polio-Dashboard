@@ -204,7 +204,82 @@
     return { url: u.toString(), body };
   };
 
+  let collectAbort = false;
+
+  // Fallback: drive the page's own "Next" control so the site generates the
+  // correct filtered requests itself, regardless of its AJAX parameter names.
+  const setLargestPageLength = () => {
+    for (const select of Array.from(document.querySelectorAll('select'))) {
+      const opts = Array.from(select.options || []);
+      if (!opts.some((o) => /^(10|25|50)\b/.test((o.value || '') + ' ' + o.text))) continue;
+      const scored = opts.map((o) => ({
+        o, n: /all/i.test(o.text) ? 1e9 : (parseInt(o.value, 10) || parseInt(o.text, 10) || 0)
+      })).sort((a, b) => b.n - a.n);
+      if (scored.length && scored[0].n > 10) {
+        select.value = scored[0].o.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        return scored[0].o.text.trim();
+      }
+    }
+    return '';
+  };
+
+  const nextPageButton = () => {
+    const sels = [
+      'a.paginate_button.next:not(.disabled)', '#table_next:not(.disabled)',
+      '.paginate_button.next:not(.disabled)', 'li.next:not(.disabled) > a',
+      'button[aria-label="Next"]', 'a[rel="next"]', '.next-page', '.pagination .next'
+    ];
+    for (const sel of sels) {
+      const el = document.querySelector(sel);
+      if (el && !el.disabled && !/disabled/.test(el.className) && el.getAttribute('aria-disabled') !== 'true') return el;
+    }
+    return Array.from(document.querySelectorAll('a, button')).find(
+      (el) => /^(next|next\s*»|»\s*next|›)\s*$/i.test((el.innerText || '').trim()) && !el.disabled && !/disabled/.test(el.className)
+    );
+  };
+
+  const rowFingerprint = () => Array.from(document.querySelectorAll('table tbody tr')).map((tr) => rowKeyOf(tr)).join('|');
+
+  const snapshotNow = () => new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ type: 'DOM_SNAPSHOT', payload: scrapeDom() }, () => { void chrome.runtime.lastError; resolve(); });
+    } catch (_) { resolve(); }
+  });
+
+  const collectViaUi = async (delayMs, report) => {
+    const pageSizeLabel = setLargestPageLength();
+    await sleep(500);
+    let clicks = 0;
+    let stagnant = 0;
+    let last = rowFingerprint();
+    const maxClicks = 1500;
+    while (clicks < maxClicks && !collectAbort) {
+      const btn = nextPageButton();
+      if (!btn) break;
+      btn.click();
+      let changed = false;
+      for (let i = 0; i < 25; i++) {
+        await sleep(80);
+        const now = rowFingerprint();
+        if (now !== last) { changed = true; last = now; break; }
+      }
+      if (!changed) {
+        stagnant += 1;
+        if (stagnant >= 2) break;
+      } else {
+        stagnant = 0;
+      }
+      await snapshotNow();
+      clicks += 1;
+      if (report) report({ uiClicks: clicks });
+      await sleep(Math.max(120, Number(delayMs) || 500));
+    }
+    return { pageSizeLabel, clicks, stagnant };
+  };
+
   const collectAllPages = async (request, delayMs, sendProgress) => {
+    collectAbort = false;
     const detected = detectPaging(request);
     const state = {
       style: detected.style,
@@ -214,13 +289,15 @@
       pageSize: 500
     };
     const seen = new Set();
+    const trace = [];
     let pages = 0;
     let total = null;
     let emptyStreak = 0;
     let switchedToPage = false;
-    const maxPages = 600;
+    let reason = '';
+    const maxPages = 2000;
 
-    while (pages < maxPages) {
+    while (pages < maxPages && !collectAbort) {
       const req = buildPagedRequest(request, state);
       const res = await fetch(req.url, {
         method: request.method || 'GET',
@@ -247,13 +324,21 @@
       }
       const reportedTotal = parsed && (parsed.recordsFiltered ?? parsed.recordsTotal);
       if (reportedTotal !== null && reportedTotal !== undefined) total = Number(reportedTotal);
-      // Server caps page size (e.g. 10 rows): adopt that size so start advances correctly
+      if (trace.length < 60) {
+        trace.push({
+          p: pages + 1, style: state.style,
+          start: state.style === 'start' ? state.start : state.page,
+          size: state.pageSize, rows: rows.length, new: fresh.length,
+          total, first: rows[0] ? rows[0].key : ''
+        });
+      }
       if (rows.length && rows.length < state.pageSize) state.pageSize = rows.length;
       pages += 1;
       if (sendProgress) sendProgress({ pages, rows: seen.size, total });
 
-      if (total !== null && seen.size >= total) break;
-      if (emptyStreak >= 2) break;
+      if (total !== null && seen.size >= total) { reason = 'reached reported total'; break; }
+      if (emptyStreak >= 2) { reason = 'server returned duplicate/empty pages'; break; }
+      if (pages >= maxPages) { reason = 'page limit reached'; break; }
 
       // Some servers ignore `start` but honour `page=N` — try that once
       if (emptyStreak === 1 && state.style === 'start' && !switchedToPage) {
@@ -267,7 +352,16 @@
       }
       await new Promise((r) => setTimeout(r, Math.max(200, Number(delayMs) || 500)));
     }
-    return { pages, rows: seen.size, total, style: detected.style, incomplete: total !== null && seen.size < total };
+
+    const incomplete = total !== null ? seen.size < total : emptyStreak >= 2;
+    let ui = null;
+    if (incomplete && !collectAbort) {
+      ui = await collectViaUi(delayMs, (p) => {
+        if (sendProgress) sendProgress({ pages, rows: seen.size, total, uiClicks: p.uiClicks });
+      });
+      reason = (reason ? reason + '; ' : '') + `UI fallback: ${ui.clicks} next click(s)`;
+    }
+    return { pages, rows: seen.size, total, style: detected.style, incomplete, reason, trace, ui };
   };
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -276,6 +370,9 @@
       try {
         if (msg.type === 'DOM_SNAPSHOT_REQUEST') {
           sendResponse({ ok: true, snapshots: scrapeDom() });
+        } else if (msg.type === 'STOP_COLLECT') {
+          collectAbort = true;
+          sendResponse({ ok: true });
         } else if (msg.type === 'COLLECT_ALL') {
           const result = await collectAllPages(msg.request, msg.delayMs, (p) => {
             chrome.runtime.sendMessage({ type: 'PROGRESS', payload: p }, () => { void chrome.runtime.lastError; });
