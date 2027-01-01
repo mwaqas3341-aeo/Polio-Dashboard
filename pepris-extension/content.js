@@ -85,8 +85,23 @@
       }
     } catch (_) { /* ignore */ }
   };
-  setTimeout(sendSnapshot, 1200);
-  document.addEventListener('click', () => setTimeout(sendSnapshot, 700), true);
+  // Also capture rows whenever DataTables redraws a tbody (pagination / filtering)
+  let snapTimer = null;
+  const scheduleSnapshot = () => {
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(sendSnapshot, 300);
+  };
+  const observeTables = () => {
+    for (const table of document.querySelectorAll('table')) {
+      const body = table.querySelector('tbody');
+      if (body && !body.__peprisObserved) {
+        body.__peprisObserved = true;
+        new MutationObserver(scheduleSnapshot).observe(body, { childList: true, subtree: true, characterData: true });
+      }
+    }
+  };
+  setTimeout(() => { observeTables(); sendSnapshot(); }, 1200);
+  document.addEventListener('click', () => setTimeout(() => { observeTables(); sendSnapshot(); }, 700), true);
 
   // Probe hover tooltips (Bootstrap title/data-original-title/tooltip plugin)
   const probeTooltips = async (start, count) => {
@@ -131,73 +146,128 @@
     return { results, totalRows: allRows.length, nextStart: start + slice.length };
   };
 
-  // Build a replayable DataTables request from a captured network event
-  const applyStartLength = (url, body, start, length) => {
-    const setParams = (params) => {
-      if (params.has('start') || params.has('length') || params.has('draw')) {
-        params.set('start', String(start));
-        params.set('length', String(length));
-        params.set('draw', String(Math.floor(Date.now() / 100)));
-      } else {
-        params.set('start', String(start));
-        params.set('length', String(length));
-        params.set('page', String(Math.floor(start / length) + 1));
-      }
-      return params;
+  // Detect whether the captured list endpoint pages via start/length or page=N
+  const detectPaging = (request) => {
+    const raw = String(request.url || '') + ' ' + String(request.body || '');
+    const hasStart = /(?:^|[?&"'])start(?:['"]?\s*[:=])/i.test(raw);
+    const hasPage = /(?:^|[?&"'])page(?:[_-]?(?:no|num|number))?(?:['"]?\s*[:=])/i.test(raw);
+    const pageMatch = raw.match(/[?&"']page(?:[_-]?(?:no|num|number))?['"]?\s*[:=]\s*(\d+)/i);
+    return {
+      style: hasPage && !hasStart ? 'page' : 'start',
+      pageOneBased: pageMatch ? Number(pageMatch[1]) > 0 : true,
+      initialPage: pageMatch ? Number(pageMatch[1]) : null
     };
-    let outUrl = url;
-    let outBody = body;
-    try {
-      const u = new URL(url, location.origin);
-      u.search = setParams(u.searchParams).toString();
-      outUrl = u.toString();
-    } catch (_) { /* ignore */ }
-    if (body && /start=|length=|draw=/.test(body)) {
-      const sp = new URLSearchParams(body);
-      sp.set('start', String(start));
-      sp.set('length', String(length));
-      sp.set('draw', String(Math.floor(Date.now() / 100)));
-      outBody = sp.toString();
+  };
+
+  // Replay a captured request with new paging params while preserving all
+  // existing filter parameters (district, tehsil, search, columns, etc.).
+  const buildPagedRequest = (request, state) => {
+    const u = new URL(request.url, location.origin);
+    const q = u.searchParams;
+    let body = String(request.body || '');
+    let json = null;
+    if (body.trim().startsWith('{')) {
+      try { json = JSON.parse(body); } catch (_) { json = null; }
     }
-    return { url: outUrl, body: outBody };
+    const b = json ? null : new URLSearchParams(body);
+    const setParam = (name, value, onlyIfPresent) => {
+      const inQ = q.has(name);
+      const inB = !!(b && b.has(name));
+      const inJ = !!(json && Object.prototype.hasOwnProperty.call(json, name));
+      if (!inQ && !inB && !inJ) {
+        if (onlyIfPresent) return;
+        q.set(name, String(value));
+        return;
+      }
+      if (inQ) q.set(name, String(value));
+      if (inB) b.set(name, String(value));
+      if (inJ) json[name] = typeof json[name] === 'number' ? Number(value) : String(value);
+    };
+
+    if (state.style === 'page') {
+      q.delete('start'); if (b) b.delete('start'); if (json) delete json.start;
+      setParam('page', state.page);
+      setParam('per_page', String(state.pageSize), true);
+      setParam('length', String(state.pageSize), true);
+      setParam('limit', String(state.pageSize), true);
+    } else {
+      q.delete('page'); if (b) b.delete('page'); if (json) delete json.page;
+      setParam('start', state.start);
+      setParam('length', state.pageSize);
+      if (q.has('draw') || (b && b.has('draw')) || (json && 'draw' in json)) {
+        setParam('draw', Math.floor(Date.now() / 100));
+      }
+    }
+    if (json) body = JSON.stringify(json);
+    else if (b) body = b.toString();
+    u.search = q.toString();
+    return { url: u.toString(), body };
   };
 
   const collectAllPages = async (request, delayMs, sendProgress) => {
-    const length = 500;
-    let start = 0;
-    let pages = 0;
-    const maxPages = 400;
-    let total = null;
+    const detected = detectPaging(request);
+    const state = {
+      style: detected.style,
+      start: 0,
+      page: detected.initialPage !== null ? detected.initialPage : (detected.pageOneBased ? 1 : 0),
+      pageOneBased: detected.pageOneBased,
+      pageSize: 500
+    };
     const seen = new Set();
+    let pages = 0;
+    let total = null;
+    let emptyStreak = 0;
+    let switchedToPage = false;
+    const maxPages = 600;
+
     while (pages < maxPages) {
-      const req = applyStartLength(request.url, request.body, start, length);
+      const req = buildPagedRequest(request, state);
       const res = await fetch(req.url, {
         method: request.method || 'GET',
         credentials: 'include',
-        headers: request.method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' } : undefined,
+        headers: request.method === 'POST'
+          ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }
+          : undefined,
         body: request.method === 'POST' ? req.body : undefined
       });
       if (!res.ok) throw new Error(`HTTP ${res.status} on ${req.url}`);
-      const text = await res.text();
-      const parsed = S.extractRows(text);
-      if (!parsed || !parsed.rows.length) break;
-      const fresh = parsed.rows.filter((r) => !seen.has(String(r.key)));
+      const parsed = S.extractRows(await res.text());
+      const rows = parsed ? parsed.rows : [];
+      const fresh = rows.filter((r) => !seen.has(String(r.key)));
       fresh.forEach((r) => seen.add(String(r.key)));
-      await new Promise((resolve) => chrome.runtime.sendMessage(
-        { type: 'ADD_ROWS', payload: { rows: fresh, source: 'pagination', url: req.url } },
-        () => { void chrome.runtime.lastError; resolve(); }
-      ));
-      if (total === null && (parsed.recordsTotal || parsed.recordsFiltered)) {
-        total = parsed.recordsFiltered || parsed.recordsTotal;
+
+      if (fresh.length) {
+        emptyStreak = 0;
+        await new Promise((resolve) => chrome.runtime.sendMessage(
+          { type: 'ADD_ROWS', payload: { rows: fresh, source: 'pagination', url: req.url } },
+          () => { void chrome.runtime.lastError; resolve(); }
+        ));
+      } else {
+        emptyStreak += 1;
       }
-      if (sendProgress) sendProgress({ pages: pages + 1, rows: seen.size, total });
-      start += parsed.rows.length;
+      const reportedTotal = parsed && (parsed.recordsFiltered ?? parsed.recordsTotal);
+      if (reportedTotal !== null && reportedTotal !== undefined) total = Number(reportedTotal);
+      // Server caps page size (e.g. 10 rows): adopt that size so start advances correctly
+      if (rows.length && rows.length < state.pageSize) state.pageSize = rows.length;
       pages += 1;
-      if (parsed.rows.length < length) break;
-      if (total && start >= total) break;
+      if (sendProgress) sendProgress({ pages, rows: seen.size, total });
+
+      if (total !== null && seen.size >= total) break;
+      if (emptyStreak >= 2) break;
+
+      // Some servers ignore `start` but honour `page=N` — try that once
+      if (emptyStreak === 1 && state.style === 'start' && !switchedToPage) {
+        switchedToPage = true;
+        state.style = 'page';
+        state.page = detected.pageOneBased ? 2 : 1;
+      } else if (state.style === 'page') {
+        state.page += 1;
+      } else {
+        state.start += rows.length || state.pageSize;
+      }
       await new Promise((r) => setTimeout(r, Math.max(200, Number(delayMs) || 500)));
     }
-    return { pages, rows: seen.size, total };
+    return { pages, rows: seen.size, total, style: detected.style, incomplete: total !== null && seen.size < total };
   };
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

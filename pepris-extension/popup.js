@@ -5,6 +5,7 @@
   const $ = (id) => document.getElementById(id);
   let state = { schools: [], requests: [], config: { ...S.DEFAULT_CONFIG } };
   let selectedListRequest = null;
+  let listPinned = false;
   let stopped = false;
 
   const send = (msg) => new Promise((resolve, reject) => {
@@ -49,7 +50,7 @@
       tools.className = 'tools';
       const bList = document.createElement('button');
       bList.textContent = 'Use as list';
-      bList.onclick = () => { selectedListRequest = r; status('List endpoint selected'); log('List endpoint: ' + r.url); };
+      bList.onclick = () => { selectedListRequest = r; listPinned = true; status('List endpoint pinned'); log('List endpoint: ' + r.url); };
       tools.appendChild(bList);
       row.appendChild(tools);
       box.appendChild(row);
@@ -58,8 +59,10 @@
 
   const reloadState = async () => {
     state = await send({ type: 'GET_STATE' });
-    if (!selectedListRequest) {
-      selectedListRequest = state.requests.find((r) => r.hasJson && /(start|length|draw|page)/i.test(r.url + ' ' + r.body)) || null;
+    if (!listPinned) {
+      // Always use the most recent filtered list request (requests are newest-first)
+      selectedListRequest = state.requests.find((r) => r.hasJson && /(start|length|draw|page|district|filter|search)/i.test(r.url + ' ' + r.body))
+        || state.requests.find((r) => r.hasJson) || null;
     }
     render();
   };
@@ -89,6 +92,7 @@
     if (!confirm('Clear all captured schools and detected requests?')) return;
     await send({ type: 'CLEAR_DATA' });
     selectedListRequest = null;
+    listPinned = false;
     $('log').innerHTML = '';
     await reloadState();
     status('Data cleared');
@@ -107,9 +111,10 @@
       status(`Collecting all pages from ${req.url.slice(0, 90)}…`);
       const res = await send({ type: 'COLLECT_ALL', request: { url: req.url, method: req.method, body: req.body } });
       const r = res.result || {};
-      status(`Collected ${r.rows || 0} rows in ${r.pages || 0} request(s).`);
-      log(`Pagination: ${r.rows} rows / ${r.pages} pages / total=${r.total}`);
       await reloadState();
+      const short = r.incomplete ? ' — partial data only; check Detected requests' : '';
+      status(`Captured ${state.schools.length} rows total (${r.rows} new, ${r.pages} pages, ${r.style} paging)${short}.`);
+      log(`Pagination: ${r.rows} new rows / ${r.pages} pages / total=${r.total} / style=${r.style} / incomplete=${!!r.incomplete}`);
     } catch (e) {
       status('Collection failed: ' + e.message);
       log('Collection error: ' + e.message);

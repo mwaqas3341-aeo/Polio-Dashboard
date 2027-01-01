@@ -46,16 +46,43 @@
     if (link && !out.certUrl) out.certUrl = link[0];
     // Keep raw fields for debugging / extra columns
     out.raw = obj;
-    out.key = out.registration || out.emis || out.id || `${out.school}|${out.district}`;
+    const code = blob.match(/\b\d{7,10}\b/);
+    out.key = out.registration || out.emis || out.id || (code ? code[0] : '')
+      || `${out.school}|${out.district}|${out.address}`;
     return out;
   };
 
   const isSchoolObject = (obj) => {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
     const keys = Object.keys(obj).map((k) => String(k));
-    const hasSchool = keys.some((k) => /school|name|institution/i.test(k));
-    const hasDetail = keys.some((k) => /reg|district|license|valid|tehsil|emis|status/i.test(k));
+    const values = Object.values(obj).map((v) => (v == null ? '' : String(v)));
+    const hasSchool = keys.some((k) => /school|name|institution/i.test(k)) ||
+      values.some((v) => /\b(school|academy|college|institute|educat|public|model)\b/i.test(v));
+    const hasDetail = keys.some((k) => /reg|district|license|valid|tehsil|emis|status/i.test(k)) ||
+      values.some((v) => /\b\d{7,10}\b/.test(v));
     return hasSchool && hasDetail;
+  };
+
+  const findTotals = (obj) => {
+    if (!obj || typeof obj !== 'object') return {};
+    const total = obj.recordsTotal ?? obj.iTotalRecords ?? obj.totalRecords ?? obj.total ?? obj.count;
+    const filtered = obj.recordsFiltered ?? obj.iTotalDisplayRecords ?? obj.filtered;
+    return {
+      recordsTotal: Number.isFinite(Number(total)) ? Number(total) : null,
+      recordsFiltered: Number.isFinite(Number(filtered)) ? Number(filtered) : null
+    };
+  };
+
+  const collectCandidateArrays = (node, depth, out) => {
+    if (!node || typeof node !== 'object' || depth > 4) return;
+    if (Array.isArray(node)) {
+      if (node.length && (isSchoolObject(node[0]) || (Array.isArray(node[0]) && node[0].length >= 4))) out.push(node);
+      return;
+    }
+    for (const v of Object.values(node)) {
+      if (Array.isArray(v)) collectCandidateArrays(v, depth + 1, out);
+      else if (v && typeof v === 'object') collectCandidateArrays(v, depth + 1, out);
+    }
   };
 
   const extractRows = (text) => {
@@ -63,22 +90,11 @@
     let parsed;
     try { parsed = JSON.parse(text); } catch (_) { return null; }
     const candidates = [];
-    if (Array.isArray(parsed)) candidates.push(parsed);
-    if (parsed && typeof parsed === 'object') {
-      for (const key of ['data', 'rows', 'result', 'results', 'schools', 'records', 'items']) {
-        if (Array.isArray(parsed[key])) candidates.push(parsed[key]);
-      }
-      // Some CodeIgniter controllers return {aaData: [...]}
-      if (Array.isArray(parsed.aaData)) candidates.push(parsed.aaData);
-    }
-    for (const arr of candidates) {
-      if (arr.length && (isSchoolObject(arr[0]) || (Array.isArray(arr[0]) && arr[0].length >= 4))) {
-        return {
-          rows: arr.map((r) => normalizeRow(r)),
-          recordsTotal: Number(parsed && (parsed.recordsTotal || parsed.total)) || null,
-          recordsFiltered: Number(parsed && (parsed.recordsFiltered || parsed.filtered)) || null
-        };
-      }
+    collectCandidateArrays(parsed, 0, candidates);
+    // Prefer the largest school array (some responses include lookup lists too)
+    candidates.sort((a, b) => b.length - a.length);
+    if (candidates.length) {
+      return { rows: candidates[0].map((r) => normalizeRow(r)), ...findTotals(parsed) };
     }
     return null;
   };

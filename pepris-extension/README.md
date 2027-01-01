@@ -21,7 +21,7 @@ No data leaves your browser; the extension uses your existing PEPRIS session and
 ## Use
 
 1. **Refresh data** — reads the currently visible table rows (including button labels and tooltip attributes).
-2. **Collect all pages** — replays the detected DataTables XHR with `length=500` until every record is captured.
+2. **Collect all pages** — replays the most recent **filtered** list request (so a district filter is respected), automatically detects `start`/`length` vs `page=N` paging, and keeps advancing even when the server caps results at 10 rows per page. Stops when the reported `recordsFiltered` total is reached or two consecutive pages add no new rows.
 3. **Read tooltips** — hovers/probes the status / e-license buttons in batches of 50 to collect the validity / expiry text shown on hover and merges it into the captured rows.
 4. **Export Excel** — writes `PEPRIS_Parents_Corner_YYYY-MM-DD.xlsx` to Downloads with columns: School name, Level, Gender, Registration No, eLicense Valid Till, Validity / Expiry (tooltip), Tooltip text, Status, District, Tehsil, Address, Source.
 
