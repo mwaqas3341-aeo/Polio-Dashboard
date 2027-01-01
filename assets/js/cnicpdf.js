@@ -97,19 +97,53 @@ function buildCnicPdf({ jsPDF, title, subtitle, groups, getImage, generatedOn, t
     return true;
   };
 
-  for (const g of groups) {
-    curGroup = g.heading || ""; curTeam = "";
-    let groupDrawn = false;
-    for (const t of g.teams) {
-      curTeam = "";
-      const n = t.people.length;
-      const gH = groupDrawn || !g.heading ? 0 : GROUP_BAR, barH = t.heading ? TEAM_BAR : 0;
-      /* Keep a whole team on one page: its heading band and up to two members travel together.
-         Only a team with more than two members (not possible today) may be split. */
-      const keep = barH + (n ? Math.min(n, 2) * BLOCK_H : NOTE_H) + TEAM_GAP;
-      if (y + gH + keep > BOTTOM) newPage();                   // headings never sit alone at the bottom
-      curTeam = t.heading || "";
-      if (gH) { curGroup = g.heading; doc.setFillColor(40, 70, 60).rect(M, y, PW - 2 * M, 7.0, "F"); doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(255); put(g.heading, M + 2, y + 5.2, { bold: true, pt: 12, color: "#ffffff", maxWidth: PW - 2 * M - 4 }); doc.setTextColor(20); y += gH; groupDrawn = true; }
+  /* ---- page plan -------------------------------------------------------------------------
+     A team is one unit (heading + its members), never split. Pages fill in order, but a page
+     that would end up nearly empty is re-balanced by moving the last team(s) of the page
+     before it forward, so the pages carry a similar load instead of one full page and one
+     almost blank one (teams of one member leave the tail of the document half empty).      */
+  const teamH = (t) => (t.heading ? TEAM_BAR : 0) + (t.note ? NOTE_H : 0)
+    + (t.people.length ? Math.min(t.people.length, 2) * BLOCK_H : 0) + TEAM_GAP;
+  const barOf = (gi) => (groups[gi].heading ? GROUP_BAR : 0);
+  const plan = (() => {
+    const flat = [];
+    groups.forEach((g, gi) => g.teams.forEach((t, ti) => flat.push({ gi, ti, h: teamH(t) })));
+    const heights = (pgs) => { const seen = new Set(); return pgs.map(p => p.reduce((yy, it) => { const b = seen.has(it.gi) ? 0 : barOf(it.gi); seen.add(it.gi); return yy + b + it.h; }, 0)); };
+    const pages = []; let cur = [], yy = HEAD_BOTTOM, seen = new Set();
+    for (const it of flat) {
+      const need = (seen.has(it.gi) ? 0 : barOf(it.gi)) + it.h;
+      if (cur.length && yy + need > BOTTOM) { pages.push(cur); cur = []; yy = HEAD_BOTTOM; }
+      cur.push(it); yy += (seen.has(it.gi) ? 0 : barOf(it.gi)) + it.h; seen.add(it.gi);
+    }
+    if (cur.length) pages.push(cur);
+    /* pull the tail teams forward while that makes the last two pages more even */
+    for (let guard = 0; guard < flat.length; guard++) {
+      if (pages.length < 2) break;
+      const last = pages[pages.length - 1], prev = pages[pages.length - 2];
+      if (prev.length < 2) break;                              // never empty a page to fill the next
+      const h = heights(pages), before = Math.abs(h[h.length - 2] - h[h.length - 1]);
+      const candPrev = prev.slice(0, -1), candLast = [prev[prev.length - 1], ...last];
+      const cand = pages.slice(0, -2).concat([candPrev], [candLast]);
+      const ch = heights(cand), after = Math.abs(ch[ch.length - 2] - ch[ch.length - 1]);
+      if (ch[ch.length - 1] > BOTTOM || after >= before) break;   // would not fit, or not more even
+      pages.length = 0; pages.push(...cand);
+    }
+    return pages;
+  })();
+  stats.plan = plan.map((p, i) => ({ page: i + 1, teams: p.map(it => ({ aic: it.gi, team: it.ti })) }));
+
+  const openedGroups = new Set();
+  plan.forEach((page, pi) => {
+    if (pi > 0) newPage();
+    for (const it of page) {
+      const g = groups[it.gi], t = g.teams[it.ti];
+      curGroup = g.heading || ""; curTeam = t.heading || "";
+      if (!openedGroups.has(it.gi) && g.heading) {
+        openedGroups.add(it.gi);
+        doc.setFillColor(40, 70, 60).rect(M, y, PW - 2 * M, 7.0, "F"); doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(255);
+        put(g.heading, M + 2, y + 5.2, { bold: true, pt: 12, color: "#ffffff", maxWidth: PW - 2 * M - 4 });
+        doc.setTextColor(20); y += GROUP_BAR;
+      }
       if (t.heading) { doc.setFillColor(232, 239, 237).rect(M, y, PW - 2 * M, 6.0, "F"); doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(20); put(t.heading, M + 2, y + 4.4, { bold: true, pt: 11, maxWidth: PW - 2 * M - 4 }); y += TEAM_BAR; }
       if (t.note) { doc.setFont("helvetica", "italic").setFontSize(9).setTextColor(120); put(t.note, M + 2, y + 3.4, { pt: 9, color: "#787878", maxWidth: PW - 2 * M - 4 }); y += NOTE_H; }
       for (const p of t.people) {
@@ -123,7 +157,7 @@ function buildCnicPdf({ jsPDF, title, subtitle, groups, getImage, generatedOn, t
       }
       y += TEAM_GAP;
     }
-  }
+  });
   const n = doc.getNumberOfPages(); stats.pages = n;
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(110);
     doc.text(`${generatedOn || ""}`, M, FOOT_Y); doc.text(`Page ${i} of ${n}`, PW - M, FOOT_Y, { align: "right" }); }

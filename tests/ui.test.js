@@ -538,3 +538,22 @@ test("team-targets carries the breadcrumb the other deep pages have", () => {
   assert.ok(/async function paintCrumb\(/.test(page) && /await paintCrumb\(campaignId\)/.test(page),
     "it must be repainted for the selected campaign");
 });
+
+test("the plan questionnaire asks one team at a time in plain words", () => {
+  const page = read("pages/plan-setup.html");
+  // A guided wizard replaces the wall of every team's card: one team, Back/Next, a dot per team,
+  // and a deliberate "show all" escape hatch for anyone who wants the old full list.
+  assert.ok(/id="wizard"/.test(page), "the questionnaire must have a wizard mount");
+  assert.ok(/id="showAll"/.test(page), "there must be a way to see every team at once");
+  assert.ok(/function drawWizard\(/.test(page) && /class="wdot/.test(page), "one team at a time, with a dot per team");
+  assert.ok(/id="wPrev"/.test(page) && /id="wNext"/.test(page), "Back / Next between teams");
+  assert.ok(/WI\.i = firstPending\(teamList\(\)\)/.test(page), "it must open on the first team that still needs answers");
+  // the questions are in plain language, and the summary no longer needs a table read
+  assert.ok(/Did this team visit an MMP/.test(page), "the MMP question must be plain words");
+  assert.ok(/Did this team cover any school\?/.test(page), "the school question must be plain words");
+  assert.ok(/Check and confirm/.test(page) && !/Review and confirm/.test(page), "the final step says check, not review a table");
+  assert.ok(/class="rline"/.test(page), "the summary is a few lines, not a nested table");
+  // answers still save through the same form contract the gate and the 2A forms read
+  assert.ok(/FS\.draft\(B, "plan_setup"/.test(page) && /persist\("plan_setup"/.test(page),
+    "the guided flow must keep writing plan_setup through FS");
+});

@@ -299,6 +299,26 @@ the live database returns. Repo and live agree. 0046's own comment admits the sa
   always travel together (`ensure()` reserves the whole team), and a page that breaks shows
   the AIC name in the running header. `tests/cnicpdf.test.js` pins the fit and asserts no
   member of a two-member team ever lands on a second page, for all 8 live AIC rosters.
+- **Plan questionnaire — one team at a time (2026-12-31).** The page printed every team's
+  card at once (up to seven screens: missed-children tables, coverage rows with a day
+  selector, an "add" form, and a second full-width review table that had to be read before
+  the Confirm button would work). The user's direction was that this is far too complex.
+  The page now shows **one team at a time** in a wizard: a dot per team (green tick when
+  confirmed), Back / Next, opening on the first team that still needs answers, with
+  *Show all teams at once* kept as an escape hatch. The four steps per team are the same
+  four answers as before — missed children (still fetched automatically), MMP yes/no,
+  school yes/no, then Check and confirm — but the questions are in plain words, each says
+  what "No" means, the review table became three one-line rows, and the micro-plan link
+  moved out of the card. **Nothing changed in the data contract**: answers still go through
+  `FS.draft(B, "plan_setup", …)` / `FS.saveForm`, so the gate in `PS.teamDone`, the coverage
+  entries in `coverage_entries`, the 2A forms and the summary workbook all read exactly
+  what they read before. No migration, no RLS.
+- **CNIC PDF — balanced pages (2026-12-31, follow-up to PR #21).** A team of one member is
+  common (teams 6, 7 and 9 of AIC 1, team 34 of AIC 6), and filling pages greedily left a
+  full page and a nearly blank one (AIC 1: 82% then 31% of the page used; AIC 4: 96% then
+  31%). The builder now plans the pages first and, while the last two pages get more even,
+  pulls the last team of the page before forward — AIC 1 and AIC 4 now split 54%/54%
+  instead of 82%/31%. A team is still never split, and nothing exceeds the printable area.
 - **`campaign_roster_snapshots` / `staff_adjustment_history` had no audit trigger until
   0046**; once 0046 is applied they do. Note the roster snapshot table is the intended
   immutable record — add an explicit `revoke update, delete` on it if it is meant to be
