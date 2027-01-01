@@ -197,6 +197,8 @@ const PDC = (() => {
       </div>
       <div class="ds-context-right">
         <span class="ds-save" id="pdcSave" aria-live="polite"></span>
+        <button type="button" class="ds-save ds-save--bad" id="pdcOutbox" hidden aria-live="polite"
+                title=""></button>
         <span class="ds-phase" id="pdcPhase"></span>
         <button type="button" class="ds-context-out" id="ctxSignOut" aria-label="Sign out" title="Sign out"><i class="bi bi-box-arrow-right"></i></button>
       </div>`;

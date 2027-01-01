@@ -462,3 +462,24 @@ test("an administrator can end a campaign whose Missed Children Report is pendin
     "a non-admin must be told the override is not theirs");
   assert.ok(/loadCurrentProfile\(\)/.test(endFn), "endCampaign() must read the signed-in role");
 });
+
+test("a campaign in Planning can be started from its own row or the hub", () => {
+  // The pages pick the first campaign whose status is not 'closed' as "the running campaign",
+  // but nothing in the UI could ever move a campaign out of Planning.
+  const page = read("pages/campaigns.html");
+  assert.ok(/async function startCampaign\(/.test(page), "campaigns.html must define startCampaign()");
+  assert.ok(/c\.status === "planning" \? `[^`]*Start campaign/.test(page),
+    "the hub must offer Start campaign only while the campaign is in Planning");
+  assert.ok(/c\.status === "planning" \? `[^`]*Start<\/button>` : ""\}/.test(page),
+    "the list row must offer Start only while the campaign is in Planning");
+  assert.ok(/onclick="startCampaign\('\$\{c\.id\}'\)"/.test(page), "the row must call startCampaign with the campaign id");
+
+  const fn = page.slice(page.indexOf("async function startCampaign"), page.indexOf("async function startCampaign") + 2200);
+  assert.ok(/status: "active"/.test(fn), "starting a campaign sets status active");
+  assert.ok(/UI\.confirm/.test(fn) && fn.indexOf("UI.confirm") < fn.indexOf('status: "active"'),
+    "it must confirm before it writes");
+  assert.ok(!/status: "closed"/.test(fn), "startCampaign must not touch closure");
+  // the endCampaign test slices run to openCampaign — startCampaign is declared after it on purpose
+  assert.ok(page.indexOf("async function openCampaign") < page.indexOf("async function startCampaign"),
+    "startCampaign() must be declared after openCampaign() so the endCampaign() slice stays intact");
+});

@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Campaign Details — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231l">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231l">
-  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261231l"></head>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="../assets/css/app.css?v=20261232a">
+  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261232a"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -105,14 +106,14 @@
     </div>
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261231l"></script>
-<script src="../assets/js/supabaseClient.js?v=20261231l"></script>
-<script src="../assets/js/nav.js?v=20261231l"></script>
-  <script src="../assets/js/ui.js?v=20261231l"></script>
-  <script src="../assets/js/kit.js?v=20261231l"></script>
-  <script src="../assets/js/context.js?v=20261231l"></script>
-<script src="../assets/js/crud.js?v=20261231l"></script>
-<script src="../assets/js/validators.js?v=20261231l"></script>
+<script src="../assets/js/config.js?v=20261232a"></script>
+<script src="../assets/js/supabaseClient.js?v=20261232a"></script>
+<script src="../assets/js/nav.js?v=20261232a"></script>
+  <script src="../assets/js/ui.js?v=20261232a"></script>
+  <script src="../assets/js/kit.js?v=20261232a"></script>
+  <script src="../assets/js/context.js?v=20261232a"></script>
+<script src="../assets/js/crud.js?v=20261232a"></script>
+<script src="../assets/js/validators.js?v=20261232a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -130,7 +131,7 @@ async function loadList() {
   if (error) { $("list").innerHTML = `<tr><td colspan="6">${UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load campaigns", text: error.message })}</td></tr>`; return; }
   $("list").innerHTML = data.length ? data.map(c => `<tr><td data-label="Name">${esc(c.name)}</td><td data-label="Type">${c.campaign_type}</td><td data-label="Dates">${c.start_date} → ${c.end_date}</td><td data-label="Days">${c.total_days} regular + ${c.catchup_days ?? 3} catch-up</td>
       <td data-label="Status"><span class="ds-pill ${PILL[c.status] || "ds-pill--ok"}">${CAMP_STATUS_LABEL[c.status] || c.status}</span></td>
-      <td data-label="" class="ds-row-actions"><button class="ds-btn ds-btn--secondary ds-btn--sm" onclick="openCampaign('${c.id}')">Open / edit</button>${c.status === "closed" ? "" : `<button class="ds-btn ds-btn--ghost ds-btn--sm" onclick="endCampaign('${c.id}')"><i class="bi bi-flag-fill"></i> End campaign</button>`}</td></tr>`).join("")
+      <td data-label="" class="ds-row-actions"><button class="ds-btn ds-btn--secondary ds-btn--sm" onclick="openCampaign('${c.id}')">Open / edit</button>${c.status === "planning" ? `<button class="ds-btn ds-btn--sm" onclick="startCampaign('${c.id}')"><i class="bi bi-play-fill"></i> Start</button>` : ""}${c.status === "closed" ? "" : `<button class="ds-btn ds-btn--ghost ds-btn--sm" onclick="endCampaign('${c.id}')"><i class="bi bi-flag-fill"></i> End campaign</button>`}</td></tr>`).join("")
     : `<tr><td colspan="6">${UI.empty({ icon: "bi-flag", title: "No campaigns yet", text: "Create the first campaign to start planning.", action: '<button class="ds-btn ds-btn--sm" type="button" id="emptyNew">+ New campaign</button>' })}</td></tr>`;
   const en = document.getElementById("emptyNew"); if (en) en.onclick = () => { $("newCard").style.display = "block"; syncNew("reg"); };
 }
@@ -160,7 +161,7 @@ function renderHub(c) {
       <div class="ds-hub__top">
         <div class="ds-titles"><h2 style="margin:0">${esc(c.name)}</h2>
           <p class="ds-sub">${esc(c.campaign_type)} · ${esc(c.start_date)} → ${esc(c.end_date)} · ${esc(c.total_days)} regular day(s)${Number(c.catchup_days) ? `, ${esc(c.catchup_days)} catch-up` : ""}</p></div>
-        <div class="ds-actions"><button class="ds-btn ds-btn--secondary" onclick="openCampaign('${c.id}')">Edit campaign</button></div>
+        <div class="ds-actions">${c.status === "planning" ? `<button class="ds-btn" onclick="startCampaign('${c.id}')"><i class="bi bi-play-fill"></i> Start campaign</button>` : ""}<button class="ds-btn ds-btn--secondary" onclick="openCampaign('${c.id}')">Edit campaign</button></div>
       </div>
       <div class="ds-ribbon">${stepper}</div>
       <div class="ds-chips">${dayChipsHtml(c)}</div>
@@ -312,6 +313,37 @@ async function openCampaign(id) {
   $("detail").scrollIntoView({ behavior: "smooth" });
   loadStructure(); loadSnapshots(); loadCompletion();
 }
+/* One-tap "Start campaign": Planning -> Active, the same write the Status dropdown makes.
+   Nothing else in the database gates this move — campaign_closure_guard() only watches
+   'closed' and campaign_closed_snapshot() only fires on closure — so there is no side effect
+   beyond the audit trigger. Each page picks the first campaign whose status is not 'closed',
+   so starting it is what makes it "the running campaign" everywhere. */
+async function startCampaign(id) {
+  const { data: c, error: ce } = await supabaseClient.from("campaigns")
+    .select("id, name, status, start_date, end_date").eq("id", id).single();
+  if (ce) return UI.bad(ce.message);
+  if (!c) return UI.bad("That campaign no longer exists.");
+  if (c.status !== "planning") return UI.ok("This campaign has already been started.");
+
+  const ok = await UI.confirm({
+    title: `Start “${c.name}”?`,
+    body: "The campaign moves from Planning to Active and becomes the running campaign in the " +
+          "campaign picker on every page. Its dates do not change" +
+          (c.start_date && c.end_date ? ` (${c.start_date} → ${c.end_date})` : "") +
+          " — use Open / edit if they move.\n\n" +
+          "You can set the status back to Planning later from the Status dropdown.",
+    confirmLabel: "Start campaign", cancelLabel: "Not yet",
+  });
+  if (!ok) return;
+
+  const { data, error } = await supabaseClient.from("campaigns")
+    .update({ status: "active" }).eq("id", id).select("id, name, status").single();
+  if (error) return UI.bad(error.message || "The campaign could not be started.");
+  await loadList();
+  if (current && current.id === id) { current = { ...current, status: data.status }; renderHub(current); $("e_status").value = data.status; }
+  UI.ok(`“${data.name}” is now active.`);
+}
+
 const startOptions = (sel, reg) => { sel.innerHTML = [2, 3, 4, 5, 6, 7, 8].map(d => `<option value="${d}">Day ${d}</option>`).join(""); sel.value = String(Math.min(Math.max(reg + 1, 2), 8)); };
 function refreshDays(fromDays) {
   const s = $("e_start").value, e = $("e_end").value; if (!s || !e || e < s) { $("e_days").value = ""; $("dayChips").innerHTML = "<span>Check the dates</span>"; return; }
