@@ -440,3 +440,25 @@ test("creating a campaign offers to end the previous one", () => {
   assert.ok(/status: "closed"/.test(submit), "confirming must mark them closed");
   assert.ok(/refused\.length/.test(submit), "a campaign the database refuses must be reported, not silently skipped");
 });
+
+test("an administrator can end a campaign whose Missed Children Report is pending", () => {
+  // Only one or two Area Incharges use the system, so the missed-children report cannot
+  // always be finished and the campaign could never be closed. Migration 0050 lets an
+  // administrator through; nobody else gets past the guard.
+  const mig = fs.readFileSync(path.join(ROOT, "supabase/migrations/0050_admin_can_end_campaign.sql"), "utf8");
+  const fn = mig.slice(mig.indexOf("create or replace function public.campaign_closure_guard"));
+  assert.ok(/if app_user_role\(\) = 'admin' then\s*return new;/.test(fn),
+    "campaign_closure_guard() must let an administrator through");
+  assert.ok(/new\.missed_children_status = 'pending'/.test(fn),
+    "the pending-report refusal must still exist for everyone else");
+  assert.ok(!/can_manage\(\)/.test(fn),
+    "the exemption must be admin-only, not every can_manage() role");
+
+  const page = read("pages/campaigns.html");
+  const endFn = page.slice(page.indexOf("async function endCampaign"), page.indexOf("async function openCampaign"));
+  assert.ok(/As an administrator you can end it anyway/.test(endFn),
+    "an admin must be told they can end it while the report is pending");
+  assert.ok(/only an administrator can end a campaign without it/.test(endFn),
+    "a non-admin must be told the override is not theirs");
+  assert.ok(/loadCurrentProfile\(\)/.test(endFn), "endCampaign() must read the signed-in role");
+});
