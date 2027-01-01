@@ -5,8 +5,8 @@
 <title>Staff PDF Downloads — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20261232b"><link rel="stylesheet" href="../assets/css/forms.css?v=20261232b">
-  <link rel="stylesheet" href="../assets/css/pages/pdf-downloads.css?v=20261232b"></head>
+<link rel="stylesheet" href="../assets/css/app.css?v=20261232c"><link rel="stylesheet" href="../assets/css/forms.css?v=20261232c">
+  <link rel="stylesheet" href="../assets/css/pages/pdf-downloads.css?v=20261232c"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -38,10 +38,10 @@
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261232b"></script><script src="../assets/js/supabaseClient.js?v=20261232b"></script><script src="../assets/js/nav.js?v=20261232b"></script>
-  <script src="../assets/js/ui.js?v=20261232b"></script>
-  <script src="../assets/js/kit.js?v=20261232b"></script>
-  <script src="../assets/js/context.js?v=20261232b"></script><script src="../assets/js/forms.js?v=20261232b"></script><script src="../assets/js/pdfx.js?v=20261232b"></script><script src="../assets/js/cnicpdf.js?v=20261232b"></script>
+<script src="../assets/js/config.js?v=20261232c"></script><script src="../assets/js/supabaseClient.js?v=20261232c"></script><script src="../assets/js/nav.js?v=20261232c"></script>
+  <script src="../assets/js/ui.js?v=20261232c"></script>
+  <script src="../assets/js/kit.js?v=20261232c"></script>
+  <script src="../assets/js/context.js?v=20261232c"></script><script src="../assets/js/forms.js?v=20261232c"></script><script src="../assets/js/pdfx.js?v=20261232c"></script><script src="../assets/js/cnicpdf.js?v=20261232c"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = FS.esc, natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 const COLS = "id, full_name, cnic, phone, designation, status, aic_no, cnic_pic_front_path, cnic_pic_back_path";
@@ -86,7 +86,7 @@ async function loadInfo() {
   try { D = await loadData(); } catch (e) { $("info").innerHTML = `<p class="error-text">${E(e.message || e)}</p>`; return; }
   const ppl = isAic ? D.aics.flatMap(a => peopleOf(groupsFor(D, "aic_teams", a))) : peopleOf(groupsFor(D, "all_with_teams")), miss = ppl.filter(p => !p.frontPath || !p.backPath);
   $("info").innerHTML = `<b>${ppl.length}</b> people in this PDF · <b>${ppl.length - miss.length}</b> with both CNIC pictures · <b style="color:${miss.length ? "var(--bad)" : "var(--ok)"}">${miss.length}</b> without a picture.
-    ${miss.length ? `<details class="miss"><summary>Who has no CNIC picture uploaded? (they print with a “picture not uploaded” box)</summary><ul>${miss.map(p => `<li>${E(p.name)} — ${p.frontPath ? "" : "front "}${p.backPath ? "" : "back "}missing</li>`).join("")}</ul><div class="muted" style="margin-top:6px">Upload the pictures in Staff Management (open the person → CNIC front / back) and they appear in the PDF automatically.</div></details>` : ""}`;
+    ${miss.length ? `<details class="miss"><summary>${miss.length} person(s) have no CNIC picture on file (their card prints “picture not available”)</summary><ul>${miss.map(p => `<li>${E(p.name)} — ${p.frontPath ? "" : "front "}${p.backPath ? "" : "back "}not available</li>`).join("")}</ul><div class="muted" style="margin-top:6px">Recorded in Staff Management. When a picture is added later it appears in the PDF automatically.</div></details>` : ""}`;
 }
 
 /* ---- pictures: signed URL -> downscaled JPEG, 4 at a time ---- */

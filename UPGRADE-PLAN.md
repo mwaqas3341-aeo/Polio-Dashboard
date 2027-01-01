@@ -270,9 +270,24 @@ the live database returns. Repo and live agree. 0046's own comment admits the sa
   **Also done:** the Accounts page now has a *CNIC pictures* filter (Missing a picture /
   Both pictures) and a "Pic missing" pill on the row, so the 45 can actually be found and
   worked through instead of being counted on a card and nowhere else.
-- One batch pass to complete the pictures is still a data-entry job for the UCs.
-  Decide whether a missing picture should block *reporting* for that team next campaign — I
-  would not block it, only flag it.
+- ~~One batch pass to complete the pictures is still a data-entry job for the UCs.~~
+  **DECIDED 2026-12-31: the pictures are not available and will not be provided.**
+  The user's direction ("no pics available for missing pics") settles the open question:
+  nothing blocks a picture-less placement any more (migration 0023 already removed that
+  check — verified live: `adjust_team_member('assign', …)` on a picture-less member
+  succeeded in a rolled-back transaction), so the only thing left was the app treating the
+  gap as unfinished work. Changed to record it instead:
+  - dashboard card → **"CNIC picture not available"**, neutral tone, "Recorded in Staff",
+    and the section subtitle no longer says "still to complete — open Staff to upload";
+  - Accounts filter → "No picture on file", row pill → "No picture";
+  - Staff page → "CNIC picture not available" / "Picture not available" / "No picture on file"
+    (grey, not red);
+  - CNIC PDF placeholder → **"picture not available"**; the PDF Downloads note stops telling
+    the user to go and upload them.
+  No schema change, no data touched. Nothing in the database was counting these people as
+  invalid — 45 of 66 active team members, and the 5 AICs without an area map, are unchanged.
+  Still open: whether a missing picture should block *reporting* for that team next campaign
+  (I would not block it, only note it).
 - **`campaign_roster_snapshots` / `staff_adjustment_history` had no audit trigger until
   0046**; once 0046 is applied they do. Note the roster snapshot table is the intended
   immutable record — add an explicit `revoke update, delete` on it if it is meant to be
