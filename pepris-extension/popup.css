@@ -1,0 +1,30 @@
+:root { color-scheme: light; --blue: #0b5cab; --border: #d9e2ec; --bg: #f7fafc; }
+* { box-sizing: border-box; }
+body { width: 390px; margin: 0; padding: 12px 14px 16px; font: 13px/1.45 system-ui, -apple-system, sans-serif; color: #1c2b3a; background: #fff; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h1 { font-size: 15px; margin: 0; }
+.pill { background: #e8f2ff; color: var(--blue); border-radius: 12px; padding: 2px 9px; font-weight: 600; font-size: 11px; white-space: nowrap; }
+.status { margin: 8px 0 10px; padding: 7px 9px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+button { border: 1px solid var(--border); background: #fff; color: #1c2b3a; border-radius: 6px; padding: 6px 10px; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+button:hover { border-color: var(--blue); }
+button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+button.danger { background: #c62828; border-color: #c62828; color: #fff; }
+button.ghost { background: transparent; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.progress { margin: 10px 0; }
+.bar { height: 7px; background: #e6eef6; border-radius: 4px; overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s; }
+small { color: #52667a; }
+details { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+summary { cursor: pointer; font-weight: 600; font-size: 12px; }
+label { display: block; margin: 8px 0 2px; font-size: 12px; font-weight: 600; }
+input[type=text], input[type=number] { width: 100%; padding: 5px 7px; border: 1px solid var(--border); border-radius: 5px; font: 12px monospace; margin-top: 3px; }
+.hint { margin: 4px 0; font-size: 11px; color: #5d7084; }
+code { background: var(--bg); padding: 0 3px; border-radius: 3px; }
+.requests, .log { max-height: 170px; overflow-y: auto; margin-top: 6px; font: 11px/1.4 monospace; }
+.req, .line { border-bottom: 1px solid #edf2f7; padding: 5px 0; word-break: break-all; }
+.req a { color: var(--blue); text-decoration: none; }
+.req .m { display: inline-block; min-width: 42px; font-weight: 700; }
+.req .tools { margin-top: 2px; }
+.req .tools button { padding: 2px 6px; font-size: 10px; }

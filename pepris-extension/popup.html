@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PEPRIS Exporter</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="lib/xlsx.full.min.js"></script>
+  <script src="shared.js"></script>
+</head>
+<body>
+  <header>
+    <h1>PEPRIS Exporter</h1>
+    <span id="count" class="pill">0 schools</span>
+  </header>
+
+  <p id="status" class="status">Loading…</p>
+
+  <div class="actions">
+    <button id="btn-refresh" title="Re-read the visible table">Refresh data</button>
+    <button id="btn-collect" class="primary" title="Replay the DataTables request to load every page">Collect all pages</button>
+    <button id="btn-tooltips" class="primary" title="Read validity / expiry shown on hovering status buttons">Read tooltips</button>
+    <button id="btn-excel" class="primary" title="Export captured rows as .xlsx">Export Excel</button>
+    <button id="btn-stop" class="danger" hidden>Stop</button>
+    <button id="btn-clear" class="ghost" title="Clear captured rows and request log">Clear data</button>
+  </div>
+
+  <div class="progress" id="progress" hidden>
+    <div class="bar"><span id="bar-fill"></span></div>
+    <small id="progress-text"></small>
+  </div>
+
+  <details>
+    <summary>Settings</summary>
+    <label>Delay between requests (ms)
+      <input id="cfg-delay" type="number" min="200" step="100" value="500">
+    </label>
+    <button id="btn-save" class="ghost">Save settings</button>
+  </details>
+
+  <details>
+    <summary>Detected requests (<span id="req-count">0</span>)</summary>
+    <p class="hint">Open <a href="https://pepris.pesrp.edu.pk/parent_corner" target="_blank">Parents Corner</a> so the school table loads; the list endpoint appears here.</p>
+    <div id="requests" class="requests"></div>
+  </details>
+
+  <details>
+    <summary>Activity log</summary>
+    <div id="log" class="log"></div>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>
