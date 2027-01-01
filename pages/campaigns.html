@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Campaign Details — Polio Campaign Dashboard</title>
-<link rel="stylesheet" href="../assets/css/style.css?v=20261231j">
-<link rel="stylesheet" href="../assets/css/app.css?v=20261231j">
-  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261231j"></head>
+<link rel="stylesheet" href="../assets/css/style.css?v=20261231k">
+<link rel="stylesheet" href="../assets/css/app.css?v=20261231k">
+  <link rel="stylesheet" href="../assets/css/pages/campaigns.css?v=20261231k"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -60,7 +60,7 @@
         <div class="form-grid">
           <div><label for="e_name">Campaign name</label><input id="e_name"></div>
           <div><label for="e_type">Type</label><select id="e_type" aria-label="Campaign type"><option>NID</option><option>SNID</option></select></div>
-          <div><label for="e_status">Status</label><select id="e_status"><option value="planning">Planning</option><option value="active">Active</option><option value="catchup">Catch-up</option><option value="completed">Completed (awaiting Missed Children)</option><option value="closed">Closed</option></select></div>
+          <div><label for="e_status">Status</label><select id="e_status"><option value="planning">Planning</option><option value="active">Active</option><option value="catchup">Catch-up</option><option value="completed">Completed (awaiting Missed Children)</option><option value="closed">Ended</option></select></div>
           <div><label for="e_start">Start date</label><input type="date" id="e_start"></div>
           <div><label for="e_end">End date</label><input type="date" id="e_end"></div>
           <div><label for="e_year">Campaign year</label><input id="e_year" disabled></div>
@@ -105,14 +105,14 @@
     </div>
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261231j"></script>
-<script src="../assets/js/supabaseClient.js?v=20261231j"></script>
-<script src="../assets/js/nav.js?v=20261231j"></script>
-  <script src="../assets/js/ui.js?v=20261231j"></script>
-  <script src="../assets/js/kit.js?v=20261231j"></script>
-  <script src="../assets/js/context.js?v=20261231j"></script>
-<script src="../assets/js/crud.js?v=20261231j"></script>
-<script src="../assets/js/validators.js?v=20261231j"></script>
+<script src="../assets/js/config.js?v=20261231k"></script>
+<script src="../assets/js/supabaseClient.js?v=20261231k"></script>
+<script src="../assets/js/nav.js?v=20261231k"></script>
+  <script src="../assets/js/ui.js?v=20261231k"></script>
+  <script src="../assets/js/kit.js?v=20261231k"></script>
+  <script src="../assets/js/context.js?v=20261231k"></script>
+<script src="../assets/js/crud.js?v=20261231k"></script>
+<script src="../assets/js/validators.js?v=20261231k"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -129,7 +129,8 @@ async function loadList() {
   const { data, error } = await supabaseClient.from("campaigns").select("id, name, campaign_type, start_date, end_date, total_days, catchup_days, status").order("start_date", { ascending: false });
   if (error) { $("list").innerHTML = `<tr><td colspan="6">${UI.empty({ icon: "bi-exclamation-triangle", title: "Could not load campaigns", text: error.message })}</td></tr>`; return; }
   $("list").innerHTML = data.length ? data.map(c => `<tr><td data-label="Name">${esc(c.name)}</td><td data-label="Type">${c.campaign_type}</td><td data-label="Dates">${c.start_date} → ${c.end_date}</td><td data-label="Days">${c.total_days} regular + ${c.catchup_days ?? 3} catch-up</td>
-      <td data-label="Status"><span class="ds-pill ds-pill--ok">${c.status}</span></td><td data-label=""><button class="ds-btn ds-btn--secondary ds-btn--sm" onclick="openCampaign('${c.id}')">Open / edit</button></td></tr>`).join("")
+      <td data-label="Status"><span class="ds-pill ${PILL[c.status] || "ds-pill--ok"}">${CAMP_STATUS_LABEL[c.status] || c.status}</span></td>
+      <td data-label="" class="ds-row-actions"><button class="ds-btn ds-btn--secondary ds-btn--sm" onclick="openCampaign('${c.id}')">Open / edit</button>${c.status === "closed" ? "" : `<button class="ds-btn ds-btn--ghost ds-btn--sm" onclick="endCampaign('${c.id}')"><i class="bi bi-flag-fill"></i> End campaign</button>`}</td></tr>`).join("")
     : `<tr><td colspan="6">${UI.empty({ icon: "bi-flag", title: "No campaigns yet", text: "Create the first campaign to start planning.", action: '<button class="ds-btn ds-btn--sm" type="button" id="emptyNew">+ New campaign</button>' })}</td></tr>`;
   const en = document.getElementById("emptyNew"); if (en) en.onclick = () => { $("newCard").style.display = "block"; syncNew("reg"); };
 }
@@ -139,6 +140,8 @@ $("newBtn").onclick = () => { $("newCard").style.display = "block"; syncNew("reg
 /* ---------- campaign hub header: name, dates, day chips, status stepper ---------- */
 const STATUS_STEPS = ["planning", "active", "catchup", "closed"];
 const HUB_STATUS = { planning: "Planning", active: "Active", catchup: "Catch-up", closed: "Closed" };
+const CAMP_STATUS_LABEL = { planning: "Planning", active: "Active", catchup: "Catch-up", completed: "Completed", closed: "Ended" };
+const PILL = { planning: "ds-pill--accent", active: "ds-pill--ok", catchup: "ds-pill--warn", completed: "ds-pill--info", closed: "ds-pill--off" };
 function dayChipsHtml(c) {
   const chips = [];
   const reg = Number(c.total_days || 0), end = c.end_date;
@@ -220,8 +223,70 @@ $("campaignForm").addEventListener("submit", async (e) => {
       catch (e3) { UI.bad("The campaign was created, but the plan data could not be copied: " + (e3.message || e3) + "\nYou can copy it later from Campaign Details."); }
     }
     $("campaignForm").reset(); $("newCard").style.display = "none"; await loadList(); openCampaign(data.id);
+    /* A district runs one campaign at a time. Ask about the ones still open — the database
+       clears the previous campaign only when its Missed Children Report is done, so any it
+       refuses are reported rather than silently skipped. */
+    try {
+      const { data: stillOpen } = await supabaseClient.from("campaigns")
+        .select("id, name, status, missed_children_status").neq("id", data.id).neq("status", "closed")
+        .order("start_date", { ascending: false });
+      if (stillOpen && stillOpen.length) {
+        const names = stillOpen.map(c => `• ${c.name}`).join("\n");
+        const yes = await UI.confirm({
+          title: "End the previous campaign?",
+          body: `“${data.name}” has been created. These campaigns are still open:\n\n${names}\n\n` +
+                "Mark them as ended? Staff, teams and all their data stay in the system and carry over to the new campaign. " +
+                "A campaign whose Missed Children Report is still pending cannot be ended — you will be told which.",
+          confirmLabel: "End them", cancelLabel: "Leave them open",
+        });
+        if (yes) {
+          const refused = [];
+          for (const c of stillOpen) {
+            const { error: ee } = await supabaseClient.from("campaigns").update({ status: "closed" }).eq("id", c.id);
+            if (ee) refused.push(`${c.name}: ${/Missed Children Report/i.test(ee.message || "") ? "Missed Children Report still pending" : (ee.message || "could not be ended")}`);
+          }
+          await loadList();
+          if (refused.length) UI.bad("Some campaigns were left open:\n\n" + refused.join("\n"));
+          else UI.ok(`${stillOpen.length} campaign${stillOpen.length === 1 ? "" : "s"} marked as ended.`);
+        }
+      }
+    } catch (e4) { console.error("Could not check the other campaigns", e4); }
   } catch (err) { showFormError($("newErr"), err); }
 });
+
+/* One-tap "End campaign" from the list: same thing the Status dropdown does when set to
+   Closed, but without opening the campaign first. The database still has the last word —
+   campaign_closure_guard() refuses while the Missed Children Report is pending — so that
+   refusal is caught here and explained instead of shown as a raw database error. */
+async function endCampaign(id) {
+  const { data: c, error: ce } = await supabaseClient.from("campaigns")
+    .select("id, name, status, missed_children_status, missed_children_note").eq("id", id).single();
+  if (ce) return UI.bad(ce.message);
+  if (!c) return UI.bad("That campaign no longer exists.");
+  if (c.status === "closed") return UI.ok("This campaign is already ended.");
+
+  const ok = await UI.confirm({
+    title: `End “${c.name}”?`,
+    body: "The campaign is marked as ended. Staff, teams and all their data stay in the system and " +
+          "carry over to the next campaign; a copy of the final roster is saved. " +
+          "You can set it back to another status later from the Status dropdown.",
+    confirmLabel: "End campaign", cancelLabel: "Keep it open", danger: true,
+  });
+  if (!ok) return;
+
+  const { data, error } = await supabaseClient.from("campaigns")
+    .update({ status: "closed" }).eq("id", id).select("id, name, status").single();
+  if (error) {
+    if (/Missed Children Report/i.test(error.message || "")) {
+      UI.bad(`${c.name} cannot be ended yet — its Missed Children Report is still pending. ` +
+             `Open the campaign, enter the missed children (or mark that none were missed), then end it.`);
+      return;
+    }
+    return UI.bad(error.message || "The campaign could not be ended.");
+  }
+  await loadList();
+  UI.ok(`“${data.name}” is marked as ended.`);
+}
 
 async function openCampaign(id) {
   const { data, error } = await supabaseClient.from("campaigns").select("*").eq("id", id).single();

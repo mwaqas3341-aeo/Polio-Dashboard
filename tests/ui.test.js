@@ -415,3 +415,28 @@ test("audit_trigger_fn() works on the tables that have no id column", () => {
   assert.ok(/to_jsonb\(new\) ->> 'id'/.test(mig), "the fix must read id from the row's JSON, not new.id directly");
   assert.ok(!/values \(actor, 'insert', tg_table_name, new\.id/.test(mig), "it must not reference new.id directly");
 });
+
+test("each open campaign has its own End campaign button", () => {
+  const page = read("pages/campaigns.html");
+  assert.ok(/function endCampaign\(/.test(page), "campaigns.html must define endCampaign()");
+  // the row action is only rendered while the campaign is not already ended
+  assert.ok(/c\.status === "closed" \? "" : `[^`]*End campaign/.test(page),
+    "the End campaign button must not be shown for a campaign that is already ended");
+  assert.ok(/onclick="endCampaign\('\$\{c\.id\}'\)"/.test(page), "the list row must call endCampaign with the campaign id");
+  // the database refuses to close while the Missed Children Report is pending; say so plainly
+  assert.ok(/Missed Children Report/i.test(page.slice(page.indexOf("function endCampaign"), page.indexOf("async function openCampaign"))),
+    "endCampaign() must explain the pending-Missed-Children refusal");
+  // and it must confirm before writing
+  const fn = page.slice(page.indexOf("function endCampaign"), page.indexOf("async function openCampaign"));
+  assert.ok(/UI\.confirm/.test(fn) && /status: "closed"/.test(fn), "endCampaign() must confirm before it writes the status");
+  assert.ok(fn.indexOf("UI.confirm") < fn.indexOf('status: "closed"'), "the confirm must come before the write");
+});
+
+test("creating a campaign offers to end the previous one", () => {
+  const page = read("pages/campaigns.html");
+  const submit = page.slice(page.indexOf('addEventListener("submit"'), page.indexOf("async function endCampaign"));
+  assert.ok(/End the previous campaign\?/.test(submit), "the create flow must ask about campaigns still open");
+  assert.ok(/neq\("status", "closed"\)/.test(submit), "it must only consider campaigns that are not already ended");
+  assert.ok(/status: "closed"/.test(submit), "confirming must mark them closed");
+  assert.ok(/refused\.length/.test(submit), "a campaign the database refuses must be reported, not silently skipped");
+});
