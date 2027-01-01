@@ -506,13 +506,27 @@ test("the dashboard shows roster health, counting real gaps instead of hiding th
 test("Accounts can list the people whose CNIC picture is missing", () => {
   const page = read("pages/accounts.html");
   assert.ok(/id="picSel"/.test(page), "Accounts needs a CNIC-pictures filter");
-  assert.ok(/<option value="missing">Missing a picture<\/option>/.test(page), "it must offer a missing-a-picture option");
+  assert.ok(/<option value="missing">No picture on file<\/option>/.test(page), "it must offer a no-picture-on-file option");
   assert.ok(/cnic_pic_front_path/.test(page) && /cnic_pic_back_path/.test(page),
     "the filter must read the actual picture columns");
   assert.ok(/picMissing: !s\.cnic_pic_front_path \|\| !s\.cnic_pic_back_path/.test(page),
     "either picture missing counts as incomplete");
   assert.ok(/pics === "missing" \? p\.picMissing : !p\.picMissing/.test(page), "the filter must be applied in draw()");
-  assert.ok(/Pic missing/.test(page), "the row itself must show the gap, not only the filter");
+  assert.ok(/No picture/.test(page), "the row itself must show the gap, not only the filter");
+  /* The pictures are not available and will not be provided, so the app records the fact and
+     stops asking for them: no "not uploaded yet" nagging, no warning colour, no "still to
+     complete" on the dashboard. The database does not block a picture-less placement
+     (migration 0023), so nothing is actually stuck. */
+  for (const f of ["dashboard.html", "pages/staff.html", "pages/pdf-downloads.html"]) {
+    const src = read(f);
+    // "not uploaded yet" for the *CNIC pictures* is the nagging wording that is gone; the two
+    // area-map inputs still legitimately say "Not uploaded yet" until a map is added.
+    assert.ok(!/CNIC[^`"]{0,40}not uploaded/i.test(src), f + " must not nag about CNIC pictures");
+    assert.ok(!/picture not uploaded/i.test(src), f + " must say 'not available', not 'not uploaded'");
+    assert.ok(!/still to complete/.test(src), f + " must not call the gap an unfinished task");
+  }
+  assert.ok(/picture not available/.test(read("assets/js/cnicpdf.js")),
+    "the CNIC PDF placeholder must read 'picture not available'");
   assert.ok(/\["kindSel", "stSel", "picSel"\]/.test(page), "changing the picture filter must redraw the table");
 });
 

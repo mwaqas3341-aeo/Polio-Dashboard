@@ -6,7 +6,7 @@
 <title>Today — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="assets/css/app.css?v=20261232b">
+<link rel="stylesheet" href="assets/css/app.css?v=20261232c">
 </head>
 <body>
   <div class="app-shell ds-shell">
@@ -41,14 +41,14 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-  <script src="assets/js/config.js?v=20261232b"></script>
-  <script src="assets/js/supabaseClient.js?v=20261232b"></script>
-  <script src="assets/js/password.js?v=20261232b"></script>
-  <script src="assets/js/nav.js?v=20261232b"></script>
-  <script src="assets/js/ui.js?v=20261232b"></script>
-  <script src="assets/js/kit.js?v=20261232b"></script>
-  <script src="assets/js/context.js?v=20261232b"></script>
-  <script src="assets/js/validators.js?v=20261232b"></script>
+  <script src="assets/js/config.js?v=20261232c"></script>
+  <script src="assets/js/supabaseClient.js?v=20261232c"></script>
+  <script src="assets/js/password.js?v=20261232c"></script>
+  <script src="assets/js/nav.js?v=20261232c"></script>
+  <script src="assets/js/ui.js?v=20261232c"></script>
+  <script src="assets/js/kit.js?v=20261232c"></script>
+  <script src="assets/js/context.js?v=20261232c"></script>
+  <script src="assets/js/validators.js?v=20261232c"></script>
   <script>
     const E = UI.esc;
     let ME = null, CAMP = null;
@@ -231,11 +231,16 @@
         const noMap = staff.filter(s => s.designation === "aic" && !s.area_map_path);
 
         const cards = [];
-        cards.push(K.stat({
-          label: "No CNIC picture", value: noPic.length,
-          note: noPic.length ? `${noPic.length} person(s) print with a “picture not uploaded” box` : "Every person has both pictures",
-          tone: noPic.length ? "warn" : "ok", href: PDC.href("pages/staff.html"),
-        }));
+        /* The CNIC pictures for these people are not available and will not be provided, so this
+           is recorded information, not an outstanding task: the database no longer blocks a
+           picture-less placement (migration 0023), so nothing is actually stuck. Neutral note,
+           no warning tone. */
+        if (noPic.length)
+          cards.push(K.stat({
+            label: "CNIC picture not available", value: noPic.length,
+            note: "Recorded in Staff · their CNIC prints are marked “picture not available”",
+            href: PDC.href("pages/staff.html"),
+          }));
         if (expired.length || expiring.length)
           cards.push(K.stat({
             label: "CNIC expiry", value: expired.length ? expired.length : expiring.length,
@@ -250,8 +255,8 @@
         cards.forEach(c => host.appendChild(c));
         section.hidden = false;
         document.getElementById("healthSub").textContent = noPic.length
-          ? `${noPic.length} of ${staff.length} still to complete — open Staff to upload`
-          : "Everything on file";
+          ? `${noPic.length} of ${staff.length} have no picture on file`
+          : "Pictures on file for everyone";
       } catch (err) {
         section.hidden = true;   /* a health card must never break the dashboard */
         console.error("Roster health", err);

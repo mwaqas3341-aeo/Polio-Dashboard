@@ -5,8 +5,8 @@
 <title>Staff — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20261232b">
-  <link rel="stylesheet" href="../assets/css/pages/staff.css?v=20261232b"></head>
+<link rel="stylesheet" href="../assets/css/app.css?v=20261232c">
+  <link rel="stylesheet" href="../assets/css/pages/staff.css?v=20261232c"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -65,15 +65,15 @@
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261232b"></script>
-<script src="../assets/js/supabaseClient.js?v=20261232b"></script>
-<script src="../assets/js/nav.js?v=20261232b"></script>
-  <script src="../assets/js/ui.js?v=20261232b"></script>
-  <script src="../assets/js/kit.js?v=20261232b"></script>
-  <script src="../assets/js/context.js?v=20261232b"></script>
-<script src="../assets/js/crud.js?v=20261232b"></script>
-<script src="../assets/js/validators.js?v=20261232b"></script>
-<script src="../assets/js/images.js?v=20261232b"></script>
+<script src="../assets/js/config.js?v=20261232c"></script>
+<script src="../assets/js/supabaseClient.js?v=20261232c"></script>
+<script src="../assets/js/nav.js?v=20261232c"></script>
+  <script src="../assets/js/ui.js?v=20261232c"></script>
+  <script src="../assets/js/kit.js?v=20261232c"></script>
+  <script src="../assets/js/context.js?v=20261232c"></script>
+<script src="../assets/js/crud.js?v=20261232c"></script>
+<script src="../assets/js/validators.js?v=20261232c"></script>
+<script src="../assets/js/images.js?v=20261232c"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const PAGE = 15;
@@ -98,7 +98,7 @@ const bankFromInput = (v) => { v = (v || "").trim(); if (!v) return null; const 
   return banks.find(b => b.code === code) || banks.find(b => b.name.toLowerCase() === v.toLowerCase()) || null; };
 const badge = (s) => `<span class="badge ${s === "active" ? "ok" : "attention"}">${STATUS_LABEL[s] || s}</span>`;
 function cnicLine(s) {
-  if (!s.cnic_pic_front_path || !s.cnic_pic_back_path) return `<b style="color:#9b1c1c">CNIC pictures not uploaded yet</b>`;
+  if (!s.cnic_pic_front_path || !s.cnic_pic_back_path) return `<span style="color:#64748b">CNIC picture not available</span>`;
   if (s.cnic_lifetime) return "CNIC ✓ lifetime";
   if (!s.cnic_expiry) return `<b style="color:#9b1c1c">CNIC expiry date missing</b>`;
   const days = Math.round((new Date(s.cnic_expiry + "T00:00:00Z") - new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z")) / 864e5);
@@ -417,7 +417,7 @@ function wirePerson(p) {
     prev.src = URL.createObjectURL(file); prev.style.display = "block"; $(`${p}_${f}st`).textContent = "New picture chosen ✓"; };
   for (const f of ["f", "b"]) rotBtn($(`${p}_${f}file`), $(`${p}_${f}prev`), $(`${p}_${f}st`), "cnic");
   $(`${p}_life`).onchange = (e) => { $(`${p}_exp`).disabled = e.target.checked; if (e.target.checked) $(`${p}_exp`).value = ""; };
-  $(`${p}_ffile`).dataset.existing = ""; $(`${p}_bfile`).dataset.existing = ""; $(`${p}_fst`).textContent = "Not uploaded yet"; $(`${p}_bst`).textContent = "Not uploaded yet";
+  $(`${p}_ffile`).dataset.existing = ""; $(`${p}_bfile`).dataset.existing = ""; $(`${p}_fst`).textContent = "No picture on file"; $(`${p}_bst`).textContent = "No picture on file";
   $(`${p}_iban`).oninput = (e) => { e.target.value = Validate.normalizeIban(e.target.value); upd(); };
   $(`${p}_bank`).oninput = upd; $(`${p}_bank`).onchange = upd;
 }
@@ -430,7 +430,7 @@ function fillPerson(p, s) {
   if (s.bank_code || s.iban) $(`${p}_bank`).closest("details").open = true; $(`${p}_iban`).dispatchEvent(new Event("input"));
   $(`${p}_life`).checked = !!s.cnic_lifetime; $(`${p}_exp`).disabled = !!s.cnic_lifetime; $(`${p}_exp`).value = s.cnic_expiry || ""; $(`${p}_exp`).dataset.orig = s.cnic_expiry || "";
   for (const [side, f] of [["front", "f"], ["back", "b"]]) { const path = s[`cnic_pic_${side}_path`]; $(`${p}_${f}file`).dataset.existing = path || "";
-    $(`${p}_${f}st`).innerHTML = path ? "Uploaded ✓ — choose a file only if you want to replace it." : "Not uploaded yet";
+    $(`${p}_${f}st`).innerHTML = path ? "Uploaded ✓ — choose a file only if you want to replace it." : "No picture on file";
     if (path) previewExisting(p, f, path); }
 }
 async function previewExisting(p, f, path) { const u = await signedUrl(path); const img = $(`${p}_${f}prev`); if (u && img) { img.src = u; img.style.display = "block"; } else if (img) $(`${p}_${f}st`).innerHTML += " <span style=\"color:#9b1c1c\">(the picture could not be loaded)</span>"; }
@@ -487,7 +487,7 @@ async function viewCnic(id) {
   const { data } = ps.length ? await supabaseClient.storage.from("staff-documents").createSignedUrls(ps, 900) : { data: [] };
   const u = new Map((data || []).map(d => [d.path, d.signedUrl]));
   let box = document.getElementById("cnicBox"); if (!box) { box = document.createElement("div"); box.id = "cnicBox"; document.body.appendChild(box); box.addEventListener("click", (e) => { if (e.target === box || e.target.dataset.close) box.style.display = "none"; }); document.addEventListener("keydown", (e) => { if (e.key === "Escape") box.style.display = "none"; }); }
-  const img = (l, q) => q && u.get(q) ? `<div><div class="muted" style="margin-bottom:3px"><b>${l}</b> · <a href="${u.get(q)}" target="_blank" rel="noopener">open in new tab</a> <button class="btn small ghost" type="button" data-rotp="${esc(q)}">&#10227; Rotate</button> <button class="btn small ghost" type="button" style="color:#9b1c1c;" data-delp="${esc(q)}" data-col="${l === "Front" ? "cnic_pic_front_path" : "cnic_pic_back_path"}">&#128465; Delete picture</button></div><img src="${u.get(q)}" alt="CNIC ${l}" data-kind="cnic"></div>` : `<div><div class="muted"><b>${l}</b></div><p style="color:#9b1c1c"><b>Picture not uploaded yet</b></p></div>`;
+  const img = (l, q) => q && u.get(q) ? `<div><div class="muted" style="margin-bottom:3px"><b>${l}</b> · <a href="${u.get(q)}" target="_blank" rel="noopener">open in new tab</a> <button class="btn small ghost" type="button" data-rotp="${esc(q)}">&#10227; Rotate</button> <button class="btn small ghost" type="button" style="color:#9b1c1c;" data-delp="${esc(q)}" data-col="${l === "Front" ? "cnic_pic_front_path" : "cnic_pic_back_path"}">&#128465; Delete picture</button></div><img src="${u.get(q)}" alt="CNIC ${l}" data-kind="cnic"></div>` : `<div><div class="muted"><b>${l}</b></div><p style="color:#64748b"><b>Picture not available</b></p></div>`;
   box.innerHTML = `<div class="inner"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px"><div><b>${esc(r.full_name)}</b> <span class="muted">· CNIC ${esc(r.cnic)}</span></div><button class="btn small" type="button" data-close="1">Close ✕</button></div><div class="pair">${img("Front", r.cnic_pic_front_path)}${img("Back", r.cnic_pic_back_path)}</div></div>`;
   box.style.display = "flex";
   box.querySelectorAll("img[data-kind]").forEach(im => ImgTools.previewBox(im, "cnic"));          // shown the way it prints in the PDF

@@ -38,7 +38,7 @@ function buildCnicPdf({ jsPDF, title, subtitle, groups, getImage, generatedOn, t
     doc.setDrawColor(120).setLineWidth(0.25);
     if (!img) {
       doc.setLineDashPattern([1.2, 1.2], 0); doc.rect(x, yy, FW, FH); doc.setLineDashPattern([], 0);
-      doc.setFont("helvetica", "italic").setFontSize(9).setTextColor(150); doc.text(`${label} picture not uploaded`, x + FW / 2, yy + FH / 2, { align: "center" });
+      doc.setFont("helvetica", "italic").setFontSize(9).setTextColor(150); doc.text(`${label} picture not available`, x + FW / 2, yy + FH / 2, { align: "center" });
       return false;
     }
     doc.rect(x, yy, FW, FH);                                   // the official card outline
