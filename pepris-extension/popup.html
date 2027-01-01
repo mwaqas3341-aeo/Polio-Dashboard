@@ -17,10 +17,10 @@
 
   <div class="actions">
     <button id="btn-refresh" title="Re-read the visible table">Refresh data</button>
-    <button id="btn-collect" class="primary" title="Replay the DataTables request to load every page">Collect all pages</button>
+    <button id="btn-collect" class="primary" title="Collect every page in the background (survives tab switching)">Start collection</button>
+    <button id="btn-pause" class="danger" hidden>Pause</button>
     <button id="btn-tooltips" class="primary" title="Read validity / expiry shown on hovering status buttons">Read tooltips</button>
     <button id="btn-excel" class="primary" title="Export captured rows as .xlsx">Export Excel</button>
-    <button id="btn-stop" class="danger" hidden>Stop</button>
     <button id="btn-diag" class="ghost" title="Copy collection diagnostics to clipboard">Copy diagnostics</button>
     <button id="btn-clear" class="ghost" title="Clear captured rows and request log">Clear data</button>
   </div>
@@ -33,14 +33,14 @@
   <details>
     <summary>Settings</summary>
     <label>Delay between requests (ms)
-      <input id="cfg-delay" type="number" min="200" step="100" value="500">
+      <input id="cfg-delay" type="number" min="200" step="100" value="400">
     </label>
     <button id="btn-save" class="ghost">Save settings</button>
   </details>
 
   <details>
     <summary>Detected requests (<span id="req-count">0</span>)</summary>
-    <p class="hint">Open <a href="https://pepris.pesrp.edu.pk/parent_corner" target="_blank">Parents Corner</a> so the school table loads; the list endpoint appears here.</p>
+    <p class="hint">Open <a href="https://pepris.pesrp.edu.pk/parent_corner" target="_blank">Parents Corner</a>, apply your district filter, then start collection.</p>
     <div id="requests" class="requests"></div>
   </details>
 

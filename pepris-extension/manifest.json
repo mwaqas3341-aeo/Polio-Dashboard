@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
   "name": "PEPRIS Parents Corner Exporter",
-  "version": "0.1.2",
-  "description": "Capture private school records from PEPRIS Parents Corner, export to Excel, and download e-license certificates as PDFs named after each school.",
+  "version": "0.2.0",
+  "description": "Capture private school records from PEPRIS Parents Corner, export to Excel, and read hover validity tooltips. Runs reliably in the background.",
   "permissions": [
     "downloads",
     "storage",
     "activeTab",
     "tabs",
-    "webRequest"
+    "webRequest",
+    "offscreen",
+    "alarms"
   ],
   "host_permissions": [
     "https://pepris.pesrp.edu.pk/*",

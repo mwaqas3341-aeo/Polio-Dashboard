@@ -1,13 +1,12 @@
 /* PEPRIS Exporter — isolated-world content script.
- * Relays observed network events, scrapes visible table rows (including button
- * text and tooltip attributes), replays the DataTables request for all pages,
- * and probes hover tooltips on status / e-license buttons.
+ * Relays observed network events to the service worker, captures visible rows
+ * on every table redraw, probes hover tooltips, and can advance the table's
+ * own Next button as a fallback (driven by the offscreen collector).
  */
 (() => {
   'use strict';
   const S = self.PeprisShared;
   let badge = null;
-
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const updateBadge = (count) => {
@@ -24,11 +23,11 @@
     badge.textContent = `PEPRIS Exporter · ${count} row${count === 1 ? '' : 's'} captured`;
   };
 
-  // Relay network events from hook.js (MAIN world)
   window.addEventListener('message', (event) => {
     if (event.source !== window || !event.data || event.data.__peprisExt !== true) return;
     if (event.data.kind === 'network') {
-      chrome.runtime.sendMessage({ type: 'NETWORK_EVENT', payload: event.data.payload }, () => {
+      chrome.runtime.sendMessage({ type: 'NETWORK_EVENT', payload: event.data.payload }, (res) => {
+        if (res && typeof res.total === 'number') updateBadge(res.total);
         void chrome.runtime.lastError;
       });
     }
@@ -45,11 +44,10 @@
 
   const rowKeyOf = (tr) => {
     const text = (tr.innerText || '').replace(/\s+/g, ' ');
-    const num = text.match(/\b\d{8,10}\b/);
+    const num = text.match(/\b\d{7,10}\b/);
     return num ? num[0] : text.slice(0, 100);
   };
 
-  // Scrape the currently rendered table (fallback & to pick up buttons/tooltips)
   const scrapeDom = () => {
     const snapshots = [];
     for (const table of Array.from(document.querySelectorAll('table'))) {
@@ -77,19 +75,20 @@
     return snapshots;
   };
 
-  const sendSnapshot = () => {
+  const sendSnapshot = () => new Promise((resolve) => {
     try {
-      const payload = scrapeDom();
-      if (payload.length) {
-        chrome.runtime.sendMessage({ type: 'DOM_SNAPSHOT', payload }, () => { void chrome.runtime.lastError; });
-      }
-    } catch (_) { /* ignore */ }
-  };
-  // Also capture rows whenever DataTables redraws a tbody (pagination / filtering)
+      chrome.runtime.sendMessage({ type: 'DOM_SNAPSHOT', payload: scrapeDom() }, (res) => {
+        if (res && typeof res.total === 'number') updateBadge(res.total);
+        void chrome.runtime.lastError;
+        resolve();
+      });
+    } catch (_) { resolve(); }
+  });
+
   let snapTimer = null;
   const scheduleSnapshot = () => {
     clearTimeout(snapTimer);
-    snapTimer = setTimeout(sendSnapshot, 300);
+    snapTimer = setTimeout(() => { sendSnapshot(); }, 250);
   };
   const observeTables = () => {
     for (const table of document.querySelectorAll('table')) {
@@ -101,9 +100,10 @@
     }
   };
   setTimeout(() => { observeTables(); sendSnapshot(); }, 1200);
-  document.addEventListener('click', () => setTimeout(() => { observeTables(); sendSnapshot(); }, 700), true);
+  document.addEventListener('click', () => setTimeout(() => { observeTables(); sendSnapshot(); }, 600), true);
+  document.addEventListener('change', () => setTimeout(() => { observeTables(); sendSnapshot(); }, 600), true);
 
-  // Probe hover tooltips (Bootstrap title/data-original-title/tooltip plugin)
+  // --- Tooltip probing -----------------------------------------------------
   const probeTooltips = async (start, count) => {
     const tables = Array.from(document.querySelectorAll('table'));
     const allRows = [];
@@ -117,7 +117,6 @@
       const candidates = Array.from(tr.querySelectorAll('[title], [data-original-title], [data-content], [data-toggle="tooltip"], button, a'))
         .filter((el) => el.getAttribute('title') || el.getAttribute('data-original-title') ||
           el.getAttribute('data-content') || (el.getAttribute('data-toggle') || '').includes('tooltip'));
-      // Fall back to all cells' buttons if no explicit tooltip attribute was found
       const targets = candidates.length ? candidates : Array.from(tr.querySelectorAll('td button, td a'));
       let found = '';
       for (const el of targets) {
@@ -146,68 +145,7 @@
     return { results, totalRows: allRows.length, nextStart: start + slice.length };
   };
 
-  // Detect whether the captured list endpoint pages via start/length or page=N
-  const detectPaging = (request) => {
-    const raw = String(request.url || '') + ' ' + String(request.body || '');
-    const hasStart = /(?:^|[?&"'])start(?:['"]?\s*[:=])/i.test(raw);
-    const hasPage = /(?:^|[?&"'])page(?:[_-]?(?:no|num|number))?(?:['"]?\s*[:=])/i.test(raw);
-    const pageMatch = raw.match(/[?&"']page(?:[_-]?(?:no|num|number))?['"]?\s*[:=]\s*(\d+)/i);
-    return {
-      style: hasPage && !hasStart ? 'page' : 'start',
-      pageOneBased: pageMatch ? Number(pageMatch[1]) > 0 : true,
-      initialPage: pageMatch ? Number(pageMatch[1]) : null
-    };
-  };
-
-  // Replay a captured request with new paging params while preserving all
-  // existing filter parameters (district, tehsil, search, columns, etc.).
-  const buildPagedRequest = (request, state) => {
-    const u = new URL(request.url, location.origin);
-    const q = u.searchParams;
-    let body = String(request.body || '');
-    let json = null;
-    if (body.trim().startsWith('{')) {
-      try { json = JSON.parse(body); } catch (_) { json = null; }
-    }
-    const b = json ? null : new URLSearchParams(body);
-    const setParam = (name, value, onlyIfPresent) => {
-      const inQ = q.has(name);
-      const inB = !!(b && b.has(name));
-      const inJ = !!(json && Object.prototype.hasOwnProperty.call(json, name));
-      if (!inQ && !inB && !inJ) {
-        if (onlyIfPresent) return;
-        q.set(name, String(value));
-        return;
-      }
-      if (inQ) q.set(name, String(value));
-      if (inB) b.set(name, String(value));
-      if (inJ) json[name] = typeof json[name] === 'number' ? Number(value) : String(value);
-    };
-
-    if (state.style === 'page') {
-      q.delete('start'); if (b) b.delete('start'); if (json) delete json.start;
-      setParam('page', state.page);
-      setParam('per_page', String(state.pageSize), true);
-      setParam('length', String(state.pageSize), true);
-      setParam('limit', String(state.pageSize), true);
-    } else {
-      q.delete('page'); if (b) b.delete('page'); if (json) delete json.page;
-      setParam('start', state.start);
-      setParam('length', state.pageSize);
-      if (q.has('draw') || (b && b.has('draw')) || (json && 'draw' in json)) {
-        setParam('draw', Math.floor(Date.now() / 100));
-      }
-    }
-    if (json) body = JSON.stringify(json);
-    else if (b) body = b.toString();
-    u.search = q.toString();
-    return { url: u.toString(), body };
-  };
-
-  let collectAbort = false;
-
-  // Fallback: drive the page's own "Next" control so the site generates the
-  // correct filtered requests itself, regardless of its AJAX parameter names.
+  // --- UI Next fallback ----------------------------------------------------
   const setLargestPageLength = () => {
     for (const select of Array.from(document.querySelectorAll('select'))) {
       const opts = Array.from(select.options || []);
@@ -240,128 +178,26 @@
   };
 
   const rowFingerprint = () => Array.from(document.querySelectorAll('table tbody tr')).map((tr) => rowKeyOf(tr)).join('|');
+  let uiInitialized = false;
 
-  const snapshotNow = () => new Promise((resolve) => {
-    try {
-      chrome.runtime.sendMessage({ type: 'DOM_SNAPSHOT', payload: scrapeDom() }, () => { void chrome.runtime.lastError; resolve(); });
-    } catch (_) { resolve(); }
-  });
-
-  const collectViaUi = async (delayMs, report) => {
-    const pageSizeLabel = setLargestPageLength();
-    await sleep(500);
-    let clicks = 0;
-    let stagnant = 0;
-    let last = rowFingerprint();
-    const maxClicks = 1500;
-    while (clicks < maxClicks && !collectAbort) {
-      const btn = nextPageButton();
-      if (!btn) break;
-      btn.click();
-      let changed = false;
-      for (let i = 0; i < 25; i++) {
-        await sleep(80);
-        const now = rowFingerprint();
-        if (now !== last) { changed = true; last = now; break; }
-      }
-      if (!changed) {
-        stagnant += 1;
-        if (stagnant >= 2) break;
-      } else {
-        stagnant = 0;
-      }
-      await snapshotNow();
-      clicks += 1;
-      if (report) report({ uiClicks: clicks });
-      await sleep(Math.max(120, Number(delayMs) || 500));
+  const uiNext = async () => {
+    if (!uiInitialized) {
+      uiInitialized = true;
+      const label = setLargestPageLength();
+      await sleep(500);
+      if (label) return { ok: true, label, changed: false };
     }
-    return { pageSizeLabel, clicks, stagnant };
-  };
-
-  const collectAllPages = async (request, delayMs, sendProgress) => {
-    collectAbort = false;
-    const detected = detectPaging(request);
-    const state = {
-      style: detected.style,
-      start: 0,
-      page: detected.initialPage !== null ? detected.initialPage : (detected.pageOneBased ? 1 : 0),
-      pageOneBased: detected.pageOneBased,
-      pageSize: 500
-    };
-    const seen = new Set();
-    const trace = [];
-    let pages = 0;
-    let total = null;
-    let emptyStreak = 0;
-    let switchedToPage = false;
-    let reason = '';
-    const maxPages = 2000;
-
-    while (pages < maxPages && !collectAbort) {
-      const req = buildPagedRequest(request, state);
-      const res = await fetch(req.url, {
-        method: request.method || 'GET',
-        credentials: 'include',
-        headers: request.method === 'POST'
-          ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }
-          : undefined,
-        body: request.method === 'POST' ? req.body : undefined
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status} on ${req.url}`);
-      const parsed = S.extractRows(await res.text());
-      const rows = parsed ? parsed.rows : [];
-      const fresh = rows.filter((r) => !seen.has(String(r.key)));
-      fresh.forEach((r) => seen.add(String(r.key)));
-
-      if (fresh.length) {
-        emptyStreak = 0;
-        await new Promise((resolve) => chrome.runtime.sendMessage(
-          { type: 'ADD_ROWS', payload: { rows: fresh, source: 'pagination', url: req.url } },
-          () => { void chrome.runtime.lastError; resolve(); }
-        ));
-      } else {
-        emptyStreak += 1;
-      }
-      const reportedTotal = parsed && (parsed.recordsFiltered ?? parsed.recordsTotal);
-      if (reportedTotal !== null && reportedTotal !== undefined) total = Number(reportedTotal);
-      if (trace.length < 60) {
-        trace.push({
-          p: pages + 1, style: state.style,
-          start: state.style === 'start' ? state.start : state.page,
-          size: state.pageSize, rows: rows.length, new: fresh.length,
-          total, first: rows[0] ? rows[0].key : ''
-        });
-      }
-      if (rows.length && rows.length < state.pageSize) state.pageSize = rows.length;
-      pages += 1;
-      if (sendProgress) sendProgress({ pages, rows: seen.size, total });
-
-      if (total !== null && seen.size >= total) { reason = 'reached reported total'; break; }
-      if (emptyStreak >= 2) { reason = 'server returned duplicate/empty pages'; break; }
-      if (pages >= maxPages) { reason = 'page limit reached'; break; }
-
-      // Some servers ignore `start` but honour `page=N` — try that once
-      if (emptyStreak === 1 && state.style === 'start' && !switchedToPage) {
-        switchedToPage = true;
-        state.style = 'page';
-        state.page = detected.pageOneBased ? 2 : 1;
-      } else if (state.style === 'page') {
-        state.page += 1;
-      } else {
-        state.start += rows.length || state.pageSize;
-      }
-      await new Promise((r) => setTimeout(r, Math.max(200, Number(delayMs) || 500)));
+    const btn = nextPageButton();
+    if (!btn) return { ok: false, reason: 'No Next button' };
+    const before = rowFingerprint();
+    btn.click();
+    let changed = false;
+    for (let i = 0; i < 25; i++) {
+      await sleep(80);
+      if (rowFingerprint() !== before) { changed = true; break; }
     }
-
-    const incomplete = total !== null ? seen.size < total : emptyStreak >= 2;
-    let ui = null;
-    if (incomplete && !collectAbort) {
-      ui = await collectViaUi(delayMs, (p) => {
-        if (sendProgress) sendProgress({ pages, rows: seen.size, total, uiClicks: p.uiClicks });
-      });
-      reason = (reason ? reason + '; ' : '') + `UI fallback: ${ui.clicks} next click(s)`;
-    }
-    return { pages, rows: seen.size, total, style: detected.style, incomplete, reason, trace, ui };
+    await sendSnapshot();
+    return { ok: changed, changed };
   };
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -370,17 +206,11 @@
       try {
         if (msg.type === 'DOM_SNAPSHOT_REQUEST') {
           sendResponse({ ok: true, snapshots: scrapeDom() });
-        } else if (msg.type === 'STOP_COLLECT') {
-          collectAbort = true;
-          sendResponse({ ok: true });
-        } else if (msg.type === 'COLLECT_ALL') {
-          const result = await collectAllPages(msg.request, msg.delayMs, (p) => {
-            chrome.runtime.sendMessage({ type: 'PROGRESS', payload: p }, () => { void chrome.runtime.lastError; });
-          });
-          sendResponse({ ok: true, result });
         } else if (msg.type === 'PROBE_TOOLTIPS') {
           const result = await probeTooltips(Number(msg.start) || 0, Number(msg.count) || 50);
           sendResponse({ ok: true, result });
+        } else if (msg.type === 'UI_NEXT') {
+          sendResponse({ ok: true, result: await uiNext() });
         } else {
           sendResponse({ ok: false, error: 'Unknown message' });
         }
