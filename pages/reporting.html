@@ -5,8 +5,8 @@
 <title>Reporting — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20270102d"><link rel="stylesheet" href="../assets/css/forms.css?v=20270102d">
-  <link rel="stylesheet" href="../assets/css/pages/reporting.css?v=20270102d"></head>
+<link rel="stylesheet" href="../assets/css/app.css?v=20270102e"><link rel="stylesheet" href="../assets/css/forms.css?v=20270102e">
+  <link rel="stylesheet" href="../assets/css/pages/reporting.css?v=20270102e"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -70,10 +70,10 @@
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20270102d"></script><script src="../assets/js/supabaseClient.js?v=20270102d"></script><script src="../assets/js/nav.js?v=20270102d"></script>
-  <script src="../assets/js/ui.js?v=20270102d"></script>
-  <script src="../assets/js/kit.js?v=20270102d"></script>
-  <script src="../assets/js/context.js?v=20270102d"></script><script src="../assets/js/outbox.js?v=20270102d"></script><script src="../assets/js/forms.js?v=20270102d"></script><script src="../assets/js/pdfx.js?v=20270102d"></script>
+<script src="../assets/js/config.js?v=20270102e"></script><script src="../assets/js/supabaseClient.js?v=20270102e"></script><script src="../assets/js/nav.js?v=20270102e"></script>
+  <script src="../assets/js/ui.js?v=20270102e"></script>
+  <script src="../assets/js/kit.js?v=20270102e"></script>
+  <script src="../assets/js/context.js?v=20270102e"></script><script src="../assets/js/outbox.js?v=20270102e"></script><script src="../assets/js/forms.js?v=20270102e"></script><script src="../assets/js/pdfx.js?v=20270102e"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = FS.esc;
 let B = null, me = null, uid = null, draft = {};
@@ -110,7 +110,7 @@ const dayInfo = () => { const v = $("daySel").value || "d1"; return { catchup: v
   if (PDC.get().campaignId) await load(); else $("gridM").innerHTML = `<p class="muted">Create a campaign first.</p>`;
 })();
 async function load() {
-  B = await FS.loadBase(PDC.get().campaignId);
+  try { B = await FS.loadBase(PDC.get().campaignId); } catch (e) { UI.bad(e.message || e); return; }
   $("aicSel").innerHTML = B.aics.map(a => `<option value="${a.id}">AIC ${E(a.aic_no)} — ${E(a.full_name)}</option>`).join("") || `<option value="">No Area Incharge</option>`;
   if (me.role === "aic" && me.staff_id) { $("aicSel").value = me.staff_id; $("aicSel").disabled = true; }
   const nd = FS.nDays(B); $("daySel").innerHTML = Array.from({ length: nd }, (_, i) => `<option value="d${i + 1}">Campaign Day ${i + 1} — ${FS.dayDate(B, i + 1)}</option>`).join("") + Array.from({ length: FS.nCatch(B) }, (_, i) => i + 1).map(k => `<option value="c${k}">Catch-up Day ${nd + k} — ${FS.dayDate(B, nd + k)}</option>`).join("");

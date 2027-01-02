@@ -102,8 +102,14 @@ const PDFX = (() => {
     if (!bytes || !bytes.byteLength) throw new Error("The PDF is empty (0 bytes).");
     let pdf; try { pdf = await open(bytes); } catch (e) { throw new Error("The PDF file could not be read back: " + (e.message || e)); }
     if (!pdf.numPages) throw new Error("The PDF has no pages.");
-    const c = await renderPage(pdf, 1, 400);
-    if (inkOf(c) < 40) throw new Error("The PDF came out blank, so nothing was downloaded. Please reload the page and try again; if it happens again tell the administrator.");
+    // Sample first / middle / last pages: checking only page 1 let multi-page
+    // PDFs with a blank page in the middle (e.g. a picture that failed to
+    // decode) pass verification and download incomplete.
+    const checkPages = [...new Set([1, Math.ceil(pdf.numPages / 2), pdf.numPages])];
+    for (const n of checkPages) {
+      const c = await renderPage(pdf, n, 400);
+      if (inkOf(c) < 40) throw new Error(`Page ${n} of the PDF came out blank, so nothing was downloaded. Please reload the page and try again; if it happens again tell the administrator.`);
+    }
     return { pages: pdf.numPages, pdf };
   }
 
@@ -154,7 +160,7 @@ const PDFX = (() => {
 
 
   /* ---------- micro plan documents: html sheets + full-page landscape maps in ONE pdf ----------
-     parts: [{ html: [page html…] }  |  { image: dataUrl | null, caption: "Team 15 — Day 1 map" }]
+     parts: [{ html: [page html…] }  |  { image: dataUrl | null, caption }  |  { loadImage: async () => dataUrl | null, caption }]
      Every map is placed on its own A4 LANDSCAPE sheet with no margins: the picture is scaled (never cropped, never stretched) as large as the sheet
      allows, under a thin caption line that says what the map is. A missing picture gets a clearly marked placeholder sheet, never a gap. */
   const A4L = [841.89, 595.28], CAP = 16;
@@ -181,8 +187,9 @@ const PDFX = (() => {
       } else {
         const page = out.addPage(A4L);
         page.drawText(ascii(part.caption), { x: 8, y: A4L[1] - 11, size: 9.5, font: bold, color: L.rgb(0, 0, 0), maxWidth: A4L[0] - 16 });
-        if (part.image) {
-          const im = await prepImage(part.image), emb = im.kind === "png" ? await out.embedPng(im.bytes) : await out.embedJpg(im.bytes), p = place(im.w, im.h);
+        const dataUrl = part.image || (part.loadImage ? await part.loadImage() : null);   // lazy parts fetch their picture only when reached, so a 100-map PDF never holds every photo in memory at once
+        if (dataUrl) {
+          const im = await prepImage(dataUrl), emb = im.kind === "png" ? await out.embedPng(im.bytes) : await out.embedJpg(im.bytes), p = place(im.w, im.h);
           page.drawImage(emb, { x: p.x, y: p.y, width: p.w, height: p.h });
         } else {
           page.drawText("Map picture not uploaded yet", { x: A4L[0] / 2 - 120, y: A4L[1] / 2, size: 20, font: reg, color: L.rgb(0.7, 0.1, 0.1) });

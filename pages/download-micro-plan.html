@@ -5,9 +5,9 @@
 <title>Download Micro Plan — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20270102d"><link rel="stylesheet" href="../assets/css/forms.css?v=20270102d">
-  <link rel="stylesheet" href="../assets/css/pages/microplan.css?v=20270102d">
-  <link rel="stylesheet" href="../assets/css/pages/download-micro-plan.css?v=20270102d"></head>
+<link rel="stylesheet" href="../assets/css/app.css?v=20270102e"><link rel="stylesheet" href="../assets/css/forms.css?v=20270102e">
+  <link rel="stylesheet" href="../assets/css/pages/microplan.css?v=20270102e">
+  <link rel="stylesheet" href="../assets/css/pages/download-micro-plan.css?v=20270102e"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -37,10 +37,10 @@
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20270102d"></script><script src="../assets/js/supabaseClient.js?v=20270102d"></script><script src="../assets/js/nav.js?v=20270102d"></script>
-  <script src="../assets/js/ui.js?v=20270102d"></script>
-  <script src="../assets/js/kit.js?v=20270102d"></script>
-  <script src="../assets/js/context.js?v=20270102d"></script><script src="../assets/js/forms.js?v=20270102d"></script><script src="../assets/js/pdfx.js?v=20270102d"></script>
+<script src="../assets/js/config.js?v=20270102e"></script><script src="../assets/js/supabaseClient.js?v=20270102e"></script><script src="../assets/js/nav.js?v=20270102e"></script>
+  <script src="../assets/js/ui.js?v=20270102e"></script>
+  <script src="../assets/js/kit.js?v=20270102e"></script>
+  <script src="../assets/js/context.js?v=20270102e"></script><script src="../assets/js/forms.js?v=20270102e"></script><script src="../assets/js/pdfx.js?v=20270102e"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = (t) => FS.esc(t), sleep = (ms) => new Promise(r => setTimeout(r, ms)), natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 let B = null, me = null, frameReady = null, busy = false;
@@ -61,17 +61,29 @@ async function loadCampaign() {
   say("Loading campaign…"); $("aicList").innerHTML = ""; $("dlAll").style.display = "none";
   try { B = await FS.loadBase(PDC.get().campaignId); } catch (e) { say("Could not load the campaign: " + E(e.message || e), "err"); return; }
   let aics = (B.aics || []).slice().sort((a, b) => a.aic_no - b.aic_no); if (isAic()) aics = aics.filter(a => a.id === me.staff_id);   // permissions: only what the account may see
-  const { data: fm } = await supabaseClient.from("campaign_forms").select("aic_staff_id, data").eq("campaign_id", B.campaign.id).eq("form_type", "plan_setup");
-  const plan = Object.fromEntries((fm || []).map(f => [f.aic_staff_id, (f.data || {}).teams || {}]));
-  aics.forEach(a => { const ts = FS.teamsOf(B, a.id); a.nTeams = ts.length; a.nDone = ts.filter(t => PS.teamDone((plan[a.id] || {})[t.team_no])).length; a.done = ts.length > 0 && a.nDone === ts.length; });
+  const { data: fm } = await supabaseClient.from("campaign_forms").select("aic_staff_id, form_type, data").eq("campaign_id", B.campaign.id).in("form_type", ["plan_setup", "campaign_setup"]);
+  const plan = Object.fromEntries((fm || []).filter(f => f.form_type === "plan_setup").map(f => [f.aic_staff_id, (f.data || {}).teams || {}]));
+  const caps = ((fm || []).find(f => f.form_type === "campaign_setup") || {}).data || {};
+  const nd = FS.nDays(B);
+  const [{ data: pls }, { data: maps }] = await Promise.all([
+    supabaseClient.from("operational_plans").select("team_id, campaign_day").eq("campaign_id", B.campaign.id).eq("status", "submitted"),
+    supabaseClient.from("team_day_maps").select("team_id, campaign_day").eq("campaign_id", B.campaign.id)]);
+  const subSet = new Set((pls || []).map(p => p.team_id + "|" + p.campaign_day)), mapSet = new Set((maps || []).map(m => m.team_id + "|" + m.campaign_day));
+  aics.forEach(a => { const ts = FS.teamsOf(B, a.id);
+    a.nTeams = ts.length; a.nDone = ts.filter(t => PS.teamDone((plan[a.id] || {})[t.team_no])).length; a.capsDone = PS.capsDone(caps);
+    a.done = ts.length > 0 && a.nDone === ts.length && a.capsDone;   // "completed" = questionnaire AND capsule question (plan/map counts shown for honesty)
+    const mob = ts.filter(t => t.team_type === "mobile");
+    a.expPlans = mob.length * nd; a.nPlans = mob.reduce((n, t) => n + Array.from({ length: nd }, (_, i) => i + 1).filter(d => subSet.has(t.id + "|" + d)).length, 0);
+    a.expMaps = mob.length * Math.min(nd, 3); a.nMaps = mob.reduce((n, t) => n + Array.from({ length: Math.min(nd, 3) }, (_, i) => i + 1).filter(d => mapSet.has(t.id + "|" + d)).length, 0);
+  });
   B.aics = aics;
-  $("aicList").innerHTML = aics.map(a => `<div class="aic-row"><div><b>AIC ${E(a.aic_no)} — ${E(a.full_name)}</b><small>${a.nTeams} team(s) · questionnaire answered for ${a.nDone} of ${a.nTeams}</small></div>
+  $("aicList").innerHTML = aics.map(a => `<div class="aic-row"><div><b>AIC ${E(a.aic_no)} — ${E(a.full_name)}</b><small>${a.nTeams} team(s) · questionnaire ${a.nDone}/${a.nTeams} · capsule question ${a.capsDone ? "done" : "pending"} · day plans submitted ${a.nPlans}/${a.expPlans} · maps uploaded ${a.nMaps}/${a.expMaps}</small></div>
     <div style="display:flex;gap:10px;align-items:center"><span class="st ${a.done ? "ok" : "no"}">${a.done ? "Plan completed" : "Plan not completed"}</span>
     <button class="btn" data-view="${a.id}" ${a.done ? "" : "disabled"}><i class="bi bi-eye"></i> View plan</button>
     <button class="btn" data-aic="${a.id}" ${a.done ? "" : "disabled"} title="${a.done ? "Download this AIC's micro plan" : "Available once the plan is completed"}"><i class="bi bi-download"></i> Download</button></div></div>`).join("");
   $("aicList").querySelectorAll("button[data-aic]").forEach(b => b.onclick = () => download(aics.filter(a => a.id === b.dataset.aic), false));
   $("aicList").querySelectorAll("button[data-view]").forEach(b => b.onclick = () => view(aics.find(a => a.id === b.dataset.view)));
-  const nd = aics.filter(a => a.done).length; $("dlAll").style.display = (!isAic() && nd > 1) ? "" : "none";
+  const nDoneA = aics.filter(a => a.done).length; $("dlAll").style.display = (!isAic() && nDoneA > 1) ? "" : "none";
   const nt = aics.reduce((n, a) => n + a.nTeams, 0);
   say(aics.length ? `${aics.length} Area Incharge(s) and ${nt} team(s) in ${E(B.geo.uc || "this union council")} — ${nd} plan(s) completed.` : "No Area Incharge is available for this campaign.", aics.length ? "muted" : "err");
 }
@@ -106,15 +118,14 @@ async function buildParts(aics, stats) {
     say(`Preparing ${E(who(a))}…`);
     const mp = await microplanPages(cw, a.id, ""); if (!mp.length) throw new Error(`The AIC Summary of ${who(a)} could not be prepared`);
     parts.push({ html: [mp[0]] }); stats.aics++;                                                                    // AIC Summary MP
-    const areaImg = await FS.imgData("staff-documents", a.area_map_path); if (!areaImg) stats.missing.push(`${who(a)} area map`);
-    parts.push({ image: areaImg, caption: `${who(a)} - AIC Area Map (8MP)` }); stats.maps++;                          // AIC area map, one full landscape page
+    parts.push({ loadImage: async () => { const d = await FS.imgData("staff-documents", a.area_map_path); if (!d) stats.missing.push(`${who(a)} area map`); return d; }, caption: `${who(a)} - AIC Area Map (8MP)` }); stats.maps++;   // AIC area map, one full landscape page (picture fetched lazily by assemble)
     const teams = FS.teamsOf(B, a.id).slice().sort((x, y) => natural(x.team_no, y.team_no));
     for (const t of teams) {
       say(`Preparing ${E(who(a))} — Team ${E(t.team_no)}…`);
       const pg = await microplanPages(cw, a.id, t.id); if (pg.length) parts.push({ html: pg }); else stats.missing.push(`Team ${t.team_no} micro plan sheet`); stats.teams++;
       if (t.team_type === "mobile") for (let d = 1; d <= Math.min(nd, 3); d++) {                                                 // one route map per mobile team per day
-        const img = await FS.imgData("operational-plans", by[t.id + "|" + d]); if (!img) stats.missing.push(`Team ${t.team_no} Day ${d} map`);
-        parts.push({ image: img, caption: `${who(a)} - Team ${t.team_no} - Day ${d} Route Map (7MP)` }); stats.maps++;
+        const path = by[t.id + "|" + d], label = `Team ${t.team_no} Day ${d} map`;
+        parts.push({ loadImage: async () => { const im = await FS.imgData("operational-plans", path); if (!im) stats.missing.push(label); return im; }, caption: `${who(a)} - Team ${t.team_no} - Day ${d} Route Map (7MP)` }); stats.maps++;
       }
     }
   }
@@ -125,6 +136,7 @@ async function view(a) {
   $("pvDl").onclick = () => { $("pv").classList.remove("on"); download([a], false); }; $("pvClose").onclick = () => $("pv").classList.remove("on");
   try {
     const parts = await buildParts([a], { aics: 0, teams: 0, maps: 0, missing: [] });
+    await Promise.all(parts.filter(p => !p.html && p.loadImage && !p.image).map(async p => { p.image = await p.loadImage(); }));   // resolve lazy pictures for the preview
     $("pvBody").innerHTML = parts.map(p => p.html ? `<div class="pv-pg">${p.html.join("")}</div>`
       : `<div class="pv-pg"><div class="pv-cap">${E(p.caption)}</div>${p.image ? `<img src="${p.image}" alt="">` : '<div class="pv-miss">Picture not uploaded yet</div>'}</div>`).join("");
     say(`Preview ready — ${parts.length} page(s).`, "ok");

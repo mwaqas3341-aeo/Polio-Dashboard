@@ -101,7 +101,12 @@ const PS = {
       const db = (typeof supabaseClient !== "undefined") ? supabaseClient : null; if (!db) return { open: true };
       // Admin, UCMO and district coordinators are never locked out: they review plans AIC by AIC.
       const p = await navProfile(); if (p && ["admin", "ucmo", "district_coordinator"].includes(p.role)) return { open: true, privileged: true };
-      const { data: cs } = await db.from("campaigns").select("id, uc_id").order("start_date", { ascending: false }).limit(1); const c = (cs || [])[0]; if (!c) return { open: true, none: true };
+      // Gate the campaign actually selected in the context bar; only fall back to the latest campaign when none is selected.
+      let c = null;
+      try { const pid = (typeof PDC !== "undefined" && PDC.get && PDC.get().campaignId) || null;
+        if (pid) { const { data } = await db.from("campaigns").select("id, uc_id").eq("id", pid).maybeSingle(); c = data; } } catch (e) { /* fall through to latest */ }
+      if (!c) { const { data: cs } = await db.from("campaigns").select("id, uc_id").order("start_date", { ascending: false }).limit(1); c = (cs || [])[0]; }
+      if (!c) return { open: true, none: true };
       const [f, t] = await Promise.all([db.from("campaign_forms").select("aic_staff_id, form_type, data").eq("campaign_id", c.id).in("form_type", ["campaign_setup", "plan_setup"]),
         db.from("teams").select("team_no, aic_staff_id").eq("uc_id", c.uc_id).not("aic_staff_id", "is", null)]);
       if (f.error || t.error) return { open: true };
