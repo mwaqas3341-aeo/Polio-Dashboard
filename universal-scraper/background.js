@@ -4,10 +4,9 @@
  * the table to change, then continue. State is saved after every page, so the
  * job survives tab switching, popup closing, and service-worker restarts.
  */
-importScripts('core.js', 'lib/xlsx.full.min.js');
+import './core.js';
 
 const C = self.UScraper;
-const XL = self.XLSX;
 const MAX_PAGES = 5000;
 const ALARM = 'uscraper-tick';
 const DEFAULT_DELAY = 1500;
@@ -202,25 +201,30 @@ async function runLoop() {
   }
 }
 
-// ---- Export ----------------------------------------------------------------
+// ---- Export (the popup builds the file; the worker only serves rows) --------
 
-async function exportRecipe(recipeId) {
+async function readRange(id, from, to) {
+  const out = [];
+  const first = Math.floor(from / C.CHUNK_SIZE);
+  const last = Math.floor((to - 1) / C.CHUNK_SIZE);
+  for (let ci = first; ci <= last; ci++) {
+    const part = (await chrome.storage.local.get(C.chunkKey(id, ci)))[C.chunkKey(id, ci)] || [];
+    const base = ci * C.CHUNK_SIZE;
+    for (let j = 0; j < part.length; j++) {
+      const g = base + j;
+      if (g >= from && g < to) out.push(part[j]);
+    }
+  }
+  return out;
+}
+
+async function exportMeta(recipeId) {
   const recipe = await getRecipe(recipeId);
   if (!recipe) return { ok: false, error: 'Recipe not found.' };
-  const rows = await readAllRows(recipeId);
-  if (!rows.length) return { ok: false, error: 'No rows collected for this recipe yet.' };
+  const count = ((await chrome.storage.local.get(C.metaKey(recipeId)))[C.metaKey(recipeId)] || { count: 0 }).count;
   const job = await getJob();
   const headers = job && job.recipeId === recipeId ? (job.headers || []) : (recipe.headers || []);
-  const wb = C.buildWorkbook(XL, recipe, headers, rows);
-  const b64 = XL.write(wb, { bookType: 'xlsx', type: 'base64' });
-  const safe = (recipe.name || 'export').replace(/[^\w.-]+/g, '_').slice(0, 60);
-  const filename = 'uscraper/' + safe + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
-  await chrome.downloads.download({
-    url: 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + b64,
-    filename,
-    saveAs: false
-  });
-  return { ok: true, filename, rows: rows.length };
+  return { ok: true, recipe, headers, count };
 }
 
 // ---- Messages --------------------------------------------------------------
@@ -283,8 +287,12 @@ async function handle(msg) {
       await setJob({ status: 'paused', reason: 'Paused by you.' });
       return { ok: true };
     }
-    case 'EXPORT':
-      return exportRecipe(msg.recipeId);
+    case 'EXPORT_META':
+      return exportMeta(msg.recipeId);
+    case 'EXPORT_CHUNK': {
+      const rows = await readRange(msg.recipeId, msg.from, msg.to);
+      return { ok: true, rows };
+    }
     case 'CLEAR': {
       await clearDataset(msg.recipeId);
       return { ok: true };

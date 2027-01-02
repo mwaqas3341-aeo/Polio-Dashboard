@@ -96,12 +96,13 @@ const chrome = {
 };
 global.chrome = chrome;
 global.self = globalThis;
-global.importScripts = (...files) => {
-  for (const f of files) vm.runInThisContext(read(f), { filename: f });
-};
-
-// Load the service worker exactly as Chrome would.
-vm.runInThisContext(read('background.js'), { filename: 'background.js' });
+// The Excel library runs in the popup only; load it here the same way the popup does.
+vm.runInThisContext(read('lib/xlsx.full.min.js'), { filename: 'lib/xlsx.full.min.js' });
+global.XLSX = global.XLSX || global.self.XLSX;
+// The worker imports core.js as an ES module; here core is loaded as a classic script
+// and the import line is dropped. Everything else runs unchanged.
+vm.runInThisContext(read('core.js'), { filename: 'core.js' });
+vm.runInThisContext(read('background.js').replace(/^import '\.\/core\.js';/m, ''), { filename: 'background.js' });
 
 const send = (msg) => new Promise((resolve) => {
   const maybe = onMessage(msg, {}, resolve);
@@ -128,6 +129,7 @@ async function test(name, fn) {
 
 (async () => {
   const core = global.self.UScraper;
+  assert.ok(core && core.buildExportBytes, 'core loaded');
 
   await test('validateRecipe rejects empty name/selector and bad regex', async () => {
     assert.strictEqual(core.validateRecipe({ name: '', tableSelector: '' }).ok, false);
@@ -171,19 +173,26 @@ async function test(name, fn) {
     assert.strictEqual(dupRegs, TOTAL);
   });
 
-  await test('export writes an xlsx with header + all rows, duplicate regs kept', async () => {
-    const res = await send({ type: 'EXPORT', recipeId: RID });
-    assert.ok(res.ok, res.error);
-    assert.strictEqual(downloads.length, 1);
-    const b64 = downloads[0].url.split(',')[1];
-    const wb = global.self.XLSX.read(b64, { type: 'base64' });
+  await test('export (popup path) writes an xlsx with header + all rows, duplicate regs kept', async () => {
+    const meta = await send({ type: 'EXPORT_META', recipeId: RID });
+    assert.ok(meta.ok, meta.error);
+    assert.strictEqual(meta.count, TOTAL);
+    const rows = [];
+    for (let from = 0; from < meta.count; from += 250) {
+      const part = await send({ type: 'EXPORT_CHUNK', recipeId: RID, from, to: Math.min(meta.count, from + 250) });
+      assert.ok(part.ok);
+      rows.push(...part.rows);
+    }
+    assert.strictEqual(rows.length, TOTAL, 'paged reads return every row once');
+    const bytes = core.buildExportBytes(global.XLSX, meta.recipe, meta.headers, rows);
+    const wb = global.XLSX.read(Buffer.from(bytes), { type: 'buffer' });
     const ws = wb.Sheets[wb.SheetNames[0]];
-    const aoa = global.self.XLSX.utils.sheet_to_json(ws, { header: 1 });
+    const aoa = global.XLSX.utils.sheet_to_json(ws, { header: 1 });
     assert.strictEqual(aoa.length, TOTAL + 1);
     assert.deepStrictEqual(aoa[0].slice(0, 4), ['#', 'School', 'Registration', 'Status']);
+    assert.deepStrictEqual(aoa[0].slice(4), ['Page', 'Links', 'Tooltips']);
     assert.strictEqual(aoa[1][2], 'REG-0');
     assert.strictEqual(aoa[51][2], 'REG-0', 'row 52 repeats registration REG-0 and is kept');
-    assert.deepStrictEqual(aoa[0].slice(4), ['Page', 'Links', 'Tooltips']);
     assert.strictEqual(aoa[1][6], 'Valid till 31 March, 2027', 'tooltip column exported');
   });
 
@@ -265,6 +274,12 @@ async function test(name, fn) {
     const job = await jobNow();
     assert.strictEqual(job.status, 'error');
     assert.match(job.reason, /table not found/);
+  });
+
+  await test('worker no longer imports the Excel library at runtime', async () => {
+    const src = read('background.js');
+    assert.ok(!/importScripts\(/.test(src), 'no importScripts in worker');
+    assert.ok(!/XLSX/.test(src), 'no Excel library reference in worker');
   });
 
   const failed = results.filter((r) => r[0] === 'FAIL');

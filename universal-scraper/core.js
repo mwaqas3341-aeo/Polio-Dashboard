@@ -1,5 +1,5 @@
 /* Universal Scraper — shared core (no Chrome APIs).
- * Loaded by the service worker with importScripts() and by the test harness.
+ * Loaded by the service worker (ES module import), the popup (<script>), and the test harness.
  * Exposes self.UScraper.
  */
 (function (root) {
@@ -64,8 +64,14 @@
     return wb;
   }
 
+  // Returns the .xlsx file bytes. Runs in the popup (an extension page), not in
+  // the service worker, which cannot import the Excel library after startup.
+  function buildExportBytes(XLSX, recipe, headers, rows) {
+    return XLSX.write(buildWorkbook(XLSX, recipe, headers, rows), { bookType: 'xlsx', type: 'array' });
+  }
+
   const chunkKey = (id, i) => 'rows:' + id + ':' + i;
   const metaKey = (id) => 'ds:' + id;
 
-  root.UScraper = { CHUNK_SIZE, norm, validateRecipe, rowKey, uniqueHeaders, toSheetRows, buildWorkbook, chunkKey, metaKey };
+  root.UScraper = { CHUNK_SIZE, norm, validateRecipe, rowKey, uniqueHeaders, toSheetRows, buildWorkbook, buildExportBytes, chunkKey, metaKey };
 })(typeof self !== 'undefined' ? self : globalThis);

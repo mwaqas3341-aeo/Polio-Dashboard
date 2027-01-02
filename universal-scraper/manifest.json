@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Universal Table Scraper",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Detect tables on any site you can open, collect every page (including after login), and export to Excel. Site access is requested one site at a time.",
   "permissions": ["storage", "tabs", "scripting", "downloads", "alarms", "unlimitedStorage", "activeTab"],
   "optional_host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "background.js" },
+  "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_title": "Universal Table Scraper", "default_popup": "popup.html" }
 }

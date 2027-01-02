@@ -168,10 +168,37 @@
 
   $('export').addEventListener('click', async () => {
     if (!activeRecipeId) return setStatus('Select a recipe first.', 'warn');
-    setStatus('Building Excel…');
-    const res = await send({ type: 'EXPORT', recipeId: activeRecipeId });
-    if (!res.ok) return setStatus(res.error, 'warn');
-    setStatus('Saved ' + res.rows.toLocaleString() + ' rows to Downloads/' + res.filename);
+    try {
+      setStatus('Preparing export…');
+      const meta = await send({ type: 'EXPORT_META', recipeId: activeRecipeId });
+      if (!meta.ok) return setStatus(meta.error, 'warn');
+      if (!meta.count) return setStatus('No rows collected for this recipe yet.', 'warn');
+      const rows = [];
+      const PAGE = 5000;
+      for (let from = 0; from < meta.count; from += PAGE) {
+        const to = Math.min(meta.count, from + PAGE);
+        const part = await send({ type: 'EXPORT_CHUNK', recipeId: activeRecipeId, from, to });
+        if (!part.ok) return setStatus(part.error, 'err');
+        for (const r of part.rows) rows.push(r);
+        setStatus('Reading rows ' + to.toLocaleString() + ' / ' + meta.count.toLocaleString() + '…');
+      }
+      setStatus('Building Excel…');
+      const bytes = UScraper.buildExportBytes(XLSX, meta.recipe, meta.headers, rows);
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const safe = (meta.recipe.name || 'export').replace(/[^\w.-]+/g, '_').slice(0, 60);
+      const filename = 'uscraper_' + safe + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setStatus('Saved ' + rows.length.toLocaleString() + ' rows as ' + filename + ' (check your Downloads).');
+    } catch (e) {
+      setStatus('Export failed: ' + String((e && e.message) || e), 'err');
+    }
   });
 
   $('clear').addEventListener('click', async () => {
