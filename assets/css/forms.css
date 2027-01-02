@@ -34,7 +34,8 @@ table.fx textarea { text-align:inherit; min-height:34px; }
 
 /* ===== ONE TYPE SCALE FOR EVERY PRINTED DOCUMENT (taken from the team microplan / official workbook) =====
    title 18pt · sub-title 14pt · body, header lines, signatures 12pt · table column headers 11pt · notes 9pt.
-   Forms are NOT shrunk to fit one page: they use these sizes and run over as many pages as they need (1 to 3).
+   2A and 2B day sheets ARE fitted to one landscape page each (see the .fx-page.fx-2a print rules
+   below + FS.fitPrintSheets); other forms use these sizes and run over as many pages as they need.
    Orientation: microplan, 2A and 2B are LANDSCAPE; every other document is PORTRAIT. */
 :root { --t-title:18pt; --t-sub:14pt; --t-body:12pt; --t-head:11pt; --t-note:9pt; }
 @page { size: A4 portrait; margin: 8mm; }
@@ -72,6 +73,15 @@ table.fx textarea { text-align:inherit; min-height:34px; }
   .fx-page .fx-wrap { overflow:visible; }
   .fx-page table.fx thead { display:table-header-group; }   .fx-page table.fx tr { break-inside:avoid; page-break-inside:avoid; }
   .fx-pic { height:225mm; }                                   /* maps are portrait pages */
+  /* 2A/2B day sheets: exactly ONE landscape page each in browser print. The sheet takes the
+     printable height of @page land (210mm - 2x7mm margins = 196mm) and the tables stretch to
+     fill it; FS.fitPrintSheets zooms an over-tall sheet down to fit (its scrollHeight keeps
+     the natural height measurable under the cap), so a day never spills to a second page. */
+  .fx-page.fx-2a { display:flex; flex-direction:column; height:196mm; box-sizing:border-box; overflow:hidden; }
+  .fx-page.fx-2a .fx-wrap { flex:1 1 auto; min-height:0; display:flex; }
+  .fx-page.fx-2a table.fx { flex:1; height:100%; }
+  .fx-page.fx-2a .fx-team { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  .fx-page.fx-2a .fx-team > div { flex:1 1 auto; min-height:0; }
   .fx-page.fx-map { display:flex; flex-direction:column; height:279mm; box-sizing:border-box; }
   .fx-map .fx-pic { flex:1; height:auto; min-height:0; }
   .fx-map .fx-pic img { width:100%; height:100%; min-height:0; object-fit:contain; }
