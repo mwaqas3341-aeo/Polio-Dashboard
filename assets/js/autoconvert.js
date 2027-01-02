@@ -887,7 +887,16 @@ const AutoConvert = (() => {
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, w, h);
-    return { canvas, ctx, w, h, rgba: ctx.getImageData(0, 0, w, h).data };
+    let rgba;
+    try {
+      rgba = ctx.getImageData(0, 0, w, h).data;
+    } catch (e) {
+      // A cross-origin photo loaded without CORS (img.crossOrigin="anonymous")
+      // taints the canvas and getImageData throws a SecurityError. Name the
+      // real problem instead of surfacing the browser's getImageData message.
+      throw new Error("The map photo could not be read for auto-conversion: the browser blocked reading its pixels (the canvas was tainted because the photo was loaded without cross-origin/CORS permission). Reload the page and try again, or trace the map by hand.");
+    }
+    return { canvas, ctx, w, h, rgba };
   }
 
   async function fromImage(img, opts = {}) {

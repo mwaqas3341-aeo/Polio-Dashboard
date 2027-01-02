@@ -233,6 +233,35 @@ test("autoConvert picks a red shaded area as a high-risk area, not as the route"
   assert.ok(result.report.highRisk >= 1);
 });
 
+test("imageToCanvas turns a tainted-canvas getImageData failure into a clear error", () => {
+  // A cross-origin photo loaded without CORS taints the canvas: drawImage
+  // succeeds but getImageData throws a SecurityError. The caller must get a
+  // message that names the problem, not the browser's raw getImageData text.
+  const prevDocument = global.document;
+  global.document = {
+    createElement: () => ({
+      width: 0, height: 0,
+      getContext: () => ({
+        drawImage() {},
+        getImageData() {
+          const e = new Error("Failed to execute 'getImageData' on 'CanvasRenderingContext2D': The canvas has been tainted by cross-origin data.");
+          e.name = "SecurityError";
+          throw e;
+        },
+      }),
+    }),
+  };
+  try {
+    assert.throws(
+      () => AC.imageToCanvas({ naturalWidth: 20, naturalHeight: 10, width: 20, height: 10 }, 1200),
+      /could not be read for auto-conversion.*tainted.*cross-origin\/CORS/i,
+      "a tainted canvas must explain itself (reload, or trace by hand) instead of leaking the SecurityError",
+    );
+  } finally {
+    if (prevDocument === undefined) delete global.document; else global.document = prevDocument;
+  }
+});
+
 test("the digitize page wires the automatic conversion end to end (static)", () => {
   const fs = require("node:fs");
   const html = fs.readFileSync(path.join(ROOT, "pages/digitize-map.html"), "utf8");
