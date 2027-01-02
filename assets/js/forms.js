@@ -424,8 +424,33 @@ FS.render2B = (B, day, catchup) => {
     <div class="fx-wrap"><table class="fx fx-main fx-2b-t"><thead><tr><th>AIC</th><th>Area Incharge</th><th>Teams</th>${cols.map(c => `<th>${c.g ? E_(c.g) + "<br>" : ""}${E_(c.l)}</th>`).join("")}<th class="noprint-ctl">Last update</th></tr></thead><tbody>
     ${rows.map(r => `<tr${r.n ? "" : ' class="notrep"'}><td><b>${E_(r.a.aic_no)}</b></td><td class="l">${E_(r.a.full_name)}${r.n ? "" : ' <span class="fx-miss">(not reported)</span>'}</td><td>${FS.teamsOf(B, r.a.id).length}</td>${cols.map(c => `<td>${r.n ? z(r.tot[c.k]) : "—"}</td>`).join("")}<td class="noprint-ctl">${r.n ? when(r.last) : "not reported"}</td></tr>`).join("") || `<tr><td colspan="${cols.length + 4}" class="fx-miss">No Area Incharges</td></tr>`}
     <tr><td colspan="2"><b>UC Total</b></td><td><b>${B.teams.length}</b></td>${cols.map(c => `<td><b>${z(all.tot[c.k])}</b></td>`).join("")}<td class="noprint-ctl"></td></tr></tbody></table></div>
-    <div class="fx-note">Prepared automatically from the 2A reports entered by the Area Incharges. Figures not yet reported show 0.</div><div class="fx-sig"><div>UCMO</div><div>Received by</div></div></div>`;
+    <div class="fx-note">Prepared automatically from the 2A reports entered by the Area Incharges. An Area Incharge that has not reported yet shows em-dashes (not reported), never zeros.</div><div class="fx-sig"><div>UCMO</div><div>Received by</div></div></div>`;
 };
+
+/* Browser print: each day's 2A — and the 2B — is ONE landscape page. forms.css gives the sheet
+   (@page land) the printable landscape height (196mm = 210mm minus 7mm margins) with tables
+   stretched to fill it. A sheet whose natural height (scrollHeight, unaffected by the fixed
+   height + hidden overflow) is still taller than the page — many teams, long names — is zoomed
+   down just enough to fit when printing starts, measured under print styles through the print
+   media-query listener. Zoom is supported by Chrome/Edge/Safari and Firefox 126+; elsewhere the
+   sheet prints at natural size. The PDF path does not use this (PDFX fits its own layout). */
+FS.fitPrintSheets = () => {
+  const MM = 96 / 25.4, AW = 283 * MM, AH = 196 * MM;   // printable area of @page land (A4 landscape, 7mm margins)
+  document.querySelectorAll(".fx-page.fx-2a").forEach(el => {
+    el.style.zoom = "";                                   // measure at natural size
+    const w = el.scrollWidth, h = el.scrollHeight;        // full content size even though the printed sheet is height-capped
+    if (w && h) { const z = Math.min(1, AW / w, AH / h); if (z < 0.999) el.style.zoom = +z.toFixed(3); }
+  });
+};
+if (typeof window !== "undefined" && typeof document !== "undefined" && window.matchMedia) {
+  let printFitted = false;
+  const fit = () => { FS.fitPrintSheets(); printFitted = true; };
+  const unfit = () => { printFitted = false; document.querySelectorAll(".fx-page.fx-2a").forEach(el => el.style.zoom = ""); };
+  const mqPrint = window.matchMedia("print");
+  if (mqPrint.addEventListener) mqPrint.addEventListener("change", (e) => { if (e.matches) fit(); else unfit(); });
+  window.addEventListener("beforeprint", () => { if (!printFitted) fit(); });   // only where the print-media listener has not already fitted under print styles
+  window.addEventListener("afterprint", unfit);
+}
 
 /* ---------------- Maps (pictures already uploaded elsewhere) ---------------- */
 FS.imgData = async (bucket, path) => {

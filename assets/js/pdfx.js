@@ -32,32 +32,44 @@ const PDFX = (() => {
   const pdfLib = () => libL || (libL = (window.PDFLib ? Promise.resolve() : loadScript("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js")).then(() => window.PDFLib).catch(e => { libL = null; throw e; }));
   /* ONE-PAGE MODE (landscape sheets: operational plan, AIC summary, 2A, 2B): the sheet is measured and laid out just wide enough that all of it fits ONE A4 landscape page,
      nothing clipped and nothing spilling onto a second page. The wider the layout has to be, the smaller the type prints, so 2A gets a compact layout first. */
-  const FIT_CSS = `.pdf-fit .scroll,.pdf-fit .fx-wrap{overflow:visible!important} .pdf-fit .fx-page{margin:0;box-sizing:border-box}
-    .pdf-fit .fx-2a h1,.pdf-fit h1.fx-title{font-size:23px;font-weight:900;margin:2px 0} .pdf-fit .fx-2a h2{font-size:16px;font-weight:900;margin:2px 0} .pdf-fit .fx-2a .fx-hdr{font-size:14px;font-weight:700;padding:3px 8px}
-    .pdf-fit .fx-2a table.fx{font-size:13.5px} .pdf-fit .fx-2a table.fx td{padding:2px 4px;font-weight:600;line-height:1.15}
-    .pdf-fit .fx-2a table.fx th{font-size:10.5px;font-weight:800;padding:2px 2px;line-height:1.1} .pdf-fit .fx-2a .fx-note,.pdf-fit .fx-2a .fx-sig{font-size:13px;font-weight:800;margin-top:3px}`;
+  /* FIT_CSS(k) renders the compact sheet type scaled by k (1 = normal). The fit loop below first
+     widens the layout (prints smaller, type unchanged); a sheet whose height is driven by row
+     COUNT (numbers never wrap, so widening stops helping) then converges by scaling k down —
+     height falls ~linearly with type size, so the sheet always fits one page instead of clipping. */
+  const FIT_CSS = (k = 1) => { const p = (v) => Math.round(v * k * 10) / 10; return `.pdf-fit .scroll,.pdf-fit .fx-wrap{overflow:visible!important} .pdf-fit .fx-page{margin:0;box-sizing:border-box}
+    .pdf-fit .fx-2a h1,.pdf-fit h1.fx-title{font-size:${p(23)}px;font-weight:900;margin:${p(2)}px 0} .pdf-fit .fx-2a h2{font-size:${p(16)}px;font-weight:900;margin:${p(2)}px 0} .pdf-fit .fx-2a .fx-hdr{font-size:${p(14)}px;font-weight:700;padding:${p(3)}px ${p(8)}px}
+    .pdf-fit .fx-2a table.fx{font-size:${p(13.5)}px} .pdf-fit .fx-2a table.fx td{padding:${p(2)}px ${p(4)}px;font-weight:600;line-height:1.15}
+    .pdf-fit .fx-2a table.fx th{font-size:${p(10.5)}px;font-weight:800;padding:${p(2)}px ${p(2)}px;line-height:1.1} .pdf-fit .fx-2a .fx-note,.pdf-fit .fx-2a .fx-sig{font-size:${p(13)}px;font-weight:800;margin-top:${p(3)}px}`; };
   async function buildRun(pages, landscape) {
     const fit = !!landscape, W0 = landscape ? 1100 : 771;           // 1100 / 771 px = printable width of A4 landscape / portrait (297 / 210 mm minus 3 mm margins) at 96 dpi
     const box = document.createElement("div");
     box.className = "pdf-std" + (fit ? " pdf-fit" : ""); box.style.cssText = "width:" + W0 + "px;background:#fff;";   // NO position / left / top here — see the note at the top of this file
-    if (fit) { const st = document.createElement("style"); st.textContent = FIT_CSS; box.appendChild(st); }
+    let st = null;
+    if (fit) { st = document.createElement("style"); st.textContent = FIT_CSS(1); box.appendChild(st); }
     const wrap = pages.map((h, i) => { const d = document.createElement("div"); d.className = "pdf-pg"; d.style.cssText = i ? "break-before:page;" : ""; d.innerHTML = h; box.appendChild(d); return d; });
     document.body.appendChild(box);
     let W = W0;
     try {
       if (fit) {
+        let FK = 1;   // cumulative type scale (see FIT_CSS): the second lever when widening stops shrinking the height
         const need = () => { let w = 0, h = 0; wrap.forEach(d => { const pg = d.firstElementChild; w = Math.max(w, pg ? pg.scrollWidth : 0, d.scrollWidth); h = Math.max(h, d.scrollHeight); }); return { w, h }; };
-        for (let i = 0; i < 80; i++) {                              // grow the layout until the widest part fits the width and the tallest part fits ONE page
-          box.style.width = W + "px"; const n = need(), availH = Math.floor(W * 204 / 291) - 2;
+        for (let i = 0; i < 120; i++) {                              // grow the layout until the widest part fits the width and the tallest part fits ONE page
+          box.style.width = W + "px"; st.textContent = FIT_CSS(FK); const n = need(), availH = Math.floor(W * 204 / 291) - 2;
           if (n.w > W + 1) { W = Math.ceil(n.w) + 2; continue; }
           if (n.h > availH) {
             // Widening the layout shrinks the printed sheet. Height falls
             // roughly (never faster than) in step with width, so jump by
-            // the measured overshoot instead of creeping 2% at a time —
-            // a sheet that is still too tall after the loop would be
-            // clipped by the wrapper height below, losing its last rows.
+            // the measured overshoot instead of creeping 2% at a time — a
+            // sheet that is still too tall after the loop would be clipped
+            // by the wrapper height below, losing its last rows. But height
+            // also has a floor widening cannot cross (row count x row
+            // height; figures never wrap), so once near the limit, scale
+            // the TYPE down by the measured overshoot instead: height then
+            // falls ~linearly and the loop converges to one page.
             const over = n.h / Math.max(1, availH);
-            W = Math.min(12000, Math.ceil(W * Math.min(1.6, Math.max(1.03, over * 1.02))) + 1);
+            if (over > 1.3 && W < 6000) W = Math.min(12000, Math.ceil(W * Math.min(1.6, Math.max(1.03, over * 1.02))) + 1);
+            else if (FK > 0.41) FK = Math.max(0.4, FK * (availH / n.h) * 0.97);
+            else W = Math.min(12000, Math.ceil(W * 1.05) + 1);
             continue;
           }
           break;
@@ -65,7 +77,7 @@ const PDFX = (() => {
         const availH = Math.floor(W * 204 / 291) - 2;
         if (need().h > availH + 1) console.warn("PDFX fit: sheet is still taller than one landscape page at layout width " + W + "px; its bottom would be clipped");
         wrap.forEach(d => { d.style.height = availH + "px"; d.style.overflow = "hidden"; });
-        PDFX.lastFit = { layoutWidth: W, scale: +(W0 / W).toFixed(3) };
+        PDFX.lastFit = { layoutWidth: W, scale: +(W0 / W).toFixed(3), fontScale: FK };
       }
       const imgs = [...box.querySelectorAll("img")];                 // images must be decoded before the page is photographed
       await Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));

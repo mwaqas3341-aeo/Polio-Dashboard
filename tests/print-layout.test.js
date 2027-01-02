@@ -57,6 +57,28 @@ test("PDFX one-page fit widens decisively and reports a sheet it still cannot fi
   assert.ok(pdfx.includes("Math.min(W / w, availH / h)"), "assemble() still places map pictures aspect-preserved (never stretched)");
 });
 
+test("each day's 2A and the 2B are one landscape page in browser print too", () => {
+  const css = read("assets/css/forms.css");
+  assert.ok(/@page land \{ size: A4 landscape; margin: 7mm; \}/.test(css), "the named landscape page still gives 283x196mm printable");
+  assert.ok(/\.fx-2a, \.land \{ page: land; \}/.test(css), "2A/2B sheets use the landscape named page");
+  const print = css.slice(css.indexOf("@media print {"));
+  assert.ok(/\.fx-page\.fx-2a \{[^}]*height:\s*196mm/.test(print), "a day sheet is exactly the printable landscape height, so it cannot spill");
+  assert.ok(/\.fx-page\.fx-2a table\.fx \{[^}]*height:\s*100%/.test(print), "the tables stretch to fill that one page");
+  const forms = read("assets/js/forms.js");
+  assert.equal((forms.match(/class="fx-page fx-2a"/g) || []).length, 2, "both the 2A and 2B renderers emit the one-page day-sheet class");
+  assert.ok(forms.includes("FS.fitPrintSheets") && forms.includes("283 * MM") && forms.includes("196 * MM"), "an over-tall sheet is zoom-fitted to the printable area at print time");
+  assert.ok(forms.includes('matchMedia("print")'), "the fit is measured under print styles, not screen sizes");
+  const rep = read("pages/reporting.html");
+  assert.ok(rep.includes("A4 landscape — one page per day"), "the reporting print dialog promises landscape, one page per day (it said portrait)");
+});
+
+test("the PDF fit loop converges by widening and then scaling type, never by clipping a day sheet", () => {
+  const pdfx = read("assets/js/pdfx.js");
+  assert.ok(pdfx.includes("FIT_CSS(FK)"), "each fit pass re-renders the sheet at the current type scale");
+  assert.ok(pdfx.includes("FK * (availH / n.h) * 0.97"), "when widening stops helping, the type scale shrinks by the measured overshoot");
+  assert.ok(pdfx.includes("fontScale: FK"), "the fit records the type scale it needed");
+});
+
 test("the digitize page reports when the route came from the printed house numbers", () => {
   const html = read("pages/digitize-map.html");
   assert.ok(html.includes("Route from house numbers"), "report chip names the house-number route");
