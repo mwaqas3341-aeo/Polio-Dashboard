@@ -74,6 +74,7 @@ pages/
   logistics.html               Logistic plan, driven by the team targets
   microplan.html               Official "New Polio Microplan format 2026" sheets (Urdu, A4 landscape)
   maps.html                    UC map, AIC area maps and route maps for printing
+  digitize-map.html            Computerize a hand-drawn team map: uploaded photo (left) beside the coloured computerized map (right), traced/transcribed per team-day
   download-micro-plan.html     Pre-campaign downloads (AIC summary, maps, micro plans)
   supervision-forms.html       Desk review, field validation, tour plan + supervision visits (4 tabs)
   uc-forms.html                UC summary and social mobilisation plan
@@ -159,6 +160,16 @@ Phase 1 (Campaign Details + Staff Management), applied in order after `0010`:
   its plans, and the `team_members_guard()` / `operational_plans_biu()` definitions written back
   into the repo (they had been changed in the dashboard and never committed — see the note in the
   file; compare `team_members_guard()` against the live function once before relying on it).
+
+- `0051_computerized_team_day_maps.sql` — computerized (traced/vector) versions of the hand-drawn
+  team day-map photos: `team_day_map_digitizations` (versioned tracing per
+  team-day photo, GeoJSON rendering, review status) + `team_day_map_features`
+  (boundary, route, start/end stops, landmarks, high-risk areas, household blocks,
+  transcribed labels; image-normalised 0–1 coordinates, WGS84 when georeferenced),
+  the mirrored `team_day_maps.digitization_status`, the
+  `start_team_day_map_digitization()` RPC and the `team_day_map_computerized_status`
+  view. Photo flow and the plan-submission gate are unchanged. Design, conversion
+  workflow and the AIC No. 3 backfill worklist: `COMPUTERIZED-MAPS-PLAN.md`.
 
 **Apply order:** run every file in `supabase/migrations/` in number order. Migration 0046 ends with
 three read-only checks (audit triggers, the day constraints, the write policies on the plan tables) —

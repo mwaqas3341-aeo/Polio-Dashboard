@@ -1,0 +1,45 @@
+/* digitize-map.html — side-by-side computerized team day maps.
+   Left: uploaded hand-drawn photo (with the tracing drawn over it).
+   Right: the computerized map, coloured by feature kind, rebuilt automatically
+   from the traced features on every click. Loaded after app.css. */
+.dm-split { display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:start; }
+.dm-pane { background:#fff; border:1px solid #d7ddd9; border-radius:10px; overflow:hidden; }
+.dm-pane-head { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap;
+  padding:.55rem .8rem; border-bottom:1px solid #e3e8e5; font-weight:700; background:#f7faf8; }
+.dm-pane-head .sub { font-weight:500; font-size:.8rem; color:#5b6a63; }
+.dm-stage { position:relative; background:#ecefec; }
+.dm-stage img.photo { display:block; width:100%; height:auto; }
+.dm-stage img.photo.enhanced { filter:contrast(1.3) grayscale(.25) brightness(1.04); }
+.dm-stage svg.overlay { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+.dm-stage svg.compmap-svg { display:block; width:100%; height:auto; }
+.dm-empty { padding:2.2rem 1rem; text-align:center; color:#5b6a63; }
+.dm-tools { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin:.8rem 0 .4rem; }
+.dm-tools .tool.on { background:#14633f; color:#fff; border-color:#14633f; }
+.dm-prog { display:none; align-items:center; gap:.5rem; margin:.4rem 0; font-weight:600; }
+.dm-prog.show { display:flex; }
+.dm-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:start; margin-top:1rem; }
+.dm-card { background:#fff; border:1px solid #d7ddd9; border-radius:10px; padding:.8rem 1rem; }
+.dm-card h3 { margin:.1rem 0 .6rem; font-size:1rem; }
+.dm-legend { display:flex; flex-wrap:wrap; gap:.35rem .9rem; font-size:.82rem; }
+.dm-legend .sw { display:inline-block; width:.8rem; height:.8rem; border-radius:3px; margin-right:.35rem; vertical-align:-2px; border:1px solid rgba(0,0,0,.25); }
+.dm-featlist { display:flex; flex-direction:column; gap:.3rem; max-height:320px; overflow:auto; }
+.dm-feat { display:flex; align-items:center; gap:.5rem; padding:.35rem .5rem; border:1px solid #e3e8e5; border-radius:8px; cursor:pointer; font-size:.88rem; }
+.dm-feat.sel { border-color:#14633f; background:#eef7f1; }
+.dm-feat .dot { width:.75rem; height:.75rem; border-radius:50%; flex:none; }
+.dm-feat .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dm-feat .kind { color:#5b6a63; font-size:.75rem; }
+.dm-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.55rem; }
+.dm-fields label { display:block; font-size:.78rem; font-weight:600; color:#43544c; margin-bottom:.15rem; }
+.dm-fields input, .dm-fields select { width:100%; box-sizing:border-box; }
+.dm-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:1rem; }
+.dm-ready { font-weight:700; }
+.dm-ready.ok { color:#14633f; } .dm-ready.no { color:#9b1c1c; }
+@media (max-width:900px){ .dm-split, .dm-grid { grid-template-columns:1fr; } }
+@media print {
+  @page { size:A4 landscape; margin:8mm; }
+  .sidebar, .topbar, .noprint, .dm-tools, .dm-prog, .dm-actions, .dm-fields-card, #featCard { display:none !important; }
+  .app-shell { display:block !important; } .ds-main-body { padding:0 !important; }
+  .dm-split { grid-template-columns:1fr 1fr; gap:4mm; }
+  .dm-pane { border:none; }
+  .dm-pane-head { border:none; background:#fff; padding:0 0 2mm; }
+}

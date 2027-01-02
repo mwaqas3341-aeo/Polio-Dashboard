@@ -40,6 +40,7 @@ const NAV = [
       { href: "pages/logistics.html", icon: "bi-box-seam", label: "Logistic plan", gate: true },
       { href: "pages/microplan.html", icon: "bi-file-earmark-text", label: "Microplan", gate: true },
       { href: "pages/maps.html", icon: "bi-image", label: "Maps", gate: true },
+      { href: "pages/digitize-map.html", icon: "bi-bezier2", label: "Computerize maps", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic", "encoder"] },
       { href: "pages/download-micro-plan.html", icon: "bi-download", label: "Plan downloads", gate: true },
       { href: "pages/supervision-forms.html", icon: "bi-ui-checks", label: "Desk review & validation", gate: true },
       { href: "pages/uc-forms.html", icon: "bi-building", label: "UC summary & mobilization", gate: true, roles: ["admin", "district_coordinator", "ucmo", "aic"] },

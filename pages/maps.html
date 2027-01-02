@@ -46,6 +46,7 @@
   <script src="../assets/js/ui.js?v=20261232e"></script>
   <script src="../assets/js/kit.js?v=20261232e"></script>
   <script src="../assets/js/context.js?v=20261232e"></script>
+  <script src="../assets/js/computermap.js?v=20261232e"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -85,6 +86,17 @@ function sheet(code, title, urdu, imgUrl, extra) {
     <div class="sign"><span>Prepared by: ____________________</span><span>Signature / Date: ____________________</span></div></section>`;
 }
 
+/* side-by-side sheet: uploaded hand-drawn photo left, computerized coloured map right */
+function sheetSplit(code, title, urdu, imgUrl, compSvg, extra) {
+  return `<section class="sheet mpsheet" data-bucket="${code}"><h2><span>${esc(title)} <small>(${code})</small></span><span dir="rtl">${urdu}</span></h2>
+    <div class="meta"><div>Campaign: ${esc(campaign.name)}</div><div>Union Council: ${esc(ucName)}</div>${extra}</div>
+    <div class="pic split">
+      <figure class="half"><figcaption>Uploaded (hand-drawn)</figcaption>${imgUrl ? `<img src="${imgUrl}" alt="${esc(title)} — uploaded">` : `<span class="missing">Map picture not uploaded yet</span>`}</figure>
+      <figure class="half"><figcaption>Computerized</figcaption>${compSvg}</figure>
+    </div>
+    <div class="sign"><span>Prepared by: ____________________</span><span>Signature / Date: ____________________</span></div></section>`;
+}
+
 let MTAB = "uc";
 const MBUCKET = { uc: "12MP", aic: "8MP", route: "7MP" };
 function setMapTab(which) {
@@ -101,11 +113,26 @@ async function render() {
   const sel = $("allAics").checked ? aics : aics.filter(a => a.id === $("aicSel").value);
   for (const a of sel) {
     const { data: ts } = await supabaseClient.from("teams").select("id, team_no").eq("aic_staff_id", a.id).eq("team_type", "mobile").order("team_no");
-    const { data: tm } = (ts || []).length ? await supabaseClient.from("team_day_maps").select("team_id, campaign_day, storage_path").eq("campaign_id", campaign.id).in("team_id", ts.map(t => t.id)) : { data: [] };
+    const { data: tm } = (ts || []).length ? await supabaseClient.from("team_day_maps").select("team_id, campaign_day, storage_path, digitization_status").eq("campaign_id", campaign.id).in("team_id", ts.map(t => t.id)) : { data: [] };
     const by = Object.fromEntries((tm || []).map(m => [m.team_id + "|" + m.campaign_day, m.storage_path])), nd = campaign.total_days || 3;
+    /* computerized tracings (migration 0051) for these teams: the right-hand half of each route sheet */
+    const compBy = {};
+    if ((ts || []).length) {
+      const { data: dg } = await supabaseClient.from("team_day_map_digitizations").select("id, team_id, campaign_day, status").eq("campaign_id", campaign.id).eq("is_current", true).in("team_id", ts.map(t => t.id));
+      if ((dg || []).length) {
+        const { data: ft } = await supabaseClient.from("team_day_map_features").select("digitization_id, kind, landmark_type, geom_type, coords, seq, route_role, name_en, name_ur, household_count, child_count, school_id, confidence, style").in("digitization_id", dg.map(x => x.id));
+        const dgById = Object.fromEntries(dg.map(x => [x.id, x]));
+        for (const f of ft || []) { const dgx = dgById[f.digitization_id]; if (dgx) { const kk = dgx.team_id + "|" + dgx.campaign_day; (compBy[kk] = compBy[kk] || { status: dgx.status, features: [] }).features.push(f); } }
+      }
+    }
     const who = `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div>`;
     html += sheet("8MP", "AIC Area Map (all teams, coloured)", "ایریا انچارج کا نقشہ", await url("staff-documents", a.area_map_path), who);   // one per AIC
-    for (const t of ts || []) for (let d = 1; d <= nd; d++) html += sheet("7MP", `Team ${t.team_no} Route Map — Day ${d}`, `ٹیم ${t.team_no} روٹ نقشہ — دن ${d}`, await url("operational-plans", by[t.id + "|" + d]), `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div><div>Team ${t.team_no} — Day ${d}</div>`);
+    for (const t of ts || []) for (let d = 1; d <= nd; d++) {
+      const ck = compBy[t.id + "|" + d], meta = `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div><div>Team ${t.team_no} — Day ${d}</div>` + (ck ? `<div>Computerized: ${esc(ck.status)} (${ck.features.length} items)</div>` : "");
+      html += (ck && ck.features.length)
+        ? sheetSplit("7MP", `Team ${t.team_no} Route Map — Day ${d}`, `ٹیم ${t.team_no} روٹ نقشہ — دن ${d}`, await url("operational-plans", by[t.id + "|" + d]), ComputerMap.svgScene(ck.features, { w: 1000, h: 760, title: `Team ${t.team_no} computerized route map day ${d}` }), meta)
+        : sheet("7MP", `Team ${t.team_no} Route Map — Day ${d}`, `ٹیم ${t.team_no} روٹ نقشہ — دن ${d}`, await url("operational-plans", by[t.id + "|" + d]), meta);
+    }
   }
   $("out").innerHTML = html || `<p class="ds-muted">No maps uploaded yet.</p>`;
   setMapTab(MTAB);
