@@ -33,10 +33,15 @@
   /* AIC Summary MP uses the same standard scale as every other document (no shrunk summary sheet) */
   .blk { display:inline-block; min-width:2.2em; border-bottom:1px solid #222; }
   @media print {
+    /* Each sheet (AIC summary, each team operational plan) prints on ONE
+       landscape page: full printable width (297 - 12 mm margins) and the
+       print type scale below, so the sheet's height stays within the
+       198 mm printable height instead of spilling onto a second page. */
     @page { size: A4 landscape; margin: 6mm; }
+    :root { --t-title:15pt; --t-sub:12pt; --t-body:10pt; --t-head:9pt; --t-note:8pt; }
     .sidebar, .noprint, .topbar { display:none !important; }
     .main { margin:0 !important; padding:0 !important; max-width:none !important; } .app-shell { display:block !important; }
     .scroll { overflow:visible; border:none; padding:0; margin:0; border-radius:0; }
     .sheet { min-width:0; width:100%; } .scroll.pb { break-before:page; } .scroll.first { break-before:auto; }
-    table.of tr.tall td { height:10mm; } tr { break-inside:avoid; } .scroll { break-inside:avoid; }
+    table.of tr.tall td { height:8mm; } tr { break-inside:avoid; } .scroll { break-inside:avoid; }
   }

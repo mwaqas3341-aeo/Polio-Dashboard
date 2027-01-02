@@ -51,6 +51,13 @@ table.fx textarea { text-align:inherit; min-height:34px; }
 .pdf-std .fx-page .fx-wrap { overflow:visible; }
 .pdf-std .fx-page table.fx thead { display:table-header-group; } .pdf-std .fx-page table.fx tr { break-inside:avoid; page-break-inside:avoid; }
 .pdf-std .fx-pic { height:225mm; }                                   /* maps are portrait pages */
+/* A map page (.fx-map) fills the WHOLE portrait page: the sheet takes the
+   full printable height and the picture flexes into what is left under the
+   heading, letter-boxed by object-fit — never a fixed-height box, never
+   stretched. 277mm < the 291mm PDFX printable height, so it stays one page. */
+.pdf-std .fx-page.fx-map { display:flex; flex-direction:column; height:277mm; box-sizing:border-box; }
+.pdf-std .fx-map .fx-pic { flex:1; height:auto; min-height:0; }
+.pdf-std .fx-map .fx-pic img { width:100%; height:100%; min-height:0; object-fit:contain; }
 @media print {
   .fx-page h1 { font-size:var(--t-title); line-height:1.25; }
   .fx-page h2 { font-size:var(--t-sub); line-height:1.25; }
@@ -64,6 +71,9 @@ table.fx textarea { text-align:inherit; min-height:34px; }
   .fx-page .fx-wrap { overflow:visible; }
   .fx-page table.fx thead { display:table-header-group; }   .fx-page table.fx tr { break-inside:avoid; page-break-inside:avoid; }
   .fx-pic { height:225mm; }                                   /* maps are portrait pages */
+  .fx-page.fx-map { display:flex; flex-direction:column; height:279mm; box-sizing:border-box; }
+  .fx-map .fx-pic { flex:1; height:auto; min-height:0; }
+  .fx-map .fx-pic img { width:100%; height:100%; min-height:0; object-fit:contain; }
 }
 
 /* Wide official forms (2A has about 25 columns, 2B about 28): figures stay at 12pt (10pt on 2B) and the column headings are 8pt (7pt on 2B)

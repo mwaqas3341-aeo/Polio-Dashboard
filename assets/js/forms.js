@@ -404,7 +404,7 @@ FS.imgData = async (bucket, path) => {
     const blob = await (await fetch(data.signedUrl)).blob(); return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(blob); });
   } catch (e) { return null; }
 };
-FS.mapPage = (B, code, title, urdu, img, extra = "") => `<div class="fx-page"><h1>${E_(title)} <small>(${code})</small> <span class="fx-ur" style="font-size:15px">${urdu}</span></h1>${hdrBlock(B, null, extra)}<div class="fx-pic">${img ? `<img src="${img}" alt="${E_(title)}">` : `<span class="fx-miss">Map picture not uploaded yet</span>`}</div><div class="fx-sig"><div>Prepared by</div><div>Signature / Date</div></div></div>`;
+FS.mapPage = (B, code, title, urdu, img, extra = "") => `<div class="fx-page fx-map"><h1>${E_(title)} <small>(${code})</small> <span class="fx-ur" style="font-size:15px">${urdu}</span></h1>${hdrBlock(B, null, extra)}<div class="fx-pic">${img ? `<img src="${img}" alt="${E_(title)}">` : `<span class="fx-miss">Map picture not uploaded yet</span>`}</div><div class="fx-sig"><div>Prepared by</div><div>Signature / Date</div></div></div>`;
 FS.aicMaps = async (B, aic) => {
   const { data: tm } = await supabaseClient.from("team_day_maps").select("team_id, campaign_day, storage_path").eq("campaign_id", B.campaign.id);
   const by = Object.fromEntries((tm || []).map(m => [m.team_id + "|" + m.campaign_day, m.storage_path])), who = `<div>Area Incharge: <b>AIC ${E_(aic.aic_no)} — ${E_(aic.full_name)}</b></div>`;

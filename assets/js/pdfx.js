@@ -50,10 +50,21 @@ const PDFX = (() => {
         for (let i = 0; i < 80; i++) {                              // grow the layout until the widest part fits the width and the tallest part fits ONE page
           box.style.width = W + "px"; const n = need(), availH = Math.floor(W * 204 / 291) - 2;
           if (n.w > W + 1) { W = Math.ceil(n.w) + 2; continue; }
-          if (n.h > availH) { W = Math.ceil(W * 1.02) + 1; continue; }
+          if (n.h > availH) {
+            // Widening the layout shrinks the printed sheet. Height falls
+            // roughly (never faster than) in step with width, so jump by
+            // the measured overshoot instead of creeping 2% at a time —
+            // a sheet that is still too tall after the loop would be
+            // clipped by the wrapper height below, losing its last rows.
+            const over = n.h / Math.max(1, availH);
+            W = Math.min(12000, Math.ceil(W * Math.min(1.6, Math.max(1.03, over * 1.02))) + 1);
+            continue;
+          }
           break;
         }
-        const availH = Math.floor(W * 204 / 291) - 2; wrap.forEach(d => { d.style.height = availH + "px"; d.style.overflow = "hidden"; });
+        const availH = Math.floor(W * 204 / 291) - 2;
+        if (need().h > availH + 1) console.warn("PDFX fit: sheet is still taller than one landscape page at layout width " + W + "px; its bottom would be clipped");
+        wrap.forEach(d => { d.style.height = availH + "px"; d.style.overflow = "hidden"; });
         PDFX.lastFit = { layoutWidth: W, scale: +(W0 / W).toFixed(3) };
       }
       const imgs = [...box.querySelectorAll("img")];                 // images must be decoded before the page is photographed

@@ -583,7 +583,7 @@ const AutoConvert = (() => {
     for (let start = 0; start < w * h; start++) {
       if (mask[start] || labels[start] >= 0) continue;
       const id = comps.length;
-      const c = { id, size: 0, minX: w, maxX: -1, minY: h, maxY: -1 };
+      const c = { id, size: 0, minX: w, maxX: -1, minY: h, maxY: -1, sx: 0, sy: 0 };
       stack.length = 0;
       stack.push(start);
       labels[start] = id;
@@ -591,6 +591,7 @@ const AutoConvert = (() => {
         const i = stack.pop();
         const x = i % w, y = (i / w) | 0;
         c.size++;
+        c.sx += x; c.sy += y;
         if (x < c.minX) c.minX = x; if (x > c.maxX) c.maxX = x;
         if (y < c.minY) c.minY = y; if (y > c.maxY) c.maxY = y;
         const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
@@ -643,7 +644,11 @@ const AutoConvert = (() => {
       // How rectangular is the pocket's outline? A drawn box scores ~1;
       // the irregular spaces between streets score much lower. (Unlike the
       // pixel solidity above, this is unaffected by digits inside the box.)
-      cands.push({ ring, size: c.size, minX: c.minX, minY: c.minY, rect: ringArea / Math.max(1, bw * bh) });
+      cands.push({
+        ring, size: c.size, minX: c.minX, maxX: c.maxX, minY: c.minY, maxY: c.maxY,
+        cx: c.size ? c.sx / c.size : (c.minX + c.maxX) / 2, cy: c.size ? c.sy / c.size : (c.minY + c.maxY) / 2,
+        rect: ringArea / Math.max(1, bw * bh),
+      });
     }
     /* The sheet's household boxes are small and near-uniform (a numbered
        box per house); the spaces between streets also trap pockets, but
@@ -664,8 +669,149 @@ const AutoConvert = (() => {
     // Over the cap: keep the most rectangular pockets, then reading order.
     final.sort((a, b) => (b.rect - a.rect) || (a.minY - b.minY) || (a.minX - b.minX));
     const kept = final.slice(0, maxBlocks);
+    /* Household boxes live INSIDE the coverage boundary. The sheet template
+       also draws legend cells and a title box outside it (left column /
+       top), and those used to be counted as households. Applied AFTER the
+       size selection above, so excluding them cannot disturb the median
+       box size. Two safeguards learned from real sheets, where the
+       detected "boundary" is sometimes the wavy wash outline around the
+       area rather than the straight coverage rectangle (that outline's
+       interior excludes whole streets of real houses):
+         - the ring is trusted only when it is actually rectangular (its
+           area fills most of its bounding box); otherwise its BOUNDING
+           BOX is used instead (the legend column still falls outside it,
+           while houses near the rectangle's corners survive);
+         - either way the exclusion applies only if at least 40% of the
+           selected blocks survive (a legend column is ~48 pockets and can
+           rival the detected houses in count), and the box must not cover
+           nearly the whole sheet. Otherwise keep everything. */
+    if (opts.boundaryRing && opts.boundaryRing.length >= 3 && kept.length) {
+      const ring = opts.boundaryRing;
+      let rMinX = Infinity, rMaxX = -Infinity, rMinY = Infinity, rMaxY = -Infinity;
+      for (const [px, py] of ring) {
+        if (px < rMinX) rMinX = px; if (px > rMaxX) rMaxX = px;
+        if (py < rMinY) rMinY = py; if (py > rMaxY) rMaxY = py;
+      }
+      const bboxArea = Math.max(1, (rMaxX - rMinX + 1) * (rMaxY - rMinY + 1));
+      const rectangular = polygonArea(ring) / bboxArea >= 0.72;
+      const keepAtLeast = Math.max(3, Math.ceil(kept.length * 0.4));
+      let pool = null;
+      if (rectangular) {
+        const inside = kept.filter((b) => pointInPolygon([b.cx, b.cy], ring));
+        if (inside.length >= keepAtLeast) pool = inside;
+      }
+      if (!pool && bboxArea <= 0.92 * w * h) {
+        const ex = 0.03 * w, ey = 0.03 * h;
+        const inside = kept.filter((b) => b.cx >= rMinX - ex && b.cx <= rMaxX + ex && b.cy >= rMinY - ey && b.cy <= rMaxY + ey);
+        if (inside.length >= keepAtLeast) pool = inside;
+      }
+      if (pool) {
+        kept.length = 0;
+        kept.push(...pool);
+      }
+    }
     kept.sort((a, b) => (a.minY - b.minY) || (a.minX - b.minX));
-    return kept.map((b) => ({ ring: b.ring, size: b.size }));
+    return kept.map((b) => ({
+      ring: b.ring, size: b.size, cx: b.cx, cy: b.cy,
+      minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY,
+    }));
+  }
+
+  /* The number written inside a household box is the team's walking order:
+     house 1 first, then 2, 3, … up to the sheet's household total. So the
+     route is not a line to trace at all — it is the box centroids in
+     ascending number order. That also makes the route immune to the photo
+     being upside down (the numbers still sort the same way). */
+
+  /* A read counts as a house number only when the crop is essentially just
+     digits: "Ward No. 6" or "Plot 12" are not house 6 / house 12. */
+  function parseHouseNumber(text) {
+    if (text == null) return null;
+    const t = String(text).trim();
+    if (!t) return null;
+    const digits = t.replace(/[^0-9]/g, "");
+    if (!digits || digits.length > 3) return null;
+    const letters = (t.match(/[A-Za-z]/g) || []).length;
+    if (letters > digits.length) return null;
+    const n = parseInt(digits, 10);
+    return n >= 1 ? n : null;
+  }
+
+  const blockCentroidOf = (b) => {
+    if (b && b.cx != null && b.cy != null) return [b.cx, b.cy];
+    if (b && b.ring && b.ring.length) return ringCentroid(b.ring);
+    return [0, 0];
+  };
+
+  /* Match OCR reads to the boxes they were written in. Reads are processed
+     most-confident first, so when two boxes claim the same number (a
+     misread digit), the better read wins and the other box stays
+     unnumbered instead of being silently renumbered. `reads` items:
+     { text, cx, cy, conf, line? } in pixel coordinates. */
+  function assignHouseNumbers(blocks, reads, opts = {}) {
+    const byBlock = new Map();
+    const byNum = new Map();
+    const usedReads = new Set();
+    const confOf = (r) => (r && r.conf != null && isFinite(Number(r.conf)) ? Number(r.conf) : 0);
+    const ordered = [...(reads || [])].sort((a, b) => confOf(b) - confOf(a));
+    const ctrs = (blocks || []).map(blockCentroidOf);
+    for (const read of ordered) {
+      const num = parseHouseNumber(read.text);
+      if (!num || read.cx == null || read.cy == null) continue;
+      let idx = -1;
+      for (let i = 0; i < blocks.length; i++) {
+        if (blocks[i].ring && pointInPolygon([read.cx, read.cy], blocks[i].ring)) { idx = i; break; }
+      }
+      if (idx < 0) {
+        for (let i = 0; i < blocks.length; i++) {
+          const b = blocks[i];
+          if (b.minX != null && read.cx >= b.minX && read.cx <= b.maxX && read.cy >= b.minY && read.cy <= b.maxY) { idx = i; break; }
+        }
+      }
+      if (idx < 0) {
+        let bestD = Infinity;
+        for (let i = 0; i < blocks.length; i++) {
+          const d = Math.hypot(ctrs[i][0] - read.cx, ctrs[i][1] - read.cy);
+          const b = blocks[i];
+          const diag = b.minX != null ? Math.hypot(b.maxX - b.minX + 1, b.maxY - b.minY + 1) : 0;
+          if (d < bestD && d <= Math.max(12, diag * 0.75)) { bestD = d; idx = i; }
+        }
+      }
+      if (idx < 0 || byBlock.has(idx) || byNum.has(num)) continue;
+      byBlock.set(idx, { num, conf: confOf(read), read });
+      byNum.set(num, idx);
+      usedReads.add(read);
+    }
+    return { byBlock, byNum, usedReads };
+  }
+
+  /* Turn the numbered boxes into the walking route — but only when the
+     reads form a credible sequence: enough houses, nearly every number
+     between the first and the last present, numbering starting near 1,
+     and no huge jump (a jump usually means two areas or misreads). When
+     the sequence is not credible this returns null and the caller falls
+     back to the drawn ink lines. */
+  function routeFromHouseNumbers(blocks, assignments, opts = {}) {
+    const byBlock = assignments && assignments.byBlock ? assignments.byBlock : assignments;
+    if (!byBlock || typeof byBlock.forEach !== "function" || !blocks || !blocks.length) return null;
+    const entries = [];
+    byBlock.forEach((a, i) => { if (blocks[i]) entries.push({ i, num: a.num }); });
+    entries.sort((x, y) => x.num - y.num);
+    const count = entries.length;
+    if (count < (opts.minNumberedHouses || 8)) return null;
+    const min = entries[0].num, max = entries[count - 1].num, span = max - min + 1;
+    const coverage = count / span;
+    if (coverage < (opts.minSequenceCoverage || 0.7)) return null;
+    if (min > (opts.maxFirstNumber || 10)) return null;
+    let maxGap = 1;
+    for (let k = 1; k < entries.length; k++) maxGap = Math.max(maxGap, entries[k].num - entries[k - 1].num);
+    if (maxGap > Math.max(6, span * 0.25)) return null;
+    const ctrs = blocks.map(blockCentroidOf);
+    return {
+      pts: entries.map((e) => ctrs[e.i]),
+      numbers: entries.map((e) => e.num),
+      count, min, max, coverage: Math.round(coverage * 1000) / 1000,
+    };
   }
 
   function detectRoute(mask, w, h, boundaryLabelId, labels, colors, opts) {
@@ -837,24 +983,16 @@ const AutoConvert = (() => {
       } else warnings.push("boundary found but too small to keep");
     } else warnings.push("no closed coverage boundary detected — trace or draw one");
 
-    progress("Following the route…");
-    await tick();
-    const route = detectRoute(mask, w, h, boundary ? boundary.labelId : null, labels, colors, opts);
-    let stopInfo = null;
-    if (route && route.path.length >= 2) {
-      const line = normalizeLine(route.path, w, h, eps);
-      if (line && line.length >= 2) {
-        features.push({ id: fid(), kind: "route", geom_type: "line", coords: line, confidence: "unclear", auto: true });
-        stopInfo = buildStops(line, seed);
-        if (stopInfo.start) {
-          features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "start", seq: 1, coords: [stopInfo.start], name_en: seed.startName || null, confidence: "unclear", auto: true });
-        }
-        stopInfo.waypoints.forEach((p, i) => features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "waypoint", seq: i + 2, coords: [p], confidence: "unclear", auto: true }));
-        if (stopInfo.end) {
-          features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "end", seq: stopInfo.waypoints.length + 2, coords: [stopInfo.end], name_en: seed.endName || null, confidence: "unclear", auto: true });
-        }
-      } else warnings.push("route found but too short to keep");
-    } else warnings.push("no route line detected — draw the walking route");
+    /* Household boxes are found before the route: each box carries its
+       printed house number, and that number order — not the ink skeleton —
+       is the walking route. Boxes outside the boundary (the sheet's legend
+       column and title box) are excluded here. */
+    let blocks = [];
+    if (opts.detectHouseholdBlocks !== false) {
+      blocks = detectHouseholdBlocks(mask, w, h,
+        { ...opts, boundaryRing: boundary ? boundary.ring : null },
+        boundary ? boundary.area : 0);
+    }
 
     progress("Reading the labels…");
     await tick();
@@ -874,8 +1012,64 @@ const AutoConvert = (() => {
       return { ...l, text: String(text || "").replace(/\s+/g, " ").trim(), conf };
     });
 
+    /* House numbers first: the route is the numbered boxes in ascending
+       order (house 1 → house N). This is the order the team actually
+       walks, and it is unaffected by the photo being upside down. The
+       drawn ink lines are only a fallback when the numbers do not read
+       as a credible sequence. */
     const used = new Set();
+    const reads = lineMeta.map((lm) => ({ text: lm.text, conf: lm.conf, cx: (lm.minX + lm.maxX) / 2, cy: (lm.minY + lm.maxY) / 2, line: lm }));
+    const numberAssign = assignHouseNumbers(blocks, reads);
+    numberAssign.usedReads.forEach((r) => { if (r.line) used.add(r.line); });
+    const numberRoute = routeFromHouseNumbers(blocks, numberAssign, opts);
+    /* A box whose writing reads "Plot" is an empty plot, not a household:
+       still drawn (the reviewer sees it) but marked, never counted as a
+       numbered house. */
+    const plotBlocks = new Set();
     for (const lm of lineMeta) {
+      if (!/\bplots?\b/i.test(lm.text || "")) continue;
+      const c = [(lm.minX + lm.maxX) / 2, (lm.minY + lm.maxY) / 2];
+      const bi = blocks.findIndex((b) => b.ring && pointInPolygon(c, b.ring));
+      if (bi >= 0) { plotBlocks.add(bi); used.add(lm); }
+    }
+
+    progress("Following the route…");
+    await tick();
+    let routeSource = null;
+    if (numberRoute) {
+      const line = normalizeLine(numberRoute.pts, w, h, eps);
+      if (line && line.length >= 2) {
+        routeSource = "house_numbers";
+        features.push({ id: fid(), kind: "route", geom_type: "line", coords: line, confidence: "unclear", auto: true });
+        const waypoints = pickWaypoints(line).slice(0, 6);
+        features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "start", seq: 1, coords: [line[0]], name_en: seed.startName || null, confidence: "unclear", auto: true });
+        waypoints.forEach((p, i) => features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "waypoint", seq: i + 2, coords: [p], confidence: "unclear", auto: true }));
+        features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "end", seq: waypoints.length + 2, coords: [line[line.length - 1]], name_en: seed.endName || null, confidence: "unclear", auto: true });
+      }
+    }
+    if (!routeSource) {
+      if (numberAssign.byBlock.size >= 3) {
+        warnings.push(`house numbers were read on ${numberAssign.byBlock.size} boxes but not as a complete sequence — the route follows the drawn ink lines instead; check the numbers against the sheet`);
+      }
+      const route = detectRoute(mask, w, h, boundary ? boundary.labelId : null, labels, colors, opts);
+      if (route && route.path.length >= 2) {
+        const line = normalizeLine(route.path, w, h, eps);
+        if (line && line.length >= 2) {
+          routeSource = "ink_lines";
+          features.push({ id: fid(), kind: "route", geom_type: "line", coords: line, confidence: "unclear", auto: true });
+          const stopInfo = buildStops(line, seed);
+          if (stopInfo.start) {
+            features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "start", seq: 1, coords: [stopInfo.start], name_en: seed.startName || null, confidence: "unclear", auto: true });
+          }
+          stopInfo.waypoints.forEach((p, i) => features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "waypoint", seq: i + 2, coords: [p], confidence: "unclear", auto: true }));
+          if (stopInfo.end) {
+            features.push({ id: fid(), kind: "route_stop", geom_type: "point", route_role: "end", seq: stopInfo.waypoints.length + 2, coords: [stopInfo.end], name_en: seed.endName || null, confidence: "unclear", auto: true });
+          }
+        } else warnings.push("route found but too short to keep");
+      } else warnings.push("no route line detected — draw the walking route");
+    }
+    for (const lm of lineMeta) {
+      if (used.has(lm)) continue;              // a house number or a "Plot" cell, already placed
       const type = keywordToLandmarkType(lm.text);
       if (!type) continue;
       used.add(lm);
@@ -946,11 +1140,17 @@ const AutoConvert = (() => {
     progress("Boxing household blocks…");
     await tick();
     if (opts.detectHouseholdBlocks !== false) {
-      const blocks = detectHouseholdBlocks(mask, w, h, opts, boundary ? boundary.area : 0);
-      for (const b of blocks) {
+      blocks.forEach((b, bi) => {
         const poly = normalizeRing(b.ring, w, h, eps);
-        if (poly) features.push({ id: fid(), kind: "household_block", geom_type: "polygon", coords: poly, confidence: "unclear", auto: true });
-      }
+        if (!poly) return;
+        const f = { id: fid(), kind: "household_block", geom_type: "polygon", coords: poly, confidence: "unclear", auto: true };
+        const style = {};
+        const a = numberAssign.byBlock.get(bi);
+        if (a) { f.house_number = a.num; style.house_number = a.num; }
+        if (plotBlocks.has(bi)) { f.name_en = "Plot"; style.plot = true; }
+        if (Object.keys(style).length) f.style = style;
+        features.push(f);
+      });
       if (!features.some((f) => f.kind === "household_block")) {
         warnings.push("no household blocks detected — draw them with the Household block tool and add each box's counts");
       }
@@ -970,6 +1170,9 @@ const AutoConvert = (() => {
       labels: features.filter((f) => f.kind === "label").length,
       highRisk: features.filter((f) => f.kind === "high_risk_area").length,
       householdBlocks: features.filter((f) => f.kind === "household_block").length,
+      routeSource: routeSource || null,
+      houseNumbersRead: numberAssign.byBlock.size,
+      houseNumberMax: numberRoute ? numberRoute.max : null,
       textLines: lines.length,
       warnings,
     };
@@ -986,13 +1189,12 @@ const AutoConvert = (() => {
     return "illegible";
   }
 
-  /* Build the ordered route + its stops. The start is taken as the end nearer
-     the top-left of the sheet (the usual convention); the reviewer can flip it. */
-  function buildStops(line, seed) {
-    if (!line || line.length < 2) return { line: null, start: null, end: null, waypoints: [] };
-    const a = line[0], b = line[line.length - 1];
-    const ordered = a[0] + a[1] <= b[0] + b[1] ? line : [...line].reverse();
+  /* Sharp turns along an ordered line, used as waypoint stops. Does not
+     reorder the line — callers decide the direction (house numbers say
+     which end is the start; the ink fallback guesses top-left). */
+  function pickWaypoints(ordered) {
     const waypoints = [];
+    if (!ordered || ordered.length < 3) return waypoints;
     for (let i = 1; i < ordered.length - 1; i++) {
       const p0 = ordered[i - 1], p1 = ordered[i], p2 = ordered[i + 1];
       const v1x = p1[0] - p0[0], v1y = p1[1] - p0[1], v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
@@ -1004,7 +1206,16 @@ const AutoConvert = (() => {
         if (!last || Math.hypot(p1[0] - last[0], p1[1] - last[1]) > 0.04) waypoints.push(p1);
       }
     }
-    return { line: ordered, start: ordered[0], end: ordered[ordered.length - 1], waypoints: waypoints.slice(0, 6) };
+    return waypoints;
+  }
+
+  /* Build the ordered route + its stops. The start is taken as the end nearer
+     the top-left of the sheet (the usual convention); the reviewer can flip it. */
+  function buildStops(line, seed) {
+    if (!line || line.length < 2) return { line: null, start: null, end: null, waypoints: [] };
+    const a = line[0], b = line[line.length - 1];
+    const ordered = a[0] + a[1] <= b[0] + b[1] ? line : [...line].reverse();
+    return { line: ordered, start: ordered[0], end: ordered[ordered.length - 1], waypoints: pickWaypoints(ordered).slice(0, 6) };
   }
 
   /* ------------------------------------------------------------------ *
@@ -1110,21 +1321,40 @@ const AutoConvert = (() => {
     return result;
   }
 
-  /* OCR one text-line crop at a time. `cx` is the working-image context. */
+  /* OCR one text-line crop at a time. `cx` is the working-image context.
+     Crops are blown up before reading (hand-written house numbers are only
+     ~15-25 px tall in the working image). A crop the recognizer scores
+     badly is retried rotated 180° — several uploaded photos arrive upside
+     down — and whichever orientation scores higher (by a margin) wins. */
   async function tesseractRecognizer(lines, cx) {
     if (typeof Tesseract === "undefined") throw new Error("OCR is not available on this page");
     const worker = await Tesseract.createWorker("eng");
     try {
       const out = [];
+      const readCrop = async (canvas) => {
+        const { data } = await worker.recognize(canvas);
+        return { text: (data && data.text) || "", confidence: data ? data.confidence : null };
+      };
       for (const ln of lines) {
         const pad = Math.round(Math.max(4, ln.h * 0.4));
         const x = Math.max(0, ln.x - pad), y = Math.max(0, ln.y - pad);
         const ww = Math.min(cx.canvas.width - x, ln.w + pad * 2), hh = Math.min(cx.canvas.height - y, ln.h + pad * 2);
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, ww); c.height = Math.max(1, hh);
-        c.getContext("2d").drawImage(cx.canvas, x, y, ww, hh, 0, 0, ww, hh);
-        const { data } = await worker.recognize(c);
-        out.push({ text: (data && data.text) || "", confidence: data ? data.confidence : null });
+        const scale = Math.max(1, Math.min(3, Math.round(48 / Math.max(1, hh))));
+        const crop = (rotated) => {
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, ww * scale); c.height = Math.max(1, hh * scale);
+          const g = c.getContext("2d");
+          g.imageSmoothingEnabled = true;
+          if (rotated) { g.translate(c.width, c.height); g.rotate(Math.PI); }
+          g.drawImage(cx.canvas, x, y, ww, hh, 0, 0, c.width, c.height);
+          return c;
+        };
+        let r = await readCrop(crop(false));
+        if (r.confidence == null || r.confidence < 60) {
+          const alt = await readCrop(crop(true));
+          if (alt.confidence != null && (r.confidence == null || alt.confidence > r.confidence + 10)) r = alt;
+        }
+        out.push(r);
       }
       return out;
     } finally {
@@ -1139,7 +1369,8 @@ const AutoConvert = (() => {
     traceContour, componentContour, polygonArea, ringPerimeter, ringCentroid, pointInPolygon,
     douglasPeucker, convexHull, skeletonize, skeletonGraph, longestPath,
     detectBoundary, detectHouseholdBlocks, enclosedPockets, detectRoute, detectTextLines, classifySymbol, keywordToLandmarkType,
-    normalizeRing, normalizeLine, buildStops, confToConfidence,
+    parseHouseNumber, assignHouseNumbers, routeFromHouseNumbers,
+    normalizeRing, normalizeLine, buildStops, pickWaypoints, confToConfidence,
     autoConvert, fromImage, tesseractRecognizer, imageToCanvas,
   };
 })();
