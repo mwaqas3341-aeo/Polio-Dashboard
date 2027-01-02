@@ -74,6 +74,7 @@ pages/
   logistics.html               Logistic plan, driven by the team targets
   microplan.html               Official "New Polio Microplan format 2026" sheets (Urdu, A4 landscape)
   maps.html                    UC map, AIC area maps and route maps for printing
+  digitize-map.html            Computerize a hand-drawn team map: uploaded photo (left) beside the coloured computerized map (right), traced/transcribed per team-day
   download-micro-plan.html     Pre-campaign downloads (AIC summary, maps, micro plans)
   supervision-forms.html       Desk review, field validation, tour plan + supervision visits (4 tabs)
   uc-forms.html                UC summary and social mobilisation plan

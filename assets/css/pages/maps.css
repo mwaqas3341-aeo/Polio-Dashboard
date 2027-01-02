@@ -5,6 +5,11 @@
 .sheet .meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:.2rem .8rem; font-weight:700; font-size:1rem; margin-bottom:.5rem; border-bottom:2px solid #1b2430; padding-bottom:.4rem; }
 .sheet .pic { width:100%; height:62vh; display:flex; align-items:center; justify-content:center; background:#f6f7f5; border:1px dashed #9aa5a0; }
 .sheet .pic img { max-width:100%; max-height:100%; object-fit:contain; }
+/* side-by-side sheet: uploaded photo (left) + computerized coloured map (right) */
+.sheet .pic.split { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; background:#fff; border:none; }
+.sheet .pic .half { margin:0; display:flex; flex-direction:column; min-width:0; }
+.sheet .pic .half figcaption { font-weight:700; font-size:.85rem; padding:.15rem 0 .35rem; }
+.sheet .pic .half img, .sheet .pic .half svg { flex:1; width:100%; height:100%; min-height:0; object-fit:contain; }
 .sheet .sign { display:flex; justify-content:space-between; margin-top:.6rem; font-weight:700; }
 .missing { color:#9b1c1c; font-weight:700; }
 .bar { display:flex; gap:.6rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem; }

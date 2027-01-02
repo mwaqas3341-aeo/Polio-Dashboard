@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computerize map — Polio Campaign Dashboard</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="../assets/css/app.css?v=20261232e">
+  <link rel="stylesheet" href="../assets/css/pages/digitize-map.css?v=20261232e"></head>
+<body>
+<div class="app-shell ds-shell">
+    <aside class="sidebar" id="sidebar-mount"></aside>
+    <div class="ds-main">
+      <div class="ds-main-body">
+
+    <div class="ds-pagehead">
+      <div class="ds-titles">
+        <h1>Computerize team map</h1>
+        <p class="ds-sub">Left: the uploaded hand-drawn map. Right: the computerized map, coloured and rebuilt automatically as you trace. Click on either side to draw.</p>
+      </div>
+      <div class="ds-actions">
+        <button class="ds-btn ds-btn--primary noprint" id="printBtn"><i class="bi bi-printer"></i> Print both sides</button>
+      </div>
+    </div>
+
+    <div class="ds-toolbar noprint">
+      <div class="ds-field"><label for="aicSel">Area Incharge</label><select id="aicSel" aria-label="Area Incharge"></select></div>
+      <div class="ds-field"><label for="teamSel">Mobile team</label><select id="teamSel" aria-label="Team"></select></div>
+      <div class="ds-field"><label for="daySel">Campaign day</label><select id="daySel" aria-label="Day"></select></div>
+      <div class="ds-toolbar-right"><span id="statusChip"></span></div>
+    </div>
+    <div class="ds-contextline" id="crumb"></div>
+    <div id="warnBar" class="error-text" style="display:none;font-weight:700;margin-bottom:.6rem;"></div>
+
+    <div class="dm-split">
+      <section class="dm-pane">
+        <div class="dm-pane-head"><span>Uploaded hand-drawn map</span>
+          <label class="sub" style="cursor:pointer"><input type="checkbox" id="enhanceChk"> Enhance sketch contrast</label></div>
+        <div class="dm-stage" id="photoStage">
+          <img class="photo" id="photoImg" alt="Uploaded team day map" style="display:none">
+          <svg class="overlay" id="overlaySvg" preserveAspectRatio="none" aria-label="Tracing over the uploaded map"></svg>
+          <div class="dm-empty" id="noPhoto" style="display:none">No hand-drawn map uploaded for this team and day yet.<br>
+            <a href="operational-plan.html">Upload it in Operational plan → Day map</a> first.</div>
+          <div class="dm-empty" id="loadingPhoto">Please wait…</div>
+        </div>
+      </section>
+
+      <section class="dm-pane">
+        <div class="dm-pane-head"><span>Computerized map</span><span class="sub" id="compSub">auto-coloured from your tracing</span></div>
+        <div class="dm-stage" id="compStage"></div>
+      </section>
+    </div>
+
+    <div class="dm-tools noprint" id="tools">
+      <button type="button" class="btn small ghost tool" data-tool="select">↖ Select / edit</button>
+      <button type="button" class="btn small ghost tool" data-tool="boundary">⬟ Boundary</button>
+      <button type="button" class="btn small ghost tool" data-tool="route">➤ Route in order</button>
+      <button type="button" class="btn small ghost tool" data-tool="start" style="color:#15803d">● Start</button>
+      <button type="button" class="btn small ghost tool" data-tool="waypoint" style="color:#b45309">● Waypoint</button>
+      <button type="button" class="btn small ghost tool" data-tool="end" style="color:#b91c1c">● End</button>
+      <button type="button" class="btn small ghost tool" data-tool="landmark">⌖ Landmark</button>
+      <button type="button" class="btn small ghost tool" data-tool="hrp" style="color:#b91c1c">⬟ High-risk area</button>
+      <button type="button" class="btn small ghost tool" data-tool="block" style="color:#0f766e">⬟ Household block</button>
+      <button type="button" class="btn small ghost tool" data-tool="label">T Label</button>
+      <span class="muted" id="toolHint" style="font-size:.82rem"></span>
+    </div>
+    <div class="dm-prog noprint" id="progBar"><span id="progTxt"></span>
+      <button type="button" class="btn small ghost" id="undoPtBtn">Undo point</button>
+      <button type="button" class="btn small" id="finishBtn" style="background:#14633f">Finish shape ✓</button>
+      <button type="button" class="btn small ghost" id="cancelBtn">Cancel</button>
+    </div>
+
+    <div class="dm-grid">
+      <section class="dm-card dm-fields-card noprint" id="selCard">
+        <h3 id="selTitle">Selected item</h3>
+        <div id="selBody" class="muted">Nothing selected yet. Trace something, or click an item on the map / list.</div>
+        <div id="selForm" style="display:none">
+          <div class="dm-fields">
+            <div><label for="f_name_en">Name (English, as written)</label><input id="f_name_en"></div>
+            <div><label for="f_name_ur">Name (اردو)</label><input id="f_name_ur" dir="rtl"></div>
+            <div id="f_lm_row" style="display:none"><label for="f_landmark_type">Landmark type</label>
+              <select id="f_landmark_type"><option value="mosque">Mosque (مسجد)</option><option value="madrassa">Madrassa</option><option value="school">School / madrasa children</option><option value="market">Market / bazaar</option><option value="health_facility">Health facility</option><option value="fixed_site">Fixed site</option><option value="transit_point">Transit point</option><option value="dera">Dera</option><option value="water_body">Water body</option><option value="road">Road</option><option value="other">Other</option></select></div>
+            <div id="f_school_row" style="display:none"><label for="f_school">Linked school (register)</label><select id="f_school"><option value="">— not a registered school —</option></select></div>
+            <div id="f_hh_row" style="display:none"><label for="f_households">Households in this block</label><input id="f_households" type="number" min="0"></div>
+            <div id="f_ch_row" style="display:none"><label for="f_children">Children in this block</label><input id="f_children" type="number" min="0"></div>
+            <div><label for="f_confidence">Reading of handwriting</label>
+              <select id="f_confidence"><option value="clear">Clear</option><option value="unclear">Unclear</option><option value="illegible">Illegible — do not guess</option></select></div>
+            <div><label for="f_color">Colour on map</label><input id="f_color" type="color" style="height:2.2rem;padding:.1rem"></div>
+          </div>
+          <div style="margin-top:.6rem;display:flex;gap:.5rem;align-items:center">
+            <button type="button" class="btn small ghost" id="f_delete" style="color:#9b1c1c">Delete this item</button>
+            <button type="button" class="btn small ghost" id="f_clearcolor">Reset colour</button>
+            <span class="muted" id="f_kind"></span>
+          </div>
+        </div>
+        <div id="seedBox" style="margin-top:.8rem"></div>
+      </section>
+
+      <section class="dm-card" id="featCard">
+        <h3>Items on the computerized map <span class="muted" id="featCount"></span></h3>
+        <div class="dm-legend" style="margin-bottom:.6rem">
+          <span><span class="sw" style="background:#7c3aed"></span>Boundary</span>
+          <span><span class="sw" style="background:#2563eb"></span>Route</span>
+          <span><span class="sw" style="background:#16a34a"></span>Start</span>
+          <span><span class="sw" style="background:#dc2626"></span>End / high-risk</span>
+          <span><span class="sw" style="background:#15803d"></span>Mosque</span>
+          <span><span class="sw" style="background:#2563eb"></span>School</span>
+          <span><span class="sw" style="background:#ea580c"></span>Market</span>
+          <span><span class="sw" style="background:#0f766e"></span>Households</span>
+        </div>
+        <div class="dm-featlist" id="featList"></div>
+        <p class="dm-ready no" id="readyTxt" style="margin:.7rem 0 0;"></p>
+      </section>
+    </div>
+
+    <div class="dm-actions noprint">
+      <button class="btn small" id="saveBtn" style="background:#14633f">Save computerized map</button>
+      <button class="btn small ghost" id="reviewBtn">Send for review</button>
+      <button class="btn small ghost" id="reopenBtn" style="display:none">Reopen (UCMO)</button>
+      <button class="btn small ghost" id="approveBtn" style="display:none;color:#14633f">Approve ✓ (UCMO)</button>
+      <button class="btn small ghost" id="rejectBtn" style="display:none;color:#9b1c1c">Reject (UCMO)</button>
+      <button class="btn small ghost" id="geoBtn">Download GeoJSON</button>
+      <span class="error-text" id="dmErr" style="display:none;font-weight:600"></span>
+      <span id="dmOk" style="display:none;color:#14633f;font-weight:600"></span>
+    </div>
+
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="../assets/js/config.js?v=20261232e"></script>
+<script src="../assets/js/supabaseClient.js?v=20261232e"></script>
+<script src="../assets/js/nav.js?v=20261232e"></script>
+  <script src="../assets/js/ui.js?v=20261232e"></script>
+  <script src="../assets/js/kit.js?v=20261232e"></script>
+  <script src="../assets/js/context.js?v=20261232e"></script>
+  <script src="../assets/js/computermap.js?v=20261232e"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const Q = new URLSearchParams(location.search);
+let me = null, camps = [], campaign = null, ucName = "", aics = [], teams = [], plans = {}, teamMaps = {}, digStatus = {}, schools = [];
+let sel = { aicId: Q.get("aic") || null, teamId: Q.get("team") || null, day: Q.get("day") ? Number(Q.get("day")) : 1 };
+let photoPath = null, photoW = 1000, photoH = 1000, photoHash = null;
+let dig = null, features = [], seed = {}, stale = false, dirty = false;
+let tool = "boundary", draftPts = [], selectedId = null;
+const MANAGER = () => ["admin", "district_coordinator", "ucmo"].includes(me?.role);
+const canEdit = () => !dig || dig.status !== "approved";
+const key = () => teams.find(t => t.id === sel.teamId) && sel.teamId + "|" + sel.day;
+const uid = () => "tmp-" + Math.random().toString(36).slice(2, 10);
+const msg = (t, ok) => { const e = $("dmErr"), o = $("dmOk"); if (ok) { o.textContent = t; o.style.display = "block"; e.style.display = "none"; } else { e.textContent = t || ""; e.style.display = t ? "block" : "none"; o.style.display = "none"; } };
+const r4 = (n) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
+
+(async () => {
+  const session = await requireAuth(); if (!session) return; renderSidebar("digitize-map.html");
+  const { data: p } = await supabaseClient.from("profiles").select("role, staff_id, uc_id").eq("id", session.user.id).single(); me = p || { role: "viewer" };
+  const { data: cs } = await supabaseClient.from("campaigns").select("id, name, uc_id, start_date, total_days").order("start_date", { ascending: false }); camps = cs || [];
+  $("aicSel").onchange = () => { sel.aicId = $("aicSel").value; sel.teamId = null; loadAic(); };
+  $("teamSel").onchange = () => { sel.teamId = $("teamSel").value; rebuildDays(); loadSelection(); };
+  $("daySel").onchange = () => { sel.day = Number($("daySel").value); loadSelection(); };
+  $("printBtn").onclick = () => window.print();
+  $("enhanceChk").onchange = () => $("photoImg").classList.toggle("enhanced", $("enhanceChk").checked);
+  $("tools").addEventListener("click", (e) => { const b = e.target.closest("button[data-tool]"); if (b) setTool(b.dataset.tool); });
+  $("undoPtBtn").onclick = () => { draftPts.pop(); renderAll(); };
+  $("finishBtn").onclick = finishDraft;
+  $("cancelBtn").onclick = () => { draftPts = []; renderAll(); };
+  $("overlaySvg").addEventListener("click", onMapClick);
+  $("overlaySvg").addEventListener("dblclick", () => { if (["boundary", "hrp", "block", "route"].includes(tool)) finishDraft(); });
+  $("compStage").addEventListener("click", onMapClick);
+  $("compStage").addEventListener("dblclick", () => { if (["boundary", "hrp", "block", "route"].includes(tool)) finishDraft(); });
+  $("featList").addEventListener("click", (e) => { const row = e.target.closest("[data-fid]"); if (row) { if (e.target.closest(".del")) deleteFeature(row.dataset.fid); else selectFeature(row.dataset.fid); } });
+  ["f_name_en", "f_name_ur", "f_landmark_type", "f_confidence", "f_households", "f_children", "f_school"].forEach(id => $(id).addEventListener("change", readSelFields));
+  $("f_color").addEventListener("input", () => { const f = cur(); if (!f) return; const v = $("f_color").value; f.style = { ...(f.style || {}), stroke: v, fill: f.geom_type === "polygon" ? v + "2A" : v }; dirty = true; renderAll(); });
+  $("f_clearcolor").onclick = () => { const f = cur(); if (f) { f.style = {}; dirty = true; renderAll(); } };
+  $("f_delete").onclick = () => { if (selectedId) deleteFeature(selectedId); };
+  $("saveBtn").onclick = () => saveDraft("draft");
+  $("reviewBtn").onclick = () => saveDraft("in_review");
+  $("approveBtn").onclick = approve;
+  $("rejectBtn").onclick = reject;
+  $("reopenBtn").onclick = () => setStatus("draft");
+  $("geoBtn").onclick = downloadGeo;
+  PDC.onChange(loadCampaign);
+  const st0 = await PDC.ready();
+  if (st0.campaignId) await loadCampaign(); else $("compStage").innerHTML = `<div class="dm-empty">No campaign yet — create one first.</div>`;
+})();
+
+const TOOL_KIND = { boundary: "coverage_boundary", hrp: "high_risk_area", block: "household_block", route: "route", start: "route_stop", end: "route_stop", waypoint: "route_stop", landmark: "landmark", label: "label" };
+const TOOL_HINTS = { select: "Click a coloured item to edit its name / colour.", boundary: "Click around the day's area, then Finish shape.", route: "Click in walking order: start → streets → end, then Finish.", start: "Click where the team starts its day.", end: "Click where the team ends its day.", waypoint: "Click a place the team passes on the route.", landmark: "Click the mosque / school / market …, then name it.", hrp: "Click around the high-risk population area.", block: "Click around a household block, then add its counts.", label: "Click where a written name belongs, then type it." };
+function setTool(t) {
+  tool = t; draftPts = [];
+  [...$("tools").querySelectorAll("[data-tool]")].forEach(b => b.classList.toggle("on", b.dataset.tool === t));
+  $("toolHint").textContent = TOOL_HINTS[t] || "";
+  renderAll();
+}
+function cur() { return features.find(f => f.id === selectedId) || null; }
+
+async function loadCampaign() {
+  campaign = camps.find(c => c.id === PDC.get().campaignId); if (!campaign) return;
+  const { data: uc } = campaign.uc_id ? await supabaseClient.from("union_councils").select("name").eq("id", campaign.uc_id).single() : { data: null }; ucName = uc?.name || "";
+  const { data } = await supabaseClient.from("staff").select("id, full_name, aic_no, uc_id").eq("designation", "aic").eq("status", "active").order("aic_no"); aics = data || [];
+  $("aicSel").innerHTML = aics.map(a => `<option value="${a.id}">AIC ${a.aic_no} — ${esc(a.full_name)}</option>`).join("") || `<option value="">No Area Incharge</option>`;
+  if (me.role === "aic" && me.staff_id) { sel.aicId = me.staff_id; $("aicSel").value = me.staff_id; $("aicSel").disabled = true; }
+  else if (sel.aicId && aics.some(a => a.id === sel.aicId)) $("aicSel").value = sel.aicId;
+  sel.aicId = $("aicSel").value || sel.aicId;
+  await loadAic();
+}
+async function loadAic() {
+  const aic = aics.find(a => a.id === sel.aicId);
+  $("crumb").innerHTML = PDC.crumb([
+    { label: campaign?.name || "No campaign", href: `campaigns.html${PDC.query()}` },
+    { label: ucName || "Union council" }, aic ? { label: `AIC ${aic.aic_no} — ${aic.full_name}` } : null ]);
+  if (!aic) { teams = []; $("teamSel").innerHTML = ""; return; }
+  const [{ data: ts }, { data: sc }] = await Promise.all([
+    supabaseClient.from("teams").select("id, team_no").eq("aic_staff_id", aic.id).eq("team_type", "mobile").order("team_no"),
+    supabaseClient.from("schools").select("id, name").eq("uc_id", aic.uc_id).order("name")]);
+  teams = ts || []; schools = sc || [];
+  $("f_school").innerHTML = `<option value="">— not a registered school —</option>` + schools.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  $("teamSel").innerHTML = teams.map(t => `<option value="${t.id}">Team ${t.team_no}</option>`).join("") || `<option value="">No mobile team</option>`;
+  if (sel.teamId && teams.some(t => t.id === sel.teamId)) $("teamSel").value = sel.teamId; else sel.teamId = teams[0]?.id || null;
+  if (sel.teamId) $("teamSel").value = sel.teamId;
+  const ids = teams.map(t => t.id);
+  const [{ data: tm }, { data: pl }] = await Promise.all([
+    ids.length ? supabaseClient.from("team_day_maps").select("team_id, campaign_day, storage_path, digitization_status").eq("campaign_id", campaign.id).in("team_id", ids) : { data: [] },
+    ids.length ? supabaseClient.from("operational_plans").select("*").eq("campaign_id", campaign.id).in("team_id", ids) : { data: [] }]);
+  teamMaps = {}; digStatus = {}; (tm || []).forEach(m => { teamMaps[m.team_id + "|" + m.campaign_day] = m.storage_path; digStatus[m.team_id + "|" + m.campaign_day] = m.digitization_status; });
+  plans = {}; (pl || []).forEach(p => plans[p.team_id + "|" + p.campaign_day] = p);
+  rebuildDays(); await loadSelection();
+}
+function rebuildDays() {
+  const nd = Math.min(Math.max(parseInt(campaign?.total_days) || 3, 1), 7);
+  const lab = { not_started: "photo only", draft: "computerized draft", in_review: "in review", approved: "computerized ✓", rejected: "rejected", needs_redigitize: "photo changed — re-trace" };
+  $("daySel").innerHTML = Array.from({ length: nd }, (_, i) => i + 1).map(d => {
+    const has = teamMaps[sel.teamId + "|" + d], st = digStatus[sel.teamId + "|" + d];
+    return `<option value="${d}">Day ${d}${has ? " — " + (lab[st] || st || "photo") : " — no photo"}</option>`;
+  }).join("");
+  $("daySel").value = String(sel.day);
+}
+async function signedUrl(path) { const { data } = await supabaseClient.storage.from("operational-plans").createSignedUrl(path, 3600); return data?.signedUrl || null; }
+async function hashOf(url) {
+  try {
+    const buf = await (await fetch(url)).arrayBuffer(), h = await crypto.subtle.digest("SHA-256", buf);
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch (e) { return null; }
+}
+
+async function loadSelection() {
+  msg(""); features = []; dig = null; draftPts = []; selectedId = null; dirty = false; stale = false; photoHash = null;
+  const t = teams.find(x => x.id === sel.teamId);
+  $("statusChip").innerHTML = "";
+  $("warnBar").style.display = "none";
+  if (!t || !campaign) { renderAll(); return; }
+  photoPath = teamMaps[key()] || null;
+  seed = ComputerMap.autoSeedFromPlan(plans[key()]);
+  $("photoImg").style.display = "none"; $("noPhoto").style.display = photoPath ? "none" : "block"; $("loadingPhoto").style.display = photoPath ? "block" : "none";
+  $("overlaySvg").innerHTML = "";
+  if (!photoPath) { photoW = 1000; photoH = 1000; renderAll(); updateStatusUI(); return; }
+  const url = await signedUrl(photoPath);
+  if (!url) { $("loadingPhoto").textContent = "The uploaded map could not be loaded."; return; }
+  const img = $("photoImg"); img.src = url; img.style.display = "block";
+  await new Promise(res => { img.onload = res; img.onerror = res; });
+  photoW = img.naturalWidth || 1000; photoH = img.naturalHeight || 1000;
+  $("loadingPhoto").style.display = "none";
+  photoHash = await hashOf(url);
+  const { data: dg } = await supabaseClient.from("team_day_map_digitizations").select("*")
+    .eq("campaign_id", campaign.id).eq("team_id", sel.teamId).eq("campaign_day", sel.day).eq("is_current", true).maybeSingle();
+  dig = dg || null;
+  if (dig) {
+    const { data: ft } = await supabaseClient.from("team_day_map_features").select("*")
+      .eq("digitization_id", dig.id).order("seq", { ascending: true, nullsFirst: true }).order("created_at");
+    features = ft || [];
+    stale = digStatus[key()] === "needs_redigitize" || (dig.source_content_hash && photoHash && dig.source_content_hash !== photoHash);
+    if (stale) { const w = $("warnBar"); w.textContent = "The uploaded photo changed since this tracing was made. The old tracing is shown for reference — check it against the new photo, fix or re-trace, then Save (a new version is opened)."; w.style.display = "block"; }
+  }
+  renderAll(); updateStatusUI();
+}
+
+function tempFeature() {
+  if (!draftPts.length) return null;
+  const kind = TOOL_KIND[tool]; if (!kind) return null;
+  const isPoly = ["coverage_boundary", "high_risk_area", "household_block"].includes(kind);
+  const coords = isPoly ? [...draftPts, draftPts[0]] : draftPts;
+  return { id: "__draft", kind, geom_type: isPoly ? "polygon" : "line", coords };
+}
+function allForRender() { const t = tempFeature(); return t ? [...features, t] : features; }
+function renderAll() {
+  const ov = $("overlaySvg");
+  ov.setAttribute("viewBox", `0 0 ${photoW} ${photoH}`);
+  ov.innerHTML = ComputerMap.sceneInner(allForRender(), photoW, photoH, { selectedId });
+  $("compStage").innerHTML = photoPath
+    ? ComputerMap.svgScene(allForRender(), { w: photoW, h: photoH, title: `Team computerized map` })
+    : `<div class="dm-empty">Upload the hand-drawn map first — the computerized map is built from it.</div>`;
+  const bad = !canEdit();
+  document.querySelectorAll("#tools .tool").forEach(b => b.disabled = bad && b.dataset.tool !== "select");
+  $("progBar").classList.toggle("show", draftPts.length > 0);
+  if (draftPts.length) $("progTxt").textContent = `${draftPts.length} point(s) so far — ${tool === "route" ? "keep clicking in walking order" : "click the next corner"} (double-click also finishes).`;
+  renderList(); renderSelPanel();
+}
+function renderList() {
+  const names = { coverage_boundary: "Boundary", route: "Route", route_stop: "Stop", landmark: "Landmark", high_risk_area: "High-risk area", household_block: "Household block", border: "Border", label: "Label", other: "Other" };
+  $("featCount").textContent = features.length ? `(${features.length})` : "";
+  $("featList").innerHTML = features.map((f, i) => {
+    const c = ComputerMap.colorOf(f).stroke;
+    const nm = f.name_en || f.name_ur || (f.kind === "landmark" ? f.landmark_type : "") || "—";
+    const extra = f.kind === "route_stop" ? ` · ${f.route_role}${f.seq ? " #" + f.seq : ""}` : f.kind === "landmark" ? ` · ${f.landmark_type}` : f.household_count != null ? ` · ${f.household_count} households` : "";
+    return `<div class="dm-feat ${f.id === selectedId ? "sel" : ""}" data-fid="${esc(f.id)}"><span class="dot" style="background:${c}"></span><span class="kind">${names[f.kind] || f.kind}${extra}</span><span class="nm">${esc(nm)}</span>${f.confidence && f.confidence !== "clear" ? `<span class="tag warn">${f.confidence}</span>` : ""}${canEdit() ? `<button type="button" class="btn small ghost del noprint" title="Delete">✕</button>` : ""}</div>`;
+  }).join("") || `<p class="muted">Nothing traced yet. Pick Boundary above and click around the day's area on the photo.</p>`;
+  const s = ComputerMap.summarize(features), rt = $("readyTxt");
+  if (!features.length) { rt.textContent = ""; rt.className = "dm-ready no"; }
+  else if (s.readyToApprove) { rt.textContent = "Ready to approve: boundary ✓ route ✓ start ✓ end ✓ landmark ✓"; rt.className = "dm-ready ok"; }
+  else { rt.textContent = "Still needed for approval: " + s.missing.join(", ") + "."; rt.className = "dm-ready no"; }
+}
+function renderSelPanel() {
+  const f = cur();
+  $("selForm").style.display = f ? "block" : "none";
+  $("selBody").style.display = f ? "none" : "block";
+  $("seedBox").innerHTML = (!f && seed && (seed.startName || seed.endName || seed.areaName)) ?
+    `<div class="muted" style="font-size:.85rem">Auto-filled from the operational plan —<br>Start: <b>${esc(seed.startName || "—")}</b> · End: <b>${esc(seed.endName || "—")}</b><br>Area: <b>${esc(seed.areaName || "—")}</b>${seed.placeName ? `<br>Vaccination place: <b>${esc(seed.placeName)}</b>` : ""}</div>` : "";
+  if (!f) return;
+  $("selTitle").textContent = "Selected item";
+  $("f_kind").textContent = `${f.kind}${f.landmark_type ? " · " + f.landmark_type : ""}${f.route_role ? " · " + f.route_role : ""}`;
+  $("f_name_en").value = f.name_en || ""; $("f_name_ur").value = f.name_ur || "";
+  $("f_landmark_type").value = f.landmark_type || "other";
+  $("f_confidence").value = f.confidence || "clear";
+  $("f_households").value = f.household_count ?? ""; $("f_children").value = f.child_count ?? "";
+  $("f_school").value = f.school_id || "";
+  $("f_lm_row").style.display = f.kind === "landmark" ? "block" : "none";
+  $("f_school_row").style.display = (f.kind === "landmark" && f.landmark_type === "school") ? "block" : "none";
+  $("f_hh_row").style.display = ["household_block", "high_risk_area"].includes(f.kind) ? "block" : "none";
+  $("f_ch_row").style.display = ["household_block", "high_risk_area"].includes(f.kind) ? "block" : "none";
+  $("f_delete").style.display = canEdit() ? "" : "none";
+  $("f_name_en").disabled = $("f_name_ur").disabled = $("f_confidence").disabled = !canEdit();
+}
+function readSelFields() {
+  const f = cur(); if (!f || !canEdit()) return;
+  f.name_en = $("f_name_en").value.trim() || null;
+  f.name_ur = $("f_name_ur").value.trim() || null;
+  f.confidence = $("f_confidence").value;
+  if (f.kind === "landmark") {
+    f.landmark_type = $("f_landmark_type").value;
+    f.school_id = (f.landmark_type === "school" && $("f_school").value) ? $("f_school").value : null;
+    if (f.school_id) { const sc = schools.find(s => s.id === f.school_id); if (sc) f.name_en = sc.name; }
+  }
+  if (["household_block", "high_risk_area"].includes(f.kind)) {
+    f.household_count = $("f_households").value === "" ? null : Number($("f_households").value);
+    f.child_count = $("f_children").value === "" ? null : Number($("f_children").value);
+  }
+  dirty = true; renderAll();
+}
+function selectFeature(id) { selectedId = id; renderAll(); }
+function deleteFeature(id) {
+  if (!canEdit()) return msg("This computerized map is approved — a UCMO must reopen it before editing.");
+  features = features.filter(f => f.id !== id);
+  if (selectedId === id) selectedId = null;
+  dirty = true; renderAll();
+}
+function svgPoint(e, svg) {
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const m = svg.getScreenCTM(); if (!m) return null;
+  const q = p.matrixTransform(m.inverse());
+  return [r4(q.x / photoW), r4(q.y / photoH)];
+}
+function onMapClick(e) {
+  const svg = e.currentTarget.tagName.toLowerCase() === "svg" ? e.currentTarget : e.currentTarget.querySelector("svg");
+  if (!svg) return;
+  const g = e.target.closest("[data-fid]");
+  if (tool === "select" || ["start", "end", "waypoint", "landmark", "label"].includes(tool) && g && draftPts.length === 0 && e.target.closest("[data-fid]") && tool === "select") { selectFeature(g.dataset.fid); return; }
+  if (!photoPath) return msg("Upload the hand-drawn map first (Operational plan → Day map).", false);
+  if (!canEdit()) return msg("This computerized map is approved — a UCMO must reopen it before editing.");
+  if (tool === "select") { if (g) selectFeature(g.dataset.fid); return; }
+  const pt = svgPoint(e, svg); if (!pt) return;
+  if (["boundary", "hrp", "block", "route"].includes(tool)) { draftPts.push(pt); renderAll(); return; }
+  const kind = TOOL_KIND[tool];
+  const f = { id: uid(), kind, geom_type: "point", coords: [pt], style: {}, confidence: "clear" };
+  if (kind === "route_stop") {
+    f.route_role = tool; f.seq = features.filter(x => x.kind === "route_stop").length + 1;
+    if (tool === "start") f.name_en = seed.startName || null;
+    if (tool === "end") f.name_en = seed.endName || null;
+  }
+  if (kind === "landmark") f.landmark_type = "mosque";
+  if (kind === "label") f.name_en = seed.areaName || null;
+  features.push(f); dirty = true; selectedId = f.id;
+  renderAll(); $("f_name_en").focus(); $("f_name_en").select?.();
+}
+function finishDraft() {
+  if (!draftPts.length || !canEdit()) return;
+  const kind = TOOL_KIND[tool], isPoly = ["coverage_boundary", "high_risk_area", "household_block"].includes(kind);
+  if (isPoly && draftPts.length < 3) return msg("A boundary/area needs at least 3 corners — click at least 3 times.");
+  if (!isPoly && draftPts.length < 2) return msg("A route needs at least 2 points.");
+  const f = { id: uid(), kind, geom_type: isPoly ? "polygon" : "line", coords: isPoly ? [...draftPts, draftPts[0]] : [...draftPts], style: {}, confidence: "clear" };
+  if (kind === "coverage_boundary") f.name_en = seed.areaName || null;
+  features.push(f); draftPts = []; dirty = true; selectedId = f.id;
+  setTool("select"); msg(`Added ${kind.replace(/_/g, " ")} — name it in the panel, then Save.`, true);
+}
+
+function cleanRow(f) {
+  return {
+    digitization_id: dig.id, kind: f.kind,
+    landmark_type: f.kind === "landmark" ? (f.landmark_type || "other") : null,
+    geom_type: f.geom_type, coords: f.coords, geo_coords: f.geo_coords || null,
+    seq: f.kind === "route_stop" ? (f.seq || null) : (f.kind === "route" ? 1 : null),
+    route_role: f.kind === "route_stop" ? f.route_role : null,
+    name_en: f.name_en || null, name_ur: f.name_ur || null,
+    household_count: f.household_count ?? null, child_count: f.child_count ?? null,
+    school_id: f.school_id || null, mmp_contact_id: f.mmp_contact_id || null,
+    style: f.style || {}, confidence: f.confidence || "clear",
+  };
+}
+async function ensureDig() {
+  if (!photoPath) throw new Error("Upload the hand-drawn map photo first.");
+  const { data, error } = await supabaseClient.rpc("start_team_day_map_digitization", { p_campaign: campaign.id, p_team: sel.teamId, p_day: sel.day });
+  if (error) throw error;
+  if (!dig || dig.id !== data) {
+    const { data: row } = await supabaseClient.from("team_day_map_digitizations").select("*").eq("id", data).single();
+    dig = row;
+  }
+  return data;
+}
+async function saveFeaturesOnly() {
+  await ensureDig();
+  const { error: delErr } = await supabaseClient.from("team_day_map_features").delete().eq("digitization_id", dig.id);
+  if (delErr) throw delErr;
+  if (features.length) {
+    const { error } = await supabaseClient.from("team_day_map_features").insert(features.map(cleanRow));
+    if (error) throw error;
+  }
+  const { error: upErr } = await supabaseClient.from("team_day_map_digitizations").update({
+    geojson: ComputerMap.toGeoJSON(features),
+    source_content_hash: photoHash || dig.source_content_hash,
+    source_storage_path: photoPath,
+    transcribed_title: seed.areaName || dig.transcribed_title || null,
+    method: "manual_trace",
+  }).eq("id", dig.id);
+  if (upErr) throw upErr;
+  const { data: row } = await supabaseClient.from("team_day_map_digitizations").select("*").eq("id", dig.id).single();
+  dig = row; dirty = false; stale = false;
+  digStatus[key()] = dig.status;
+}
+async function saveDraft(status) {
+  if (!canEdit()) return msg("This computerized map is approved — a UCMO must reopen it before editing.");
+  msg("Saving…", true);
+  try {
+    await saveFeaturesOnly();
+    if (status && dig.status !== status) {
+      const { error } = await supabaseClient.from("team_day_map_digitizations").update({ status }).eq("id", dig.id);
+      if (error) throw error;
+      dig.status = status; digStatus[key()] = status;
+    }
+    rebuildDays(); $("daySel").value = String(sel.day);
+    updateStatusUI(); renderAll();
+    msg(status === "in_review" ? "Saved and sent for review ✓" : "Computerized map saved ✓", true);
+  } catch (e) { msg("Not saved: " + (e.message || e)); }
+}
+async function setStatus(status, note) {
+  if (!dig) return;
+  msg("Saving…", true);
+  try {
+    const body = { status }; if (note !== undefined) body.review_notes = note;
+    const { error } = await supabaseClient.from("team_day_map_digitizations").update(body).eq("id", dig.id);
+    if (error) throw error;
+    dig.status = status; digStatus[key()] = status; rebuildDays(); $("daySel").value = String(sel.day);
+    updateStatusUI(); renderAll(); msg(`Status: ${status} ✓`, true);
+  } catch (e) { msg((e.message || e)); }
+}
+async function approve() {
+  const s = ComputerMap.summarize(features);
+  if (!s.readyToApprove) return msg("Cannot approve yet — still needed: " + s.missing.join(", ") + ".");
+  msg("Saving…", true);
+  try { await saveFeaturesOnly(); await setStatus("approved"); }
+  catch (e) { msg(e.message || e); }
+}
+async function reject() {
+  if (!await UI.confirm("Reject this computerized map and reopen it for correction?")) return;
+  const note = window.prompt("Review note for the AIC (optional):", "") || "";
+  setStatus("rejected", note);
+}
+function downloadGeo() {
+  const blob = new Blob([JSON.stringify(ComputerMap.toGeoJSON(features), null, 2)], { type: "application/geo+json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `team-map-campaign-${campaign?.id || ""}-day${sel.day}.geojson`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function updateStatusUI() {
+  const st = dig?.status || digStatus[key()] || "not_started";
+  const lab = { not_started: "Photo only — not computerized yet", draft: "Computerized draft", in_review: "In review (UCMO)", approved: "Computerized ✓ approved", rejected: "Rejected — reopen & fix", needs_redigitize: "Photo changed — re-trace" };
+  $("statusChip").innerHTML = `<span class="tag ${st === "approved" ? "ok" : st === "draft" || st === "in_review" ? "warn" : st === "needs_redigitize" || st === "rejected" ? "bad" : ""}">Computerized: ${esc(lab[st] || st)}</span>`;
+  $("saveBtn").style.display = canEdit() && photoPath ? "" : "none";
+  $("reviewBtn").style.display = canEdit() && dig && dig.status === "draft" ? "" : "none";
+  $("approveBtn").style.display = MANAGER() && dig && dig.status !== "approved" ? "" : "none";
+  $("rejectBtn").style.display = MANAGER() && dig && dig.status !== "approved" ? "" : "none";
+  $("reopenBtn").style.display = MANAGER() && dig && dig.status === "approved" ? "" : "none";
+  $("compSub").textContent = dig ? `v${dig.version} · ${dig.status} · auto-coloured` : "auto-coloured from your tracing";
+}
+</script>
+</body>
+</html>

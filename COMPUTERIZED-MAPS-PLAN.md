@@ -1,8 +1,12 @@
 # Computerized Team Day Maps — schema & conversion plan
 
-**Status:** schema ready (`supabase/migrations/0051_computerized_team_day_maps.sql`, not yet
-applied to the live project). No screen uses it yet — this document is the design and the
-step-by-step conversion method requested on 2027-01-02.
+**Status:** schema **applied to the live project on 2027-01-02** (migration
+`computerized_team_day_maps`; all 30 existing photo rows read `not_started`), and the
+side-by-side editor is built: `pages/digitize-map.html` shows the uploaded photo on the
+left (tracing drawn over it) and the computerized, coloured map on the right, rebuilt
+automatically from the traced features (`assets/js/computermap.js`, also used by the
+`maps.html` 7MP sheets to print both sides). Screens: *Plan → Computerize maps*, plus a
+"Computerize map →" button in `operational-plan.html` → Day map tab.
 
 **One-line summary:** the uploaded hand-drawn photo stays exactly as it is today; on top of it
 we store a *traced vector version* of the same sheet — the day's boundary, the route in walking
@@ -241,8 +245,8 @@ operational plan); the landmark name must be read off the photo itself during tr
 
 | Phase | Work | Size |
 |---|---|---|
-| **1. Schema** *(this branch)* | Migration `0051` + this plan + tests. Apply to live project when approved. | Done as files; apply is one step. |
-| **2. Editor** | Trace/transcribe UI in the operational-plan Day-map tab; status badges; clone-on-carry-over. Digitize AIC No. 3's 15 maps as the pilot. | Main build. |
+| **1. Schema** | Migration `0051` + this plan + tests. **Applied live 2027-01-02.** | Done. |
+| **2. Editor** *(built)* | `pages/digitize-map.html`: split view (photo left with tracing overlay, computerized coloured map right, auto-rendered per click), trace/transcribe tools, colour picker, enhance-contrast, plan auto-filled start/end/area names, Save draft → Send for review → UCMO Approve/Reject, GeoJSON download, side-by-side print. Status badges in the operational plan; split sheets in `maps.html`. Clone-on-carry-over still to add. Digitize AIC No. 3's 15 maps as the pilot (next step). | Built; pilot tracing pending. |
 | **3. Print & auto-checks** | Computerized sheets in `maps.html`/PDFs; desk-review auto-answers from the status view. | Small, after pilot. |
 | **4. Georeference (optional)** | Collect GPS ground-control points in the field, fill `geo_coords`, add PostGIS geometry + area/length measurement, neighbour-overlap checks. | Later; schema already accommodates it. |
 
@@ -261,5 +265,9 @@ interim output for the next campaign? — the schema supports it with no further
 Migration `0051` was syntax-checked with `pglast` and smoke-tested end-to-end on an
 ephemeral PostgreSQL with stubbed RLS helpers (start/idempotent-start, coordinate and
 ring guards, landmark checks, manager-only approval, approved-lock, needs-redigitize on
-photo replacement, status view) — all passed. It has **not** been applied to the live
-project yet.*
+photo replacement, status view) — all passed — and then **applied to the live project**
+on 2027-01-02 (verified: tables/policies present, all 30 `team_day_maps` rows
+`not_started`). The editor + renderer are covered by `tests/digitize-map.test.js`.
+The one thing automation cannot do is read the handwriting itself — tracing/transcription
+in the editor is the human step (start/end/area names are auto-filled from the
+operational plan to speed it up).*

@@ -111,7 +111,7 @@ async function loadAic() {
     ids.length ? supabaseClient.from("operational_plans").select("*").eq("campaign_id", campaign.id).in("team_id", ids) : { data: [] },
     ids.length ? supabaseClient.from("team_day_maps").select("team_id, campaign_day, storage_path").eq("campaign_id", campaign.id).in("team_id", ids) : { data: [] }]);
   plans = {}; (pl || []).forEach(p => plans[p.team_id + "|" + p.campaign_day] = p);
-  teamMaps = {}; (tm || []).forEach(m => teamMaps[m.team_id + "|" + m.campaign_day] = m.storage_path);
+  teamMaps = {}; digStatus = {}; (tm || []).forEach(m => { teamMaps[m.team_id + "|" + m.campaign_day] = m.storage_path; digStatus[m.team_id + "|" + m.campaign_day] = m.digitization_status; });
   renderTeams();
 }
 
@@ -142,12 +142,14 @@ async function saveTeamMap() {
   catch (e) { mapMsg("Map not saved: " + msg(e), true); }
 }
 function tabMap() {
-  const { t, day } = ed, has = teamMaps[t.id + "|" + day], ro = locked();
+  const { t, day } = ed, has = teamMaps[t.id + "|" + day], ro = locked(), ds = digStatus[t.id + "|" + day] || "not_started";
+  const dsTxt = { not_started: "Photo only — trace it in Computerize map", draft: "Computerized draft — continue tracing", in_review: "Computerized map in review", approved: "Computerized ✓ approved", rejected: "Computerized map rejected — fix and re-save", needs_redigitize: "Photo changed — computerize again" }[ds] || ds;
   $("pBody").innerHTML = `    <div class="slot"><b>Team ${esc(t.team_no)} — Day ${day} map</b> ${pendingMap ? '<span class="tag warn">Not saved yet</span>' : has ? '<span class="tag ok">Uploaded ✓</span>' : '<span class="tag bad">Not uploaded</span>'}<div id="mapPv" style="margin:.5rem 0"></div>
       <input type="file" id="mapFile" accept="image/*" style="display:none" onchange="chooseTeamMap(this.files[0]); this.value=''">
       ${ro ? "" : `<button class="btn small" onclick="$('mapFile').click()">${has || pendingMap ? "Choose another picture" : "Choose picture"}</button>
         ${pendingMap ? `<button class="btn small" style="background:#14633f" onclick="saveTeamMap()">Save map</button>` : ""}
         ${has || pendingMap ? `<button class="btn small ghost" onclick="rotateTeamMap()">&#10227; Rotate</button>` : ""}`}
+      ${has && !pendingMap ? `<div style="margin-top:.5rem"><span class="tag ${ds === "approved" ? "ok" : ds === "not_started" ? "" : "warn"}">${esc(dsTxt)}</span> <a class="btn small" href="${PDC.href("digitize-map.html", { team: t.id, day })}">${ds === "not_started" ? "Computerize map →" : "Open computerized map →"}</a></div>` : ""}
       <div id="mapErr" style="display:none;margin-top:.4rem;font-weight:600"></div></div>`;
   if (pendingMap) showPendingMap(); else showStoredMap();
 }
@@ -156,7 +158,7 @@ async function openFile(path, bucket = "operational-plans") { const { data } = a
 function dayCell(t, d) {
   const p = plans[t.id + "|" + d];
   const st = !p ? '<span class="tag">Not started</span>' : p.status === "submitted" ? '<span class="tag ok">Submitted ✓</span>' : '<span class="tag warn">Draft</span>';
-  return `<div class="day"><b>Day ${d}</b><small>${st}</small><small>${p ? `Doses ${Math.round(p.required_doses)}` : ""}</small><small>${teamMaps[t.id + "|" + d] ? '<span class="tag ok">Map ✓</span>' : '<span class="tag bad">Map missing</span>'}</small><button class="btn small" onclick="openEditor('${t.id}', ${d})">${p ? "Open" : "Start"}</button></div>`;
+  return `<div class="day"><b>Day ${d}</b><small>${st}</small><small>${p ? `Doses ${Math.round(p.required_doses)}` : ""}</small><small>${teamMaps[t.id + "|" + d] ? '<span class="tag ok">Map ✓</span>' : '<span class="tag bad">Map missing</span>'}</small>${teamMaps[t.id + "|" + d] ? `<small>${digStatus[t.id + "|" + d] === "approved" ? '<span class="tag ok">Computerized ✓</span>' : (digStatus[t.id + "|" + d] && digStatus[t.id + "|" + d] !== "not_started") ? `<span class="tag warn">Computerized: ${esc(digStatus[t.id + "|" + d])}</span>` : '<span class="tag">Photo only</span>'}</small>` : ""}<button class="btn small" onclick="openEditor('${t.id}', ${d})">${p ? "Open" : "Start"}</button></div>`;
 }
 /* the campaign's own length (total_days, 1..7) — was hard-coded to 3 days */
 function campaignDays() { const n = Math.min(Math.max(parseInt(campaign.total_days) || 3, 1), 7); return Array.from({ length: n }, (_, i) => i + 1); }
