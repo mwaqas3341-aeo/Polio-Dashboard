@@ -160,6 +160,16 @@ Phase 1 (Campaign Details + Staff Management), applied in order after `0010`:
   into the repo (they had been changed in the dashboard and never committed — see the note in the
   file; compare `team_members_guard()` against the live function once before relying on it).
 
+- `0051_computerized_team_day_maps.sql` — computerized (traced/vector) versions of the hand-drawn
+  team day-map photos: `team_day_map_digitizations` (versioned tracing per
+  team-day photo, GeoJSON rendering, review status) + `team_day_map_features`
+  (boundary, route, start/end stops, landmarks, high-risk areas, household blocks,
+  transcribed labels; image-normalised 0–1 coordinates, WGS84 when georeferenced),
+  the mirrored `team_day_maps.digitization_status`, the
+  `start_team_day_map_digitization()` RPC and the `team_day_map_computerized_status`
+  view. Photo flow and the plan-submission gate are unchanged. Design, conversion
+  workflow and the AIC No. 3 backfill worklist: `COMPUTERIZED-MAPS-PLAN.md`.
+
 **Apply order:** run every file in `supabase/migrations/` in number order. Migration 0046 ends with
 three read-only checks (audit triggers, the day constraints, the write policies on the plan tables) —
 run them and keep the output with the release notes.
