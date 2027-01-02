@@ -5,8 +5,8 @@
 <title>Computerize map — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20261232e">
-  <link rel="stylesheet" href="../assets/css/pages/digitize-map.css?v=20261232e"></head>
+<link rel="stylesheet" href="../assets/css/app.css?v=20270102a">
+  <link rel="stylesheet" href="../assets/css/pages/digitize-map.css?v=20270102a"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -143,14 +143,14 @@
     </div>
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20261232e"></script>
-<script src="../assets/js/supabaseClient.js?v=20261232e"></script>
-<script src="../assets/js/nav.js?v=20261232e"></script>
-  <script src="../assets/js/ui.js?v=20261232e"></script>
-  <script src="../assets/js/kit.js?v=20261232e"></script>
-  <script src="../assets/js/context.js?v=20261232e"></script>
-  <script src="../assets/js/computermap.js?v=20261232e"></script>
-  <script src="../assets/js/autoconvert.js?v=20261232e"></script>
+<script src="../assets/js/config.js?v=20270102a"></script>
+<script src="../assets/js/supabaseClient.js?v=20270102a"></script>
+<script src="../assets/js/nav.js?v=20270102a"></script>
+  <script src="../assets/js/ui.js?v=20270102a"></script>
+  <script src="../assets/js/kit.js?v=20270102a"></script>
+  <script src="../assets/js/context.js?v=20270102a"></script>
+  <script src="../assets/js/computermap.js?v=20270102a"></script>
+  <script src="../assets/js/autoconvert.js?v=20270102a"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -520,7 +520,12 @@ async function runAutoConvert() {
       await new Promise((res) => { img.onload = res; img.onerror = res; });
     }
     const useOcr = $("autoOcr").checked;
+    // A fresh signed URL for the blob fallback in fromImage: the displayed
+    // <img>'s own URL may be tainted/expired on a long-open page, and a
+    // blob: copy of the photo can never taint the canvas it is read through.
+    const freshUrl = await signedUrl(photoPath).catch(() => null);
     const result = await AutoConvert.fromImage(img, {
+      src: freshUrl || undefined,
       seed,
       maxDim: 1200,
       closeGaps: 2,

@@ -878,6 +878,13 @@ const AutoConvert = (() => {
    *  Browser glue (the only place that touches canvas / OCR)
    * ------------------------------------------------------------------ */
 
+  const UNREADABLE_MSG = "The map photo could not be read for auto-conversion: the browser blocked reading its pixels (the canvas was tainted because the photo was loaded without cross-origin/CORS permission). Reload the page and try again, or trace the map by hand.";
+  function unreadableError(detail) {
+    const e = new Error(UNREADABLE_MSG + (detail ? " (" + detail + ")" : ""));
+    e.name = "SecurityError";
+    return e;
+  }
+
   function imageToCanvas(img, maxDim) {
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     if (!iw || !ih) throw new Error("The map photo has no size");
@@ -894,14 +901,67 @@ const AutoConvert = (() => {
       // A cross-origin photo loaded without CORS (img.crossOrigin="anonymous")
       // taints the canvas and getImageData throws a SecurityError. Name the
       // real problem instead of surfacing the browser's getImageData message.
-      throw new Error("The map photo could not be read for auto-conversion: the browser blocked reading its pixels (the canvas was tainted because the photo was loaded without cross-origin/CORS permission). Reload the page and try again, or trace the map by hand.");
+      // fromImage() catches this and retries via a same-origin blob (below).
+      throw unreadableError();
     }
     return { canvas, ctx, w, h, rgba };
   }
 
+  /* Fetch a photo URL as a same-origin source whose pixels may be read.
+     The displayed <img> (Supabase Storage, cross-origin) can taint a canvas
+     depending on how it was loaded/cached and on the signed URL's redirect,
+     even with crossorigin="anonymous" — a blob:/ImageBitmap source cannot:
+     it is same-origin, so getImageData always succeeds. fetch(signedUrl) is
+     the pattern the rest of the app already uses for stored pictures
+     (hashOf in digitize-map.html, ImgTools.rotateStored). */
+  async function readableSourceFromUrl(url) {
+    if (!url || typeof fetch !== "function") throw unreadableError("no photo address to fetch");
+    const res = await fetch(url);
+    if (!res || res.ok === false) throw unreadableError("the photo download failed (HTTP " + (res && res.status) + ")");
+    const blob = await res.blob();
+    if (typeof createImageBitmap === "function") {
+      try {
+        return { source: await createImageBitmap(blob, { imageOrientation: "from-image" }), revoke: null };
+      } catch (e) { /* fall through to the <img> path */ }
+    }
+    if (typeof Image === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) throw unreadableError("this browser cannot decode the downloaded photo");
+    const objUrl = URL.createObjectURL(blob);
+    const im = new Image();
+    try {
+      await new Promise((resolve, reject) => {
+        im.onload = () => resolve();
+        im.onerror = () => reject(new Error("the downloaded photo could not be decoded"));
+        im.src = objUrl;
+      });
+    } catch (e) {
+      URL.revokeObjectURL(objUrl);
+      throw unreadableError(e.message || e);
+    }
+    return { source: im, revoke: () => URL.revokeObjectURL(objUrl) };
+  }
+
   async function fromImage(img, opts = {}) {
     const maxDim = opts.maxDim || 1200;
-    const built = imageToCanvas(img, maxDim);
+    let built = null;
+    try {
+      built = imageToCanvas(img, maxDim);
+    } catch (directError) {
+      // The <img> as loaded cannot be read (tainted canvas / broken image):
+      // re-fetch its URL as a blob and read that instead. Only if that also
+      // fails does the user see the clear unreadable-photo error.
+      const url = opts.src || (img && (img.currentSrc || img.src)) || "";
+      let loaded = null;
+      try {
+        loaded = await readableSourceFromUrl(url);
+        built = imageToCanvas(loaded.source, maxDim);
+      } catch (e) {
+        throw unreadableError(e && e.message && e.message !== UNREADABLE_MSG ? e.message : undefined);
+      } finally {
+        // The canvas pixels are already copied out by imageToCanvas (or the
+        // read failed), so the blob URL is safe to release now.
+        if (loaded && loaded.revoke) loaded.revoke();
+      }
+    }
     const lum = luminance(built.rgba, built.w, built.h);
     let mask = adaptiveThreshold(lum, built.w, built.h, opts);
     mask = removeSpecks(mask, built.w, built.h, opts.minSpeck || Math.max(4, Math.round(built.w * built.h * 0.00001)));
