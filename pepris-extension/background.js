@@ -10,6 +10,7 @@ const JOB_KEY = 'peprisExporterJob';
 const OFFSCREEN_URL = 'offscreen.html';
 const WATCHDOG = 'pepris-job-watchdog';
 const CHUNK_SIZE = 500;
+let suppressBroadcast = 0;
 
 const chunkKey = (i) => `peprisExporterRows_${i}`;
 const defaultMeta = () => ({
@@ -79,9 +80,32 @@ const loadJob = async () => {
   jobCache = { ...defaultJob(), ...(stored[JOB_KEY] || {}) };
   return jobCache;
 };
+let pendingJobWrite = null;
+let jobWriteScheduled = false;
 const saveJob = async () => {
-  if (jobCache) await chrome.storage.local.set({ [JOB_KEY]: jobCache });
+  if (!jobCache) return;
+  pendingJobWrite = JSON.stringify(jobCache);
+  if (jobWriteScheduled) return;
+  jobWriteScheduled = true;
+  await new Promise((r) => setTimeout(r, 0));
+  jobWriteScheduled = false;
+  const payload = pendingJobWrite;
+  pendingJobWrite = null;
+  if (payload) await chrome.storage.local.set({ [JOB_KEY]: JSON.parse(payload) });
 };
+// Pause/resume/cancel paths must not lose the latest checkpoint.
+const flushJobNow = () => {
+  const payload = pendingJobWrite;
+  pendingJobWrite = null;
+  if (payload) return chrome.storage.local.set({ [JOB_KEY]: JSON.parse(payload) });
+  return Promise.resolve();
+};
+chrome.storage.onChanged.addListener((changes) => {
+  if (!jobCache || !changes[JOB_KEY]) return;
+  const next = changes[JOB_KEY].newValue;
+  if (next && pendingJobWrite && JSON.stringify(next) === pendingJobWrite) return;
+  jobCache = next;
+});
 
 const mergeRows = async (rows, source) => {
   const dirty = new Set();
@@ -213,8 +237,24 @@ const startJob = async () => {
   }
   job.fetchedRows = 0;
   await saveJob();
+  await setSnapshotSuppression(true);
   await wakeCollector();
   return job;
+};
+
+// Tell the page's content script to stop re-scraping the visible table while
+// the background collector is running (the badge count comes from ADD_ROWS).
+const setSnapshotSuppression = async (value) => {
+  suppressBroadcast += value ? 1 : -1;
+  if (suppressBroadcast < 0) suppressBroadcast = 0;
+  const tabs = await chrome.tabs.query({ url: ['https://pepris.pesrp.edu.pk/*', 'https://pepris.punjab.gov.pk/*'] });
+  const want = suppressBroadcast > 0;
+  for (const tab of tabs) {
+    try { await chrome.tabs.sendMessage(tab.id, { type: 'SNAPSHOT_SUPPRESS', payload: { value: want } }); } catch (_) { /* tab has no content script */ }
+  }
+  if (!want) for (const tab of tabs) {
+    try { await chrome.tabs.sendMessage(tab.id, { type: 'DOM_SNAPSHOT_REQUEST' }); } catch (_) { /* ignore */ }
+  }
 };
 
 // --- DOM row normalization (button labels + tooltip attributes) -------------
@@ -304,6 +344,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: true, added, total: rowsCache.length, fetchedRows: job.fetchedRows });
           break;
         }
+        case 'JOB_FLUSH': {
+          await flushJobNow();
+          sendResponse({ ok: true });
+          break;
+        }
         case 'DOM_SNAPSHOT': {
           let added = 0;
           for (const snap of msg.payload || []) {
@@ -356,8 +401,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           rowsCache = [];
           rowIndex = new Map();
           Object.assign(job, defaultJob());
+          suppressBroadcast = 0;
           await saveMeta(); await saveJob();
           await closeOffscreen();
+          await setSnapshotSuppression(false);
           sendResponse({ ok: true });
           break;
         }
@@ -375,8 +422,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           job.status = 'paused';
           job.reason = 'Paused by user';
           job.updatedAt = Date.now();
-          await saveJob();
+          await flushJobNow();
           await closeOffscreen();
+          await setSnapshotSuppression(false);
           sendResponse({ ok: true, job });
           break;
         }
@@ -385,22 +433,35 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             job.status = 'running';
             job.reason = '';
             job.updatedAt = Date.now();
-            await saveJob();
+            await flushJobNow();
             await wakeCollector();
           }
           sendResponse({ ok: true, job });
           break;
         }
         case 'JOB_CHECKPOINT': {
-          if (job.status === 'running') Object.assign(job, msg.payload || {}, { updatedAt: Date.now() });
+          if (job.status === 'running') {
+            const payload = msg.payload || {};
+            // Guard against a stale checkpoint clobbering a newer cursor
+            // (e.g. an old resumed worker finishing after a fresh start).
+            if (payload.cursorStart !== undefined && job.strategy === 'start' &&
+                payload.cursorStart < (job.cursorStart || 0) && (job.pagesDone || 0) > 0) {
+              payload.cursorStart = job.cursorStart;
+            }
+            if (payload.pagesDone !== undefined && payload.pagesDone < (job.pagesDone || 0)) {
+              payload.pagesDone = job.pagesDone;
+            }
+            Object.assign(job, payload, { updatedAt: Date.now() });
+          }
           await saveJob();
           sendResponse({ ok: true });
           break;
         }
         case 'JOB_FINISH': {
           Object.assign(job, msg.payload || {}, { updatedAt: Date.now() });
-          await saveJob();
+          await flushJobNow();
           await closeOffscreen();
+          if (job.status !== 'running') await setSnapshotSuppression(false);
           sendResponse({ ok: true, job });
           break;
         }

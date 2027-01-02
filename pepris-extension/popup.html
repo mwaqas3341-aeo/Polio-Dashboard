@@ -34,6 +34,9 @@
     <label>Delay between requests (ms)
       <input id="cfg-delay" type="number" min="100" step="50" value="100">
     </label>
+    <label>Parallel page requests (1–8)
+      <input id="cfg-concurrency" type="number" min="1" max="8" step="1" value="4">
+    </label>
     <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:8px">
       <input id="cfg-keep" type="checkbox" style="width:auto"> Keep rows from previous runs (unchecked = fresh data per start)
     </label>

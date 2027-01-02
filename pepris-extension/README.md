@@ -24,14 +24,14 @@ No data leaves your browser; the extension uses your existing PEPRIS session and
 4. Optional: **Read tooltips** captures hover expiry text from the currently visible page buttons.
 5. **Copy diagnostics** copies job state, page trace and stop reason to the clipboard.
 
-**Settings**: request delay (default 100 ms; raise it if the portal feels slow) and **Keep rows from previous runs** (unchecked by default so each fetch starts with a clean dataset for the active filter). If the server silently caps the page size, the collector detects the shortfall and keeps paging with the smaller size until it reaches `recordsFiltered`.
+**Settings**: request delay (default 100 ms; raise it if the portal feels slow), **Parallel page requests** (default 4, range 1–8; each batch fetches that many 100-row pages at once, and a failed page is retried and never skipped) and **Keep rows from previous runs** (unchecked by default so each fetch starts with a clean dataset for the active filter). If the server silently caps the page size, the collector detects the shortfall and keeps paging with the smaller size until it reaches `recordsFiltered`.
 
 ## How it works
 
 - `hook.js` (MAIN world) passively observes `fetch`/XHR to learn the exact DataTables request.
 - `content.js` reads active filter controls, captures visible rows on every redraw, probes tooltips, and can click the table's Next button as a last-resort fallback.
 - `background.js` builds the filter-aware request, stores rows in 500-row chunks, deduplicates by composite key (school + registration + district + tehsil + address), manages the offscreen document and watchdog alarm, and generates Excel.
-- `offscreen.js` runs the durable 100-row/page collector with adaptive paging (`start/length` ↔ `page=N`, reduced page sizes, UI fallback) and checkpointing.
+- `offscreen.js` runs the durable 100-row/page collector, fetching several pages in parallel with adaptive paging (`start/length` ↔ `page=N`, reduced page sizes, UI fallback) and checkpointing.
 
 ## Files
 

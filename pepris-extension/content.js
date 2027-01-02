@@ -88,10 +88,23 @@
   });
 
   let snapTimer = null;
+  let snapSuppressed = false;
   const scheduleSnapshot = () => {
+    if (snapSuppressed) return;
     clearTimeout(snapTimer);
     snapTimer = setTimeout(() => { sendSnapshot(); }, 250);
   };
+  // While the background collector is fetching, visible-table redraws only add
+  // work — suppress them (badge count comes from the background ADD_ROWS reply).
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!msg || !msg.type) return false;
+    if (msg.type === 'SNAPSHOT_SUPPRESS') {
+      snapSuppressed = !!msg.payload.value;
+      sendResponse({ ok: true, suppressed: snapSuppressed });
+      return false;
+    }
+    return false;
+  });
   const observeTables = () => {
     for (const table of document.querySelectorAll('table')) {
       const body = table.querySelector('tbody');

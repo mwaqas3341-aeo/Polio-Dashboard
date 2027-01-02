@@ -71,13 +71,14 @@
     return { url: u.toString(), body };
   };
 
-  const fetchWithTimeout = async (req, method, timeoutMs = 25000) => {
+  const fetchWithTimeout = async (req, method, timeoutMs = 60000) => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(req.url, {
         method: method || 'GET',
         credentials: 'include',
+        cache: 'no-store',
         headers: method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' } : undefined,
         body: method === 'POST' ? req.body : undefined,
         signal: ctrl.signal
@@ -96,7 +97,7 @@
     while (clicks < 2000) {
       const s = await send({ type: 'JOB_GET' });
       if (!s.job || s.job.status !== 'running') return { done: false, stopped: true, clicks };
-      if (expected && ((s.job.fetchedRows || 0) >= expected || (!s.job.keepExistingData && s.capturedTotal >= expected))) {
+      if (expected && (s.job.fetchedRows || 0) >= expected) {
         return { done: true, stopped: false, clicks };
       }
       let res;
@@ -128,6 +129,7 @@
       let job = state.job;
       if (!job || job.status !== 'running' || !job.request) return;
       const delay = Math.max(100, Number(state.config.delayMs) || 100);
+      const CONCURRENCY = Math.max(1, Math.min(8, Number(state.config.concurrency) || 4));
       let perPage = Math.min(100, Math.max(10, Number(job.perPage) || 100));
       const baseRequest = job.request;
       const detected = detectPaging(baseRequest);
@@ -137,7 +139,7 @@
         job = state.job;
         if (!job || job.status !== 'running') break;
         const expected = job.expectedTotal;
-        if (expected && ((job.fetchedRows || 0) >= expected || (!job.keepExistingData && state.capturedTotal >= expected))) {
+        if (expected && (job.fetchedRows || 0) >= expected) {
           await send({ type: 'JOB_FINISH', payload: { status: 'done', reason: 'reached reported total' } });
           break;
         }
@@ -146,50 +148,100 @@
           break;
         }
 
-        const pagedState = {
+        // Fetch up to `concurrency` pages in parallel from the current cursor.
+        // Chunks are checkpointed atomically and merged in order, so resuming
+        // is still exact (no skipped/overlapping windows).
+        const batchStarts = [];
+        for (let k = 0; k < CONCURRENCY; k++) {
+          batchStarts.push((job.strategy || detected.style) === 'start'
+            ? job.cursorStart + k * perPage
+            : job.cursorPage + k);
+        }
+        const batchStates = batchStarts.map((v, k) => ({
           style: job.strategy || detected.style,
-          start: job.cursorStart,
-          page: job.cursorPage,
+          start: (job.strategy || detected.style) === 'start' ? v : job.cursorStart,
+          page: (job.strategy || detected.style) === 'page' ? v : job.cursorPage,
           pageOneBased: detected.pageOneBased,
           pageSize: perPage
-        };
-        const req = buildPagedRequest(baseRequest, pagedState);
-        let parsed = null;
-        let rows = [];
-        let err = '';
-        try {
-          parsed = S.extractRows(await fetchWithTimeout(req, baseRequest.method));
-          rows = parsed ? parsed.rows : [];
-        } catch (e) { err = String(e && e.message || e); }
+        }));
 
+        const fetchOne = async (st) => {
+          const req = buildPagedRequest(baseRequest, st);
+          let lastErr = '';
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const parsed = S.extractRows(await fetchWithTimeout(req, baseRequest.method));
+              return { rows: parsed ? parsed.rows : [], reported: parsed ? (parsed.recordsFiltered ?? parsed.recordsTotal) : null, err: '' };
+            } catch (e) {
+              lastErr = String(e && e.message || e);
+              if (attempt < 2) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+            }
+          }
+          return { rows: [], reported: null, err: lastErr };
+        };
+        const results = await Promise.all(batchStates.map(fetchOne));
+        const firstErr = results.find((r) => r.err);
+
+        // Merge every page in order in a single storage round-trip.
+        // Rows from a failed page are not merged; the cursor is computed below.
+        let mergedRows = [];
+        let reported = null;
+        for (const r of results) {
+          mergedRows = mergedRows.concat(r.rows);
+          if (reported === null && r.reported !== null && r.reported !== undefined) reported = r.reported;
+        }
+
+        // Cursor advances only over the CONTIGUOUS successful prefix of the batch.
+        // - An error stops advancing, so the failed window is re-fetched next batch.
+        // - A short page (server capped page size, or end of data) also stops advancing,
+        //   so no window between pages is ever skipped. Rows already saved are deduped.
+        const strategy = job.strategy || detected.style;
+        let advRows = 0;
+        let advPages = 0;
+        let shortRows = 0;
+        for (const r of results) {
+          if (r.err) break;
+          if (strategy === 'start') {
+            advRows += r.rows.length;
+            if (r.rows.length < perPage) { shortRows = r.rows.length; break; }
+          } else {
+            if (r.rows.length === 0) break;
+            advPages += 1;
+          }
+        }
+        if (strategy === 'start' && shortRows > 0 && shortRows < perPage) {
+          perPage = Math.max(10, shortRows);
+        }
         let fresh = 0;
-        if (rows.length) {
-          const added = await send({ type: 'ADD_ROWS', payload: { rows, source: 'background-pagination' } });
+        if (mergedRows.length) {
+          const added = await send({ type: 'ADD_ROWS', payload: { rows: mergedRows, source: 'background-pagination' } });
           fresh = added.added || 0;
         }
-        const reported = parsed && (parsed.recordsFiltered ?? parsed.recordsTotal);
         const newExpected = (reported !== null && reported !== undefined) ? Number(reported) : expected;
-        const consecutiveEmpty = fresh === 0 ? (job.consecutiveEmpty || 0) + 1 : 0;
-        let strategy = job.strategy || detected.style;
-        let cursorStart = job.cursorStart + (strategy === 'start' ? (rows.length || perPage) : 0);
-        let cursorPage = job.cursorPage + (strategy === 'page' ? 1 : 0);
-        const failCount = err ? (job.failCount || 0) + 1 : 0;
+        // A network error is not an "empty" page — never let it trigger a strategy switch.
+        let consecutiveEmpty = firstErr ? (job.consecutiveEmpty || 0)
+          : (fresh === 0 ? (job.consecutiveEmpty || 0) + 1 : 0);
+        let cursorStart = job.cursorStart + (strategy === 'start' ? advRows : 0);
+        let cursorPage = job.cursorPage + (strategy === 'page' ? advPages : 0);
+        const failCount = firstErr ? (job.failCount || 0) + 1 : 0;
         let status = 'running';
         let reason = '';
         let useUi = false;
 
-        if (err) {
-          reason = 'Fetch error: ' + err;
-          if (failCount >= 4) status = 'error';
+        if (firstErr) {
+          reason = 'Fetch error: ' + firstErr.err;
+          if (failCount >= 6) status = 'error';
         } else if (fresh > 0) {
           reason = '';
         } else if (consecutiveEmpty === 1 && strategy === 'start') {
-          strategy = 'page';
+          job.strategy = strategy = 'page';
           cursorPage = detected.pageOneBased ? 2 : 1;
+          cursorStart = job.cursorStart;
           reason = 'switched to page=N';
         } else if (consecutiveEmpty === 1 && strategy === 'page') {
-          strategy = 'start';
+          job.strategy = strategy = 'start';
           cursorStart = perPage;
+          cursorPage = job.cursorPage;
           reason = 'switched to start/length';
         } else if (consecutiveEmpty >= 2 && perPage > 10 && strategy === 'start') {
           // Some servers cap offset/limit at high offsets — retry with a smaller page size
@@ -202,19 +254,18 @@
           reason = 'API replay stalled; using table Next';
         }
 
-        if (!useUi && rows.length && rows.length < perPage) perPage = rows.length;
 
         const traceEntry = {
-          p: (job.pagesDone || 0) + 1, style: strategy,
+          p: (job.pagesDone || 0) + 1, style: strategy, batch: CONCURRENCY,
           cursor: strategy === 'start' ? job.cursorStart : job.cursorPage,
-          size: perPage, rows: rows.length, new: fresh, total: newExpected,
-          first: rows[0] ? rows[0].key : '', err
+          size: perPage, rows: mergedRows.length, new: fresh, total: newExpected,
+          first: mergedRows[0] ? mergedRows[0].key : '', err: firstErr ? firstErr.err : ''
         };
         await send({
           type: 'JOB_CHECKPOINT',
           payload: {
             strategy, cursorStart, cursorPage, perPage, expectedTotal: newExpected,
-            pagesDone: (job.pagesDone || 0) + 1, consecutiveEmpty, failCount, reason,
+            pagesDone: (job.pagesDone || 0) + CONCURRENCY, consecutiveEmpty, failCount, reason,
             trace: [...(job.trace || []).slice(-59), traceEntry], updatedAt: Date.now()
           }
         });

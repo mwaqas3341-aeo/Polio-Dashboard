@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  let state = { rowCount: 0, requests: [], listRequest: null, config: { delayMs: 100 }, job: {} };
+  let state = { rowCount: 0, requests: [], listRequest: null, config: { delayMs: 100, concurrency: 4 }, job: {} };
   let stopped = false;
 
   const send = (msg) => new Promise((resolve, reject) => {
@@ -49,6 +49,7 @@
     $('count').textContent = `${fmt(state.rowCount)} school${state.rowCount === 1 ? '' : 's'}`;
     $('req-count').textContent = String(state.requests.length);
     $('cfg-delay').value = state.config.delayMs || 100;
+    if ($('cfg-concurrency')) $('cfg-concurrency').value = state.config.concurrency || 4;
     $('cfg-keep').checked = !!state.config.keepExistingData;
     const box = $('requests');
     box.innerHTML = '';
@@ -71,6 +72,7 @@
   $('btn-save').onclick = async () => {
     await send({ type: 'SAVE_CONFIG', payload: {
       delayMs: Math.max(100, Number($('cfg-delay').value) || 100),
+      concurrency: Math.max(1, Math.min(8, Number($('cfg-concurrency') && $('cfg-concurrency').value) || 4)),
       keepExistingData: !!$('cfg-keep').checked
     } });
     status('Settings saved');
