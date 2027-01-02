@@ -219,6 +219,40 @@ test("detectHouseholdBlocks finds shared-wall cells and standalone boxes, not le
   for (const b of blocks) assert.ok(b.ring.length >= 8 && b.size > 10000, "each cell is a real enclosed pocket");
 });
 
+test("detectHouseholdBlocks prefers the many small house boxes over the giant spaces between streets", () => {
+  // The reported map: thick street bars divide the sheet into long lanes
+  // (each lane traps a huge pocket), and a column of small numbered house
+  // boxes sits inside one lane. The lane pockets must not win — by size
+  // cap (old largest-first kept exactly those) or otherwise.
+  const w = 600, h = 450, mask = mk(w, h);
+  ring(mask, w, h, 30, 30, 570, 420, 2);
+  for (const x of [200, 320, 440]) fillRect(mask, w, h, x, 40, x + 13, 410);   // street bars
+  for (let i = 0; i < 12; i++) ring(mask, w, h, 495, 70 + i * 26, 531, 94 + i * 26, 1);  // house boxes in the last lane
+  const blocks = AC.detectHouseholdBlocks(mask, w, h, {}, 540 * 390);
+  assert.equal(blocks.length, 12, `expected the 12 house boxes, got ${blocks.length} blocks`);
+  for (const b of blocks) assert.ok(b.size < 3000, `a lane-sized pocket (${b.size}px) was accepted as a block`);
+});
+
+test("detectRoute ignores the boundary ring inside a colour mask and closed box loops", () => {
+  // Regression: the (purple) boundary flooded the blue colour mask, and a
+  // closed rectangle loop in green was the longest skeleton of all — either
+  // could be picked as the "route" (a stub at the top of the sheet).
+  const w = 600, h = 450, mask = mk(w, h);
+  ring(mask, w, h, 30, 30, 570, 420, 2);
+  line(mask, w, h, 80, 350, 520, 120, 3);                       // the real route (black ink)
+  const { labels, comps } = AC.connectedComponents(mask, w, h);
+  const boundaryComp = comps.find((c) => c.minX <= 32 && c.minY <= 32);
+  const blue = new Uint8Array(w * h);
+  for (let i = 0; i < blue.length; i++) if (labels[i] === boundaryComp.id) blue[i] = 1;   // boundary drawn in "blue" pen
+  line(blue, w, h, 100, 80, 180, 80, 2);                        // …plus a short blue dash
+  const green = mk(w, h);
+  ring(green, w, h, 200, 200, 350, 300, 2);                     // a closed box loop in green pen
+  const route = AC.detectRoute(mask, w, h, boundaryComp.id, labels, { blue, red: mk(w, h), green, black: mask }, {});
+  assert.ok(route && route.path.length > 300, `route should be the long ink line, got ${route && route.path.length} pts from ${route && route.name}`);
+  const a = route.path[0], b = route.path[route.path.length - 1];
+  assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 400, "route ends are the ink line's two ends, not a loop's");
+});
+
 test("autoConvert says so when no household blocks are detected", async () => {
   const w = 300, h = 200, mask = mk(w, h);
   line(mask, w, h, 30, 150, 260, 60, 3);
