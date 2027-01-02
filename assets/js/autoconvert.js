@@ -614,8 +614,8 @@ const AutoConvert = (() => {
     // The boundary interior pocket is ~the boundary's whole area; a block is
     // only part of it. Without a detected boundary, be stricter still.
     maxArea = Math.min(maxArea, boundaryArea > 0 ? 0.65 * boundaryArea : 0.12 * w * h);
-    const minDim = Math.max(8, Math.round(Math.min(w, h) * (opts.minBlockDimRatio != null ? opts.minBlockDimRatio : 0.018)));
-    const maxBlocks = opts.maxHouseholdBlocks || 40;
+    const minDim = Math.max(8, Math.round(Math.min(w, h) * (opts.minBlockDimRatio != null ? opts.minBlockDimRatio : 0.014)));
+    const maxBlocks = opts.maxHouseholdBlocks || 200;
     const cands = [];
     for (const c of comps) {
       if (c.minX <= 0 || c.minY <= 0 || c.maxX >= w - 1 || c.maxY >= h - 1) continue;  // outside the sheet
@@ -638,39 +638,74 @@ const AutoConvert = (() => {
       if (sx < 0) continue;
       const ring = traceContour(only, w, h, sx, sy);
       if (ring.length < 8) continue;
-      if (polygonArea(ring) < 0.45 * c.size) continue;
-      cands.push({ ring, size: c.size, minX: c.minX, minY: c.minY });
+      const ringArea = polygonArea(ring);
+      if (ringArea < 0.45 * c.size) continue;
+      // How rectangular is the pocket's outline? A drawn box scores ~1;
+      // the irregular spaces between streets score much lower. (Unlike the
+      // pixel solidity above, this is unaffected by digits inside the box.)
+      cands.push({ ring, size: c.size, minX: c.minX, minY: c.minY, rect: ringArea / Math.max(1, bw * bh) });
     }
-    // Keep the largest boxes if there are more than the cap, then present
-    // them in reading order (top-to-bottom, left-to-right).
-    cands.sort((a, b) => b.size - a.size);
-    const kept = cands.slice(0, maxBlocks);
+    /* The sheet's household boxes are small and near-uniform (a numbered
+       box per house); the spaces between streets also trap pockets, but
+       they are orders of magnitude larger and irregular. So: require a
+       rectangular outline, and when there are enough rectangular pockets
+       to judge the sheet's typical box size (the median), reject pockets
+       far larger than that typical box. Largest-first capping — the old
+       behaviour — did the opposite, keeping the giant street spaces and
+       dropping the actual house boxes. */
+    const regular = cands.filter((b) => b.rect >= 0.62);
+    let final = regular;
+    if (regular.length >= 8) {
+      const sizes = regular.map((b) => b.size).sort((a, b2) => a - b2);
+      const median = sizes[Math.floor(sizes.length / 2)];
+      const ceiling = Math.max(8 * median, 0.015 * w * h);
+      final = regular.filter((b) => b.size <= ceiling);
+    }
+    // Over the cap: keep the most rectangular pockets, then reading order.
+    final.sort((a, b) => (b.rect - a.rect) || (a.minY - b.minY) || (a.minX - b.minX));
+    const kept = final.slice(0, maxBlocks);
     kept.sort((a, b) => (a.minY - b.minY) || (a.minX - b.minX));
     return kept.map((b) => ({ ring: b.ring, size: b.size }));
   }
 
   function detectRoute(mask, w, h, boundaryLabelId, labels, colors, opts) {
+    const withoutBoundary = (src) => {
+      const out = new Uint8Array(src);
+      if (boundaryLabelId != null && labels) {
+        for (let i = 0; i < out.length; i++) if (labels[i] === boundaryLabelId) out[i] = 0;
+      }
+      return out;
+    };
     const cands = [];
     if (colors) {
       for (const c of ["blue", "red", "green"]) {
         if (!colors[c]) continue;
-        const clean = removeSpecks(colors[c], w, h, Math.max(4, Math.round(w * h * 0.000008)));
+        // The boundary is excluded from colour candidates too (it was only
+        // removed from the ink candidate): a purple boundary otherwise
+        // floods the blue mask and its ring wins as a bogus "route".
+        const clean = removeSpecks(withoutBoundary(colors[c]), w, h, Math.max(4, Math.round(w * h * 0.000008)));
         if (countOnes(clean) > Math.max(20, w * h * 0.0005)) cands.push({ name: c, mask: clean });
       }
     }
-    const ink = new Uint8Array(mask);
-    if (boundaryLabelId != null && labels) {
-      for (let i = 0; i < ink.length; i++) if (labels[i] === boundaryLabelId) ink[i] = 0;
-    }
-    cands.push({ name: "ink", mask: ink });
-    let best = null;
+    cands.push({ name: "ink", mask: withoutBoundary(mask) });
+    /* A route is an open path between two different places. Closed loops
+       (a box outline, a ring) can be the longest skeleton around, but they
+       are not a route — prefer the longest OPEN path, fall back to any. */
+    const endsApart = (path) => {
+      if (path.length < 2) return false;
+      const a = path[0], b = path[path.length - 1];
+      return Math.hypot(b[0] - a[0], b[1] - a[1]) > Math.max(10, Math.min(w, h) * 0.03);
+    };
+    let bestOpen = null, bestAny = null;
     for (const c of cands) {
       const sk = skeletonize(c.mask, w, h);
       const g = skeletonGraph(sk, w, h);
       const path = longestPath(g.edges, g.nodes);
-      if (path.length > (best ? best.length : 0)) best = { name: c.name, path, length: path.length };
+      if (path.length < 2) continue;
+      if (!bestAny || path.length > bestAny.length) bestAny = { name: c.name, path, length: path.length };
+      if (endsApart(path) && (!bestOpen || path.length > bestOpen.length)) bestOpen = { name: c.name, path, length: path.length };
     }
-    return best;
+    return bestOpen || bestAny;
   }
 
   /* Group small ink components into text lines (letters side by side). */
