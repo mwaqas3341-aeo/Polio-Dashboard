@@ -41,6 +41,8 @@ function fillRect(mask, w, h, x0, y0, x1, y1) {
 function syntheticMap() {
   const w = 600, h = 450, mask = mk(w, h);
   ring(mask, w, h, 40, 40, 560, 400, 2);
+  ring(mask, w, h, 70, 70, 170, 130, 2);        // household box, top-left (small enough not to out-length the route)
+  ring(mask, w, h, 420, 300, 530, 360, 2);      // household box, bottom-right
   line(mask, w, h, 120, 340, 300, 250, 3);
   line(mask, w, h, 300, 250, 480, 120, 3);
   disc(mask, w, h, 300, 215, 6);
@@ -177,7 +179,13 @@ test("autoConvert turns a synthetic hand map into an approvable computerized map
   );
   assert.equal(result.method, "ai_assist", "automatic conversion is recorded as ai_assist");
   const kinds = result.features.map((f) => f.kind);
-  for (const k of ["coverage_boundary", "route", "route_stop", "landmark"]) assert.ok(kinds.includes(k), `missing ${k}`);
+  for (const k of ["coverage_boundary", "route", "route_stop", "landmark", "household_block"]) assert.ok(kinds.includes(k), `missing ${k}`);
+  assert.equal(result.report.householdBlocks, 2, "both drawn household boxes are detected");
+  for (const b of result.features.filter((f) => f.kind === "household_block")) {
+    assert.equal(b.geom_type, "polygon");
+    assert.equal(b.confidence, "unclear", "counts are for the reviewer to fill in, never invented");
+    assert.ok(b.coords.length >= 4 && b.coords[0][0] === b.coords[b.coords.length - 1][0]);
+  }
   assert.ok(result.features.some((f) => f.route_role === "start"), "start stop");
   assert.ok(result.features.some((f) => f.route_role === "end"), "end stop");
   const lm = result.features.find((f) => f.kind === "landmark");
@@ -197,6 +205,26 @@ test("autoConvert turns a synthetic hand map into an approvable computerized map
   assert.equal(result.report.landmarks, 1);
   assert.equal(result.report.textLines, 2);
   assert.deepEqual(result.report.warnings, []);
+});
+
+test("detectHouseholdBlocks finds shared-wall cells and standalone boxes, not letter counters or the boundary interior", () => {
+  const w = 600, h = 450, mask = mk(w, h);
+  ring(mask, w, h, 30, 30, 570, 420, 2);                       // coverage boundary (interior must NOT become a block)
+  ring(mask, w, h, 100, 100, 500, 340, 2);                     // a subdivided block…
+  line(mask, w, h, 300, 100, 300, 340, 2);                     // …shared vertical wall
+  line(mask, w, h, 100, 220, 500, 220, 2);                     // …shared horizontal wall → 4 cells
+  ring(mask, w, h, 250, 370, 262, 382, 1);                     // a tiny ring like the counter of a written 'o'
+  const blocks = AC.detectHouseholdBlocks(mask, w, h, {}, 540 * 390);
+  assert.equal(blocks.length, 4, `expected the 4 shared-wall cells, got ${blocks.length}`);
+  for (const b of blocks) assert.ok(b.ring.length >= 8 && b.size > 10000, "each cell is a real enclosed pocket");
+});
+
+test("autoConvert says so when no household blocks are detected", async () => {
+  const w = 300, h = 200, mask = mk(w, h);
+  line(mask, w, h, 30, 150, 260, 60, 3);
+  const result = await AC.autoConvert({ mask, w, h, colors: null, seed: {} }, {});
+  assert.equal(result.report.householdBlocks, 0);
+  assert.ok(result.report.warnings.some((x) => /household blocks/.test(x)), "the missing boxes are reported, not silently skipped");
 });
 
 test("autoConvert is honest: without OCR it converts the geometry but cannot name a landmark", async () => {
@@ -309,7 +337,7 @@ test("fromImage refetches a tainted <img> as a same-origin blob and reads that i
 test("the digitize page wires the automatic conversion end to end (static)", () => {
   const fs = require("node:fs");
   const html = fs.readFileSync(path.join(ROOT, "pages/digitize-map.html"), "utf8");
-  for (const needle of ["autoconvert.js", "AutoConvert.fromImage", "autoBtn", "autoOcr", "ai_assist", "tesseract"]) {
+  for (const needle of ["autoconvert.js", "AutoConvert.fromImage", "autoBtn", "autoOcr", "ai_assist", "tesseract", "householdBlocks"]) {
     assert.ok(html.includes(needle), `digitize-map.html missing ${needle}`);
   }
   const op = fs.readFileSync(path.join(ROOT, "pages/operational-plan.html"), "utf8");

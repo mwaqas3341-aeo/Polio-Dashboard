@@ -569,6 +569,86 @@ const AutoConvert = (() => {
     return { ring: best.ring, labelId: best.id, area: best.area, circularity: best.circ };
   }
 
+  /* Background pockets enclosed by ink, 4-connected (the complement pairing
+     of the 8-connected ink components above, so a closed pen stroke always
+     traps its interior). A household box — a standalone rectangle, or one
+     cell of a subdivided block with shared walls — is exactly such a pocket;
+     the digits written inside it are ink islands inside the pocket and do
+     not break it. The coverage boundary's interior is also a pocket, and is
+     excluded by relative area in detectHouseholdBlocks. */
+  function enclosedPockets(mask, w, h) {
+    const labels = new Int32Array(w * h).fill(-1);
+    const comps = [];
+    const stack = [];
+    for (let start = 0; start < w * h; start++) {
+      if (mask[start] || labels[start] >= 0) continue;
+      const id = comps.length;
+      const c = { id, size: 0, minX: w, maxX: -1, minY: h, maxY: -1 };
+      stack.length = 0;
+      stack.push(start);
+      labels[start] = id;
+      while (stack.length) {
+        const i = stack.pop();
+        const x = i % w, y = (i / w) | 0;
+        c.size++;
+        if (x < c.minX) c.minX = x; if (x > c.maxX) c.maxX = x;
+        if (y < c.minY) c.minY = y; if (y > c.maxY) c.maxY = y;
+        const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+        for (const n of nb) {
+          if (n >= 0 && !mask[n] && labels[n] < 0) { labels[n] = id; stack.push(n); }
+        }
+      }
+      comps.push(c);
+    }
+    return { labels, comps };
+  }
+
+  /* Household blocks: enclosed pockets of plausible box size/shape. Letter
+     counters ('o', 'a', …) are far below the minimum area/dimension; the
+     boundary interior and the sheet frame are excluded by area. Returns
+     pixel-space rings (outer contour of each pocket) in reading order. */
+  function detectHouseholdBlocks(mask, w, h, opts = {}, boundaryArea = 0) {
+    const { labels, comps } = enclosedPockets(mask, w, h);
+    const minArea = Math.max(120, (opts.minBlockAreaFrac != null ? opts.minBlockAreaFrac : 0.0002) * w * h);
+    let maxArea = (opts.maxBlockAreaFrac != null ? opts.maxBlockAreaFrac : 0.2) * w * h;
+    // The boundary interior pocket is ~the boundary's whole area; a block is
+    // only part of it. Without a detected boundary, be stricter still.
+    maxArea = Math.min(maxArea, boundaryArea > 0 ? 0.65 * boundaryArea : 0.12 * w * h);
+    const minDim = Math.max(8, Math.round(Math.min(w, h) * (opts.minBlockDimRatio != null ? opts.minBlockDimRatio : 0.018)));
+    const maxBlocks = opts.maxHouseholdBlocks || 40;
+    const cands = [];
+    for (const c of comps) {
+      if (c.minX <= 0 || c.minY <= 0 || c.maxX >= w - 1 || c.maxY >= h - 1) continue;  // outside the sheet
+      if (c.size < minArea || c.size > maxArea) continue;
+      const bw = c.maxX - c.minX + 1, bh = c.maxY - c.minY + 1;
+      if (bw < minDim || bh < minDim) continue;
+      const aspect = bw / bh;
+      if (aspect < 0.25 || aspect > 4) continue;
+      if (c.size / (bw * bh) < 0.45) continue;                                          // not box-shaped
+      // Outer contour of this pocket alone (digits inside are holes; the
+      // Moore tracer follows the outer ring, inset by the stroke width).
+      const only = new Uint8Array(w * h);
+      let sx = -1, sy = -1;
+      for (let y = c.minY; y <= c.maxY; y++) {
+        for (let x = c.minX; x <= c.maxX; x++) {
+          const i = y * w + x;
+          if (labels[i] === c.id) { only[i] = 1; if (sx < 0) { sx = x; sy = y; } }
+        }
+      }
+      if (sx < 0) continue;
+      const ring = traceContour(only, w, h, sx, sy);
+      if (ring.length < 8) continue;
+      if (polygonArea(ring) < 0.45 * c.size) continue;
+      cands.push({ ring, size: c.size, minX: c.minX, minY: c.minY });
+    }
+    // Keep the largest boxes if there are more than the cap, then present
+    // them in reading order (top-to-bottom, left-to-right).
+    cands.sort((a, b) => b.size - a.size);
+    const kept = cands.slice(0, maxBlocks);
+    kept.sort((a, b) => (a.minY - b.minY) || (a.minX - b.minX));
+    return kept.map((b) => ({ ring: b.ring, size: b.size }));
+  }
+
   function detectRoute(mask, w, h, boundaryLabelId, labels, colors, opts) {
     const cands = [];
     if (colors) {
@@ -824,6 +904,23 @@ const AutoConvert = (() => {
       }
     }
 
+    /* Household blocks: the boxes drawn on the sheet (standalone rectangles
+       or cells of a subdivision). Their household/child counts are NOT read
+       automatically — each box is flagged 'unclear' for the reviewer to
+       count in the panel. */
+    progress("Boxing household blocks…");
+    await tick();
+    if (opts.detectHouseholdBlocks !== false) {
+      const blocks = detectHouseholdBlocks(mask, w, h, opts, boundary ? boundary.area : 0);
+      for (const b of blocks) {
+        const poly = normalizeRing(b.ring, w, h, eps);
+        if (poly) features.push({ id: fid(), kind: "household_block", geom_type: "polygon", coords: poly, confidence: "unclear", auto: true });
+      }
+      if (!features.some((f) => f.kind === "household_block")) {
+        warnings.push("no household blocks detected — draw them with the Household block tool and add each box's counts");
+      }
+    }
+
     if (!features.some((f) => f.kind === "landmark")) {
       warnings.push("no landmark detected — name a mosque / school / market so the map can be approved");
     }
@@ -837,6 +934,7 @@ const AutoConvert = (() => {
       landmarks: features.filter((f) => f.kind === "landmark").length,
       labels: features.filter((f) => f.kind === "label").length,
       highRisk: features.filter((f) => f.kind === "high_risk_area").length,
+      householdBlocks: features.filter((f) => f.kind === "household_block").length,
       textLines: lines.length,
       warnings,
     };
@@ -1005,7 +1103,7 @@ const AutoConvert = (() => {
     dilate, erode, closeGaps, connectedComponents, removeSpecks, countOnes,
     traceContour, componentContour, polygonArea, ringPerimeter, ringCentroid, pointInPolygon,
     douglasPeucker, convexHull, skeletonize, skeletonGraph, longestPath,
-    detectBoundary, detectRoute, detectTextLines, classifySymbol, keywordToLandmarkType,
+    detectBoundary, detectHouseholdBlocks, enclosedPockets, detectRoute, detectTextLines, classifySymbol, keywordToLandmarkType,
     normalizeRing, normalizeLine, buildStops, confToConfidence,
     autoConvert, fromImage, tesseractRecognizer, imageToCanvas,
   };
