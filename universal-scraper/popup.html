@@ -9,8 +9,8 @@
   <h1>Universal Table Scraper</h1>
 
   <section>
-    <h2>1. Open the site, then detect tables</h2>
-    <p class="hint">Log in on the site first if it needs it. Then click Detect.</p>
+    <h2>1. Open the site (optional: detect tables)</h2>
+    <p class="hint">Not needed: Start finds the largest table by itself. Use Detect only if you want to choose a different one.</p>
     <button id="detect">Detect tables on this tab</button>
     <div id="candidates" class="candidates"></div>
   </section>
@@ -36,24 +36,23 @@
     <label class="check"><input id="keepExisting" type="checkbox"> Keep rows from previous runs of this recipe</label>
     <div class="row">
       <button id="save">Save recipe</button>
-      <button id="start" class="primary">Start collecting</button>
+      <button id="start" class="primary">Start (automatic)</button>
     </div>
   </section>
 
   <section>
     <h2>3. Control</h2>
+    <p class="hint">After you press Start, everything runs automatically. If the site asks you to log in, log in on that tab and collection continues on its own. The Excel file is saved when it finishes.</p>
     <div class="row">
       <button id="pause">Pause</button>
       <button id="resume">Resume</button>
-      <button id="export">Export Excel</button>
+      <button id="export">Save Excel now</button>
       <button id="clear" class="danger">Clear rows</button>
     </div>
     <div id="status" class="status">Idle.</div>
     <div id="count" class="count"></div>
   </section>
 
-  <script src="lib/xlsx.full.min.js"></script>
-  <script src="core.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

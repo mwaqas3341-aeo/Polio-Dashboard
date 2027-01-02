@@ -1,8 +1,11 @@
-/* Universal Scraper — service worker.
- * Runs the collection loop for the active recipe. Each page is one step:
- * read the table, store new rows (deduped by position), click Next, wait for
- * the table to change, then continue. State is saved after every page, so the
- * job survives tab switching, popup closing, and service-worker restarts.
+/* Universal Table Scraper — service worker (v0.2.0, automatic mode).
+ * Runs the whole job without manual steps once it starts:
+ *  - finds the table itself when no selector is saved,
+ *  - reopens the site tab if it was closed,
+ *  - waits for login and continues automatically once the page shows it is logged in,
+ *  - walks every page, saving rows after each page,
+ *  - builds and downloads the Excel file when the job finishes.
+ * State is saved after every page, so a job survives service-worker restarts.
  */
 import './core.js';
 
@@ -10,6 +13,8 @@ const C = self.UScraper;
 const MAX_PAGES = 5000;
 const ALARM = 'uscraper-tick';
 const DEFAULT_DELAY = 1500;
+// Polling interval while waiting for login. Tests override it.
+const LOGIN_POLL_MS = self.__uscraperLoginPollMs || 3000;
 
 let loopActive = false;
 let ds = { id: null, count: 0, tailIdx: 0, tail: [], keys: new Set() };
@@ -23,6 +28,13 @@ const setJob = async (patch) => {
 };
 const getRecipes = async () => (await chrome.storage.local.get('recipes')).recipes || [];
 const getRecipe = async (id) => (await getRecipes()).find((r) => r.id === id) || null;
+const putRecipe = async (recipe) => {
+  const recipes = await getRecipes();
+  const i = recipes.findIndex((r) => r.id === recipe.id);
+  if (i >= 0) recipes[i] = recipe; else recipes.push(recipe);
+  await chrome.storage.local.set({ recipes });
+  return recipe;
+};
 
 // ---- Dataset storage (chunked, with an in-memory key index) -----------------
 
@@ -66,23 +78,30 @@ async function appendRows(id, rows) {
   return added;
 }
 
-async function readAllRows(id) {
-  const meta = (await chrome.storage.local.get(C.metaKey(id)))[C.metaKey(id)] || { count: 0 };
-  const rows = [];
-  const n = Math.ceil(meta.count / C.CHUNK_SIZE);
-  for (let i = 0; i < n; i++) {
-    const part = (await chrome.storage.local.get(C.chunkKey(id, i)))[C.chunkKey(id, i)] || [];
-    for (const r of part) rows.push(r);
+async function readRange(id, from, to) {
+  const out = [];
+  const first = Math.floor(from / C.CHUNK_SIZE);
+  const last = Math.floor((to - 1) / C.CHUNK_SIZE);
+  for (let ci = first; ci <= last; ci++) {
+    const part = (await chrome.storage.local.get(C.chunkKey(id, ci)))[C.chunkKey(id, ci)] || [];
+    const base = ci * C.CHUNK_SIZE;
+    for (let j = 0; j < part.length; j++) {
+      const g = base + j;
+      if (g >= from && g < to) out.push(part[j]);
+    }
   }
-  return rows;
+  return out;
+}
+
+async function countRows(id) {
+  return ((await chrome.storage.local.get(C.metaKey(id)))[C.metaKey(id)] || { count: 0 }).count;
 }
 
 async function clearDataset(id) {
-  const meta = (await chrome.storage.local.get(C.metaKey(id)))[C.metaKey(id)] || { count: 0 };
-  const n = Math.ceil(meta.count / C.CHUNK_SIZE);
+  const n = Math.ceil((await countRows(id)) / C.CHUNK_SIZE);
   const keys = [C.metaKey(id)];
   for (let i = 0; i < n; i++) keys.push(C.chunkKey(id, i));
-  if (keys.length) await chrome.storage.local.remove(keys);
+  await chrome.storage.local.remove(keys);
   if (ds.id === id) ds = { id: null, count: 0, tailIdx: 0, tail: [], keys: new Set() };
 }
 
@@ -93,12 +112,23 @@ async function ensureInjected(tabId) {
 }
 
 async function runInTab(tabId, func, args) {
+  // The helper must exist in this page first (a freshly opened tab does not have it yet).
+  await ensureInjected(tabId);
   const out = await chrome.scripting.executeScript({ target: { tabId }, func, args: args || [] });
   return out && out[0] ? out[0].result : undefined;
 }
 
 async function getTab(tabId) {
+  if (tabId == null) return null;
   try { return await chrome.tabs.get(tabId); } catch (_) { return null; }
+}
+
+// Pick the largest visible table on the page (used when no selector is saved).
+async function autoPickTable(tabId) {
+  await ensureInjected(tabId);
+  const tables = (await runInTab(tabId, () => window.__uscraper.detectTables())) || [];
+  tables.sort((a, b) => b.rowCount - a.rowCount);
+  return tables[0] || null;
 }
 
 async function waitForChange(tabId, tableSelector, oldSig, timeoutMs) {
@@ -111,27 +141,61 @@ async function waitForChange(tabId, tableSelector, oldSig, timeoutMs) {
   return false;
 }
 
+// Login check for the current tab. Returns '' when ready, otherwise the reason.
+async function loginProblem(tab, recipe) {
+  if (recipe.loginUrlPattern && new RegExp(recipe.loginUrlPattern, 'i').test(tab.url || '')) {
+    return 'Log in on the site. Collection continues automatically after login.';
+  }
+  if (recipe.loginCheckSelector) {
+    await ensureInjected(tab.id);
+    const present = await runInTab(tab.id, (sel) => !!document.querySelector(sel), [recipe.loginCheckSelector]);
+    if (!present) return 'Log in on the site (login marker not found). Collection continues automatically after login.';
+  }
+  return '';
+}
+
+// Reopen the saved start page in a background tab if the user closed it.
+async function reopenTab(recipe) {
+  if (!recipe.startUrl) return null;
+  const tab = await chrome.tabs.create({ url: recipe.startUrl, active: false });
+  await setJob({ tabId: tab.id, reason: 'Site tab was closed, so it was reopened. Log in there if asked.' });
+  return tab;
+}
+
 // ---- Collection loop -------------------------------------------------------
+
+// Waits (without any button press) until the site is ready. Returns the ready
+// tab, or null if the job was paused or stopped meanwhile.
+async function waitUntilReady(recipe) {
+  let announced = false;
+  while (true) {
+    const job = await getJob();
+    if (!job || (job.status !== 'running' && job.status !== 'waiting_login')) return null;
+    let tab = await getTab(job.tabId);
+    if (!tab) {
+      tab = await reopenTab(recipe);
+      if (!tab) { await setJob({ status: 'paused', reason: 'The site tab was closed. Open the site again to continue.' }); return null; }
+      announced = false;
+    }
+    const problem = await loginProblem(tab, recipe);
+    if (!problem) {
+      if (job.status === 'waiting_login') await setJob({ status: 'running', reason: 'Logged in. Continuing.' });
+      return tab;
+    }
+    if (!announced || job.status !== 'waiting_login') {
+      await setJob({ status: 'waiting_login', reason: problem });
+      announced = true;
+    }
+    await sleep(LOGIN_POLL_MS);
+  }
+}
 
 async function step(recipe) {
   let job = await getJob();
-  const tab = await getTab(job.tabId);
-  if (!tab) {
-    await setJob({ status: 'paused', reason: 'The site tab was closed. Open the site again, then press Resume.' });
-    return true;
-  }
-  if (recipe.loginUrlPattern && new RegExp(recipe.loginUrlPattern, 'i').test(tab.url || '')) {
-    await setJob({ status: 'waiting_login', reason: 'Log in on the site, then press Resume.' });
-    return true;
-  }
-  await ensureInjected(tab.id);
-  if (recipe.loginCheckSelector) {
-    const present = await runInTab(tab.id, (sel) => !!document.querySelector(sel), [recipe.loginCheckSelector]);
-    if (!present) {
-      await setJob({ status: 'waiting_login', reason: 'Log in on the site (login marker not found), then press Resume.' });
-      return true;
-    }
-  }
+  const tab = await waitUntilReady(recipe);
+  if (!tab) return true;
+  job = await getJob();
+  if (job.status !== 'running') return true;
 
   const res = await runInTab(tab.id, (t, n) => window.__uscraper.readAndAdvance(t, n),
     [recipe.tableSelector, recipe.nextSelector || null]);
@@ -147,7 +211,6 @@ async function step(recipe) {
     return false;
   }
   if (!res.rows.length) {
-    // Usually a "Processing…" placeholder. Retry a few times before giving up.
     const misses = (job.misses || 0) + 1;
     if (misses >= 5) {
       await setJob({ status: 'done', misses, reason: 'Page ' + job.page + ' has no rows; stopping.' });
@@ -186,45 +249,88 @@ async function step(recipe) {
 async function runLoop() {
   if (loopActive) return;
   loopActive = true;
+  let finishedId = null;
   try {
     while (true) {
       const job = await getJob();
-      if (!job || job.status !== 'running') break;
+      if (!job || (job.status !== 'running' && job.status !== 'waiting_login')) break;
       const recipe = await getRecipe(job.recipeId);
       if (!recipe) { await setJob({ status: 'error', reason: 'Recipe not found.' }); break; }
       if (await step(recipe)) break;
     }
+    const job = await getJob();
+    if (job && job.status === 'done') finishedId = job.recipeId;
   } catch (e) {
     await setJob({ status: 'error', reason: String((e && e.message) || e) });
   } finally {
     loopActive = false;
   }
-}
-
-// ---- Export (the popup builds the file; the worker only serves rows) --------
-
-async function readRange(id, from, to) {
-  const out = [];
-  const first = Math.floor(from / C.CHUNK_SIZE);
-  const last = Math.floor((to - 1) / C.CHUNK_SIZE);
-  for (let ci = first; ci <= last; ci++) {
-    const part = (await chrome.storage.local.get(C.chunkKey(id, ci)))[C.chunkKey(id, ci)] || [];
-    const base = ci * C.CHUNK_SIZE;
-    for (let j = 0; j < part.length; j++) {
-      const g = base + j;
-      if (g >= from && g < to) out.push(part[j]);
-    }
+  // Finished successfully: save the Excel file automatically.
+  if (finishedId) {
+    const r = await exportRecipe(finishedId).catch((e) => ({ ok: false, error: String(e && e.message || e) }));
+    await setJob({ exported: r.ok ? r.filename : null, exportError: r.ok ? '' : r.error });
   }
-  return out;
 }
 
-async function exportMeta(recipeId) {
+// ---- Export: the offscreen page builds the .xlsx (it can load the Excel library) ----
+
+const OFFSCREEN_URL = 'offscreen.html';
+let creatingOffscreen = null;
+async function ensureOffscreen() {
+  if (creatingOffscreen) return creatingOffscreen;
+  creatingOffscreen = chrome.offscreen.createDocument({
+    url: OFFSCREEN_URL,
+    reasons: ['BLOBS'],
+    justification: 'Build the Excel file for the collected rows'
+  }).catch((e) => {
+    if (!/already exists|single offscreen/i.test(String((e && e.message) || e))) throw e;
+  });
+  try { await creatingOffscreen; } finally { creatingOffscreen = null; }
+}
+
+async function exportRecipe(recipeId) {
   const recipe = await getRecipe(recipeId);
   if (!recipe) return { ok: false, error: 'Recipe not found.' };
-  const count = ((await chrome.storage.local.get(C.metaKey(recipeId)))[C.metaKey(recipeId)] || { count: 0 }).count;
+  const count = await countRows(recipeId);
+  if (!count) return { ok: false, error: 'No rows collected for this recipe yet.' };
   const job = await getJob();
-  const headers = job && job.recipeId === recipeId ? (job.headers || []) : (recipe.headers || []);
-  return { ok: true, recipe, headers, count };
+  const headers = job && job.recipeId === recipeId && job.headers && job.headers.length ? job.headers : (recipe.headers || []);
+  await ensureOffscreen();
+  const built = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'BUILD_EXPORT', recipeId, recipe, headers, count });
+  if (!built || !built.ok) return { ok: false, error: (built && built.error) || 'Excel build failed.' };
+  await chrome.downloads.download({ url: built.dataUrl, filename: built.filename, saveAs: false });
+  return { ok: true, filename: built.filename, rows: count };
+}
+
+// ---- Start helpers ---------------------------------------------------------
+
+async function startJob(msg) {
+  let recipe = await getRecipe(msg.recipeId);
+  if (!recipe) return { ok: false, error: 'Save the recipe first.' };
+  const tab = await getTab(msg.tabId);
+  if (!tab) return { ok: false, error: 'Open the site tab first.' };
+
+  if (!recipe.startUrl) recipe.startUrl = tab.url;
+  if (!recipe.tableSelector) {
+    const best = await autoPickTable(tab.id);
+    if (!best) return { ok: false, error: 'No table found on this page. Open the page with the table, then Start again.' };
+    recipe.tableSelector = best.selector;
+    recipe.headers = best.headers;
+  }
+  if (!recipe.name) {
+    recipe.name = (new URL(tab.url).hostname + ' ' + (tab.title || '')).trim().slice(0, 60);
+  }
+  recipe = await putRecipe(recipe);
+
+  if (!msg.keepExisting) await clearDataset(recipe.id);
+  await openDataset(recipe.id);
+  await setJob({
+    recipeId: recipe.id, status: 'running', tabId: tab.id, page: 1, misses: 0,
+    rowsAdded: 0, headers: [], reason: 'Starting…', startedAt: Date.now(),
+    exported: null, exportError: ''
+  });
+  runLoop();
+  return { ok: true, recipe };
 }
 
 // ---- Messages --------------------------------------------------------------
@@ -234,9 +340,8 @@ async function handle(msg) {
     case 'STATE': {
       const recipes = await getRecipes();
       const job = await getJob();
-      let count = 0;
       const id = msg.recipeId || (job && job.recipeId);
-      if (id) count = ((await chrome.storage.local.get(C.metaKey(id)))[C.metaKey(id)] || { count: 0 }).count;
+      const count = id ? await countRows(id) : 0;
       return { ok: true, recipes, job, count };
     }
     case 'DETECT': {
@@ -245,72 +350,51 @@ async function handle(msg) {
       return { ok: true, tables: tables || [] };
     }
     case 'SAVE_RECIPE': {
-      const v = C.validateRecipe(msg.recipe);
+      const v = C.validateRecipe(Object.assign({ tableSelector: 'auto' }, msg.recipe));
       if (!v.ok) return { ok: false, error: v.errors.join(' ') };
-      const recipes = await getRecipes();
-      const r = Object.assign({}, msg.recipe, { id: msg.recipe.id || ('r' + Date.now().toString(36)) });
-      const i = recipes.findIndex((x) => x.id === r.id);
-      if (i >= 0) recipes[i] = r; else recipes.push(r);
-      await chrome.storage.local.set({ recipes });
+      const r = await putRecipe(Object.assign({}, msg.recipe, { id: msg.recipe.id || ('r' + Date.now().toString(36)) }));
       return { ok: true, recipe: r };
     }
     case 'DELETE_RECIPE': {
-      const recipes = (await getRecipes()).filter((r) => r.id !== msg.recipeId);
-      await chrome.storage.local.set({ recipes });
+      await chrome.storage.local.set({ recipes: (await getRecipes()).filter((r) => r.id !== msg.recipeId) });
       await clearDataset(msg.recipeId);
       return { ok: true };
     }
-    case 'START': {
-      const recipe = await getRecipe(msg.recipeId);
-      if (!recipe) return { ok: false, error: 'Save the recipe first.' };
-      const tab = await getTab(msg.tabId);
-      if (!tab) return { ok: false, error: 'Open the site tab first.' };
-      if (!msg.keepExisting) await clearDataset(recipe.id);
-      await openDataset(recipe.id);
-      await setJob({
-        recipeId: recipe.id, status: 'running', tabId: tab.id, page: 1, misses: 0,
-        rowsAdded: 0, headers: [], reason: 'Starting…', startedAt: Date.now()
-      });
-      runLoop();
-      return { ok: true };
-    }
+    case 'START':
+      return startJob(msg);
     case 'RESUME': {
       const job = await getJob();
       if (!job) return { ok: false, error: 'Nothing to resume.' };
-      const tab = msg.tabId ? await getTab(msg.tabId) : await getTab(job.tabId);
-      if (!tab) return { ok: false, error: 'Open the site tab, then press Resume.' };
-      await setJob({ status: 'running', tabId: tab.id, misses: 0, reason: 'Resuming…' });
+      const tab = (msg.tabId && await getTab(msg.tabId)) || await getTab(job.tabId);
+      await setJob({ status: 'running', tabId: tab ? tab.id : job.tabId, misses: 0, reason: 'Resuming…' });
       runLoop();
       return { ok: true };
     }
-    case 'PAUSE': {
+    case 'PAUSE':
       await setJob({ status: 'paused', reason: 'Paused by you.' });
       return { ok: true };
-    }
-    case 'EXPORT_META':
-      return exportMeta(msg.recipeId);
-    case 'EXPORT_CHUNK': {
-      const rows = await readRange(msg.recipeId, msg.from, msg.to);
-      return { ok: true, rows };
-    }
-    case 'CLEAR': {
+    case 'EXPORT':
+      return exportRecipe(msg.recipeId);
+    case 'CLEAR':
       await clearDataset(msg.recipeId);
       return { ok: true };
-    }
     default:
       return { ok: false, error: 'Unknown message' };
   }
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  handle(msg || {}).then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+  if (!msg || msg.target === 'offscreen') return false; // offscreen page answers those
+  handle(msg).then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
   return true;
 });
 
-// Wake-up: if the worker was restarted while a job was running, continue it.
+// Wake-up: if the worker restarted while a job was running, continue it.
 chrome.alarms.create(ALARM, { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name !== ALARM) return;
-  getJob().then((job) => { if (job && job.status === 'running') runLoop(); });
+  getJob().then((job) => { if (job && (job.status === 'running' || job.status === 'waiting_login')) runLoop(); });
 });
-chrome.runtime.onStartup.addListener(() => { getJob().then((job) => { if (job && job.status === 'running') runLoop(); }); });
+chrome.runtime.onStartup.addListener(() => {
+  getJob().then((job) => { if (job && (job.status === 'running' || job.status === 'waiting_login')) runLoop(); });
+});

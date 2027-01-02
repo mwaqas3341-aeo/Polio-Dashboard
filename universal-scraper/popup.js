@@ -78,7 +78,10 @@
       const page = job.page ? ' · page ' + job.page : '';
       const label = { running: 'Collecting', paused: 'Paused', waiting_login: 'Waiting for login', done: 'Finished', error: 'Error' }[job.status] || job.status;
       const kind = job.status === 'error' ? 'err' : (job.status === 'waiting_login' || job.status === 'paused' ? 'warn' : '');
-      setStatus(label + page + (job.reason ? ' — ' + job.reason : ''), kind);
+      let text = label + page + (job.reason ? ' — ' + job.reason : '');
+      if (job.status === 'done' && job.exported) text += ' · Excel saved: ' + job.exported;
+      if (job.status === 'done' && job.exportError) text += ' · Excel not saved: ' + job.exportError;
+      setStatus(text, kind);
     }
   }
 
@@ -145,12 +148,14 @@
     try {
       const tab = await activeTab();
       await ensureSiteAccess(tab);
-      const saved = await send({ type: 'SAVE_RECIPE', recipe: formRecipe() });
+      const draft = formRecipe();
+      if (!draft.name) draft.name = (tab.title || new URL(tab.url).hostname).slice(0, 60);
+      const saved = await send({ type: 'SAVE_RECIPE', recipe: draft });
       if (!saved.ok) return setStatus(saved.error, 'err');
       activeRecipeId = saved.recipe.id;
       const res = await send({ type: 'START', recipeId: saved.recipe.id, tabId: tab.id, keepExisting: $('keepExisting').checked });
       if (!res.ok) return setStatus(res.error, 'err');
-      setStatus('Started. You can switch tabs or close this popup.');
+      setStatus('Started. Everything runs automatically: you can switch tabs or close this popup.');
       refresh();
     } catch (e) {
       setStatus(String(e.message || e), 'err');
@@ -168,37 +173,10 @@
 
   $('export').addEventListener('click', async () => {
     if (!activeRecipeId) return setStatus('Select a recipe first.', 'warn');
-    try {
-      setStatus('Preparing export…');
-      const meta = await send({ type: 'EXPORT_META', recipeId: activeRecipeId });
-      if (!meta.ok) return setStatus(meta.error, 'warn');
-      if (!meta.count) return setStatus('No rows collected for this recipe yet.', 'warn');
-      const rows = [];
-      const PAGE = 5000;
-      for (let from = 0; from < meta.count; from += PAGE) {
-        const to = Math.min(meta.count, from + PAGE);
-        const part = await send({ type: 'EXPORT_CHUNK', recipeId: activeRecipeId, from, to });
-        if (!part.ok) return setStatus(part.error, 'err');
-        for (const r of part.rows) rows.push(r);
-        setStatus('Reading rows ' + to.toLocaleString() + ' / ' + meta.count.toLocaleString() + '…');
-      }
-      setStatus('Building Excel…');
-      const bytes = UScraper.buildExportBytes(XLSX, meta.recipe, meta.headers, rows);
-      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = URL.createObjectURL(blob);
-      const safe = (meta.recipe.name || 'export').replace(/[^\w.-]+/g, '_').slice(0, 60);
-      const filename = 'uscraper_' + safe + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      setStatus('Saved ' + rows.length.toLocaleString() + ' rows as ' + filename + ' (check your Downloads).');
-    } catch (e) {
-      setStatus('Export failed: ' + String((e && e.message) || e), 'err');
-    }
+    setStatus('Building Excel…');
+    const res = await send({ type: 'EXPORT', recipeId: activeRecipeId });
+    if (!res.ok) return setStatus(res.error, 'warn');
+    setStatus('Saved ' + res.rows.toLocaleString() + ' rows to Downloads/' + res.filename);
   });
 
   $('clear').addEventListener('click', async () => {
