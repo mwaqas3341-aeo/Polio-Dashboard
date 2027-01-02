@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Universal Table Scraper",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Collect tables from any site you can open, automatically: finds the table, waits for your login, walks every page, and saves an Excel file.",
   "permissions": [
     "storage",

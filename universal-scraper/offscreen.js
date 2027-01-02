@@ -1,50 +1,52 @@
 /* Universal Scraper — offscreen export page.
- * Builds the .xlsx file for a recipe from the rows stored by the service worker.
- * An offscreen page can load the Excel library; the service worker cannot.
+ * Builds the .xlsx file. An offscreen document can only use the runtime API
+ * (no storage), so the service worker sends the rows in pages:
+ *   BUILD_BEGIN -> BUILD_ROWS (many times) -> BUILD_END (returns the file).
  */
 (function () {
   'use strict';
   const C = self.UScraper;
-  const PAGE = 2000;
+  let session = null;
 
-  async function readAll(recipeId, count) {
-    const rows = [];
-    const chunk = C.CHUNK_SIZE;
-    for (let from = 0; from < count; from += PAGE) {
-      const to = Math.min(count, from + PAGE);
-      const first = Math.floor(from / chunk);
-      const last = Math.floor((to - 1) / chunk);
-      for (let ci = first; ci <= last; ci++) {
-        const key = C.chunkKey(recipeId, ci);
-        const part = (await chrome.storage.local.get(key))[key] || [];
-        const base = ci * chunk;
-        for (let j = 0; j < part.length; j++) {
-          const g = base + j;
-          if (g >= from && g < to) rows.push(part[j]);
-        }
-      }
-    }
-    return rows;
-  }
+  const fail = (sendResponse, e) => sendResponse({ ok: false, error: String((e && e.message) || e) });
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (!msg || msg.target !== 'offscreen' || msg.type !== 'BUILD_EXPORT') return false;
-    (async () => {
-      try {
-        const rows = await readAll(msg.recipeId, msg.count);
-        if (rows.length !== msg.count) throw new Error('Stored rows (' + rows.length + ') do not match the count (' + msg.count + ').');
-        const b64 = XLSX.write(C.buildWorkbook(XLSX, msg.recipe, msg.headers, rows), { bookType: 'xlsx', type: 'base64' });
-        const safe = (msg.recipe.name || 'export').replace(/[^\w.-]+/g, '_').slice(0, 60);
-        const filename = 'uscraper/' + safe + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
-        sendResponse({
-          ok: true,
-          filename,
-          dataUrl: 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + b64
-        });
-      } catch (e) {
-        sendResponse({ ok: false, error: String((e && e.message) || e) });
+    if (!msg || msg.target !== 'offscreen') return false;
+    try {
+      switch (msg.type) {
+        case 'BUILD_BEGIN':
+          session = { recipe: msg.recipe, headers: msg.headers || [], rows: [] };
+          sendResponse({ ok: true });
+          return false;
+        case 'BUILD_ROWS':
+          if (!session) throw new Error('No export in progress.');
+          for (const r of msg.rows || []) session.rows.push(r);
+          sendResponse({ ok: true, total: session.rows.length });
+          return false;
+        case 'BUILD_END': {
+          if (!session) throw new Error('No export in progress.');
+          const s = session;
+          session = null;
+          if (s.rows.length !== msg.count) {
+            throw new Error('Expected ' + msg.count + ' rows but received ' + s.rows.length + '.');
+          }
+          const b64 = XLSX.write(C.buildWorkbook(XLSX, s.recipe, s.headers, s.rows), { bookType: 'xlsx', type: 'base64' });
+          const safe = (s.recipe.name || 'export').replace(/[^\w.-]+/g, '_').slice(0, 60);
+          sendResponse({
+            ok: true,
+            rows: s.rows.length,
+            filename: 'uscraper/' + safe + '_' + new Date().toISOString().slice(0, 10) + '.xlsx',
+            dataUrl: 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + b64
+          });
+          return false;
+        }
+        default:
+          return false;
       }
-    })();
-    return true;
+    } catch (e) {
+      session = null;
+      fail(sendResponse, e);
+      return false;
+    }
   });
 })();

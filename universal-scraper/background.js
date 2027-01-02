@@ -288,18 +288,37 @@ async function ensureOffscreen() {
   try { await creatingOffscreen; } finally { creatingOffscreen = null; }
 }
 
-async function exportRecipe(recipeId) {
+const PAGE_ROWS = 2000;
+let exportChain = Promise.resolve();
+
+// One export at a time (automatic and manual exports can overlap).
+function exportRecipe(recipeId) {
+  const run = exportChain.then(() => doExport(recipeId));
+  exportChain = run.catch(() => {});
+  return run;
+}
+
+async function doExport(recipeId) {
   const recipe = await getRecipe(recipeId);
   if (!recipe) return { ok: false, error: 'Recipe not found.' };
   const count = await countRows(recipeId);
   if (!count) return { ok: false, error: 'No rows collected for this recipe yet.' };
   const job = await getJob();
   const headers = job && job.recipeId === recipeId && job.headers && job.headers.length ? job.headers : (recipe.headers || []);
+  const send = (msg) => chrome.runtime.sendMessage(Object.assign({ target: 'offscreen' }, msg));
+
   await ensureOffscreen();
-  const built = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'BUILD_EXPORT', recipeId, recipe, headers, count });
+  const begin = await send({ type: 'BUILD_BEGIN', recipe, headers });
+  if (!begin || !begin.ok) return { ok: false, error: (begin && begin.error) || 'Excel page did not start.' };
+  for (let from = 0; from < count; from += PAGE_ROWS) {
+    const rows = await readRange(recipeId, from, Math.min(count, from + PAGE_ROWS));
+    const part = await send({ type: 'BUILD_ROWS', rows });
+    if (!part || !part.ok) return { ok: false, error: (part && part.error) || 'Excel page lost its data.' };
+  }
+  const built = await send({ type: 'BUILD_END', count });
   if (!built || !built.ok) return { ok: false, error: (built && built.error) || 'Excel build failed.' };
   await chrome.downloads.download({ url: built.dataUrl, filename: built.filename, saveAs: false });
-  return { ok: true, filename: built.filename, rows: count };
+  return { ok: true, filename: built.filename, rows: built.rows };
 }
 
 // ---- Start helpers ---------------------------------------------------------

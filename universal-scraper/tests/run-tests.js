@@ -112,10 +112,14 @@ const chrome = {
     createDocument: async () => {
       if (offscreenLoaded) throw new Error('Only a single offscreen document may be created.');
       offscreenLoaded = true;
-      // offscreen.html loads these three scripts in this order.
-      vm.runInThisContext(read('lib/xlsx.full.min.js'), { filename: 'lib/xlsx.full.min.js' });
-      vm.runInThisContext(read('core.js'), { filename: 'core.js' });
-      vm.runInThisContext(read('offscreen.js'), { filename: 'offscreen.js' });
+      // Real offscreen documents expose only chrome.runtime (no storage, no tabs).
+      // Run them in their own sandbox with exactly that, so storage access fails as it does in Chrome.
+      const offChrome = { runtime: chrome.runtime };
+      const sandbox = { chrome: offChrome, self: {}, console, Buffer, TextEncoder, TextDecoder, URL };
+      vm.createContext(sandbox);
+      vm.runInContext(read('lib/xlsx.full.min.js'), sandbox, { filename: 'lib/xlsx.full.min.js' });
+      vm.runInContext(read('core.js'), sandbox, { filename: 'core.js' });
+      vm.runInContext(read('offscreen.js'), sandbox, { filename: 'offscreen.js' });
     }
   }
 };
@@ -300,6 +304,10 @@ async function test(name, fn) {
     const job = await jobNow();
     assert.strictEqual(job.status, 'error');
     assert.match(job.reason, /table not found/);
+  });
+
+  await test('offscreen page never touches chrome.storage (it only has runtime)', async () => {
+    assert.ok(!/chrome\.storage/.test(read('offscreen.js')));
   });
 
   await test('worker does not reference the Excel library (export happens in the offscreen page)', async () => {
