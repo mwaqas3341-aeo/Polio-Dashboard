@@ -1116,6 +1116,18 @@ const AutoConvert = (() => {
       }
     }
 
+    /* The plan names the team's community vaccination place (a house/shop —
+       often the start). If the photo yielded no landmark at all, place that
+       named place at the route start so the draft can satisfy the ≥1-landmark
+       approval rule; it is flagged 'unclear' for the reviewer to move. Nothing
+       is invented when the plan does not name a place. */
+    if (seed.placeName && opts.detectPlaceLandmark !== false && !features.some((f) => f.kind === "landmark")) {
+      const startStop = features.find((f) => f.kind === "route_stop" && f.route_role === "start");
+      const routeF = features.find((f) => f.kind === "route");
+      const pt = startStop ? startStop.coords[0] : routeF ? routeF.coords[0] : null;
+      if (pt) features.push({ id: fid(), kind: "landmark", landmark_type: "fixed_site", geom_type: "point", coords: [pt], name_en: String(seed.placeName), confidence: "unclear", auto: true });
+    }
+
     progress("Shading high-risk areas…");
     await tick();
     if (colors && colors.red && opts.detectHighRisk !== false) {

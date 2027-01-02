@@ -5,8 +5,8 @@
 <title>Microplan — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20270102d">
-  <link rel="stylesheet" href="../assets/css/pages/microplan.css?v=20270102d"></head>
+<link rel="stylesheet" href="../assets/css/app.css?v=20270102e">
+  <link rel="stylesheet" href="../assets/css/pages/microplan.css?v=20270102e"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -56,13 +56,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20270102d"></script>
-<script src="../assets/js/supabaseClient.js?v=20270102d"></script>
-<script src="../assets/js/nav.js?v=20270102d"></script>
-  <script src="../assets/js/ui.js?v=20270102d"></script>
-  <script src="../assets/js/kit.js?v=20270102d"></script>
-  <script src="../assets/js/context.js?v=20270102d"></script>
-<script src="../assets/js/crud.js?v=20270102d"></script>
+<script src="../assets/js/config.js?v=20270102e"></script>
+<script src="../assets/js/supabaseClient.js?v=20270102e"></script>
+<script src="../assets/js/nav.js?v=20270102e"></script>
+  <script src="../assets/js/ui.js?v=20270102e"></script>
+  <script src="../assets/js/kit.js?v=20270102e"></script>
+  <script src="../assets/js/context.js?v=20270102e"></script>
+<script src="../assets/js/crud.js?v=20270102e"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 function showMpTab(which) {
@@ -174,6 +174,7 @@ async function load() {
 }
 
 /* ---------- AIC-level figures form ---------- */
+let figTimer = null, figDirty = false;   // figures autosave (debounced) like the questionnaire; the Save button stays as a manual trigger
 function renderFigForm() {
   const one = D.who.length === 1 ? D.who[0] : null;
   const figTab = document.querySelector('#mpTabs button[data-tab="figs"]');
@@ -185,7 +186,8 @@ function renderFigForm() {
     `<div class="figgrid">` + FIG.map(x => x.g ? `<div class="figgrp">${x.g}</div>` : `<div><label>${x.l}</label>${
       x.t === "sel" ? `<select data-k="${x.k}"><option value=""></option>${x.o.map(o => `<option ${f[x.k] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`
       : `<input data-k="${x.k}" type="${x.t === "num" ? "number" : x.t === "date" ? "date" : "text"}" ${x.t === "num" ? 'min="0"' : ""} value="${esc(f[x.k] ?? "")}">`}</div>`).join("") + `</div>`;
-  $("figForm").oninput = readFigs;
+  $("figForm").oninput = () => { readFigs(); figDirty = true; clearTimeout(figTimer); figTimer = setTimeout(() => saveFigures(), 900); };
+  if (!window.__figGuard) { window.__figGuard = 1; window.addEventListener("beforeunload", (e) => { if (figDirty && figTimer) { e.preventDefault(); e.returnValue = ""; } }); }
 }
 function readFigs() {
   const one = D.who[0], f = {};
@@ -195,7 +197,7 @@ function readFigs() {
 async function saveFigures() {
   if (D.who.length !== 1) return; const f = readFigs(), m = $("figMsg"); m.textContent = "Saving…";
   const { error } = await supabaseClient.from("aic_microplan_figures").upsert({ campaign_id: campaign.id, aic_staff_id: D.who[0].id, figures: f }, { onConflict: "campaign_id,aic_staff_id" });
-  m.textContent = error ? "" : "Saved ✓ " + new Date().toLocaleTimeString(); if (error) UI.bad(/aic_microplan_figures|schema cache|does not exist/i.test(error.message) ? "Run migration 0029 first (see the notice in this box)." : error.message);
+  m.textContent = error ? "" : "Saved ✓ " + new Date().toLocaleTimeString(); if (!error) figDirty = false; if (error) UI.bad(/aic_microplan_figures|schema cache|does not exist/i.test(error.message) ? "Run migration 0029 first (see the notice in this box)." : error.message);
 }
 
 /* ---------- helpers ---------- */

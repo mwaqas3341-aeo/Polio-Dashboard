@@ -498,6 +498,20 @@ test("autoConvert walks the route in printed house-number order (snake rows), an
   }
 });
 
+test("autoConvert places the plan's vaccination place as a landmark when the photo found none", async () => {
+  const { mask, w, h } = syntheticMap();
+  const result = await AC.autoConvert({ mask, w, h, colors: null, seed: { placeName: "Lateef" } }, { simplifyRatio: 0.004 });
+  const lm = result.features.filter((f) => f.kind === "landmark");
+  assert.equal(lm.length, 1, "the seeded vaccination place becomes the draft's landmark");
+  assert.equal(lm[0].landmark_type, "fixed_site");
+  assert.equal(lm[0].name_en, "Lateef");
+  assert.equal(lm[0].confidence, "unclear", "placed by the plan text, not read from the photo — the reviewer confirms/moves it");
+  const start = result.features.find((f) => f.route_role === "start");
+  assert.deepEqual(lm[0].coords, start.coords, "it sits at the route start until the reviewer moves it");
+  assert.equal(result.report.landmarks, 1);
+  assert.ok(!result.report.warnings.some((x) => /landmark/.test(x)), "and the missing-landmark warning clears");
+});
+
 test("autoConvert falls back to the drawn ink route when the house numbers are only partly read", async () => {
   const { mask, w, h, boxes } = numberedMap();
   line(mask, w, h, 170, 440, 760, 405, 3);    // a drawn route line below the boxes

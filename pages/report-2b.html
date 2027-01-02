@@ -5,8 +5,8 @@
 <title>2B form — Polio Campaign Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../assets/css/app.css?v=20270102d"><link rel="stylesheet" href="../assets/css/forms.css?v=20270102d">
-  <link rel="stylesheet" href="../assets/css/pages/report-2b.css?v=20270102d"></head>
+<link rel="stylesheet" href="../assets/css/app.css?v=20270102e"><link rel="stylesheet" href="../assets/css/forms.css?v=20270102e">
+  <link rel="stylesheet" href="../assets/css/pages/report-2b.css?v=20270102e"></head>
 <body>
 <div class="app-shell ds-shell">
     <aside class="sidebar" id="sidebar-mount"></aside>
@@ -32,10 +32,10 @@
   </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
-<script src="../assets/js/config.js?v=20270102d"></script><script src="../assets/js/supabaseClient.js?v=20270102d"></script><script src="../assets/js/nav.js?v=20270102d"></script>
-  <script src="../assets/js/ui.js?v=20270102d"></script>
-  <script src="../assets/js/kit.js?v=20270102d"></script>
-  <script src="../assets/js/context.js?v=20270102d"></script><script src="../assets/js/forms.js?v=20270102d"></script><script src="../assets/js/pdfx.js?v=20270102d"></script>
+<script src="../assets/js/config.js?v=20270102e"></script><script src="../assets/js/supabaseClient.js?v=20270102e"></script><script src="../assets/js/nav.js?v=20270102e"></script>
+  <script src="../assets/js/ui.js?v=20270102e"></script>
+  <script src="../assets/js/kit.js?v=20270102e"></script>
+  <script src="../assets/js/context.js?v=20270102e"></script><script src="../assets/js/forms.js?v=20270102e"></script><script src="../assets/js/pdfx.js?v=20270102e"></script>
 <script>
 const $ = (id) => document.getElementById(id), E = FS.esc; let B = null, me = null, sig = "";
 const curDay = () => $("daySel").value === "all" ? "all" : Number($("daySel").value), curCU = () => $("cuSel").value === "1";
@@ -49,7 +49,7 @@ const curDay = () => $("daySel").value === "all" ? "all" : Number($("daySel").va
   if (PDC.get().campaignId) { await load(); setInterval(refresh, 120000); }   // two minutes: a 30-second poll was hammering the database and re-drawing the whole form each time
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });   // catch up as soon as the tab is looked at again
 })();
-async function load() { B = await FS.loadBase(PDC.get().campaignId); const n = Math.min(Math.max(parseInt(B.campaign.total_days) || 3, 1), 7);
+async function load() { try { B = await FS.loadBase(PDC.get().campaignId); } catch (e) { UI.bad(e.message || e); return; } const n = Math.min(Math.max(parseInt(B.campaign.total_days) || 3, 1), 7);
   $("daySel").innerHTML = `<option value="all">All days (cumulative)</option>` + Array.from({ length: n }, (_, i) => `<option value="${i + 1}">Day ${i + 1} — ${FS.dayDate(B, i + 1)}</option>`).join("");
   const latest = Math.max(0, ...(B.reports || []).filter(r => !r.is_catchup).map(r => r.campaign_day)); if (latest) $("daySel").value = String(latest);
   sig = JSON.stringify((B.reports || []).map(r => r.updated_at || r.created_at)); draw(); }

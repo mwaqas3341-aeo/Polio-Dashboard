@@ -41,32 +41,49 @@ FS.score = (vals) => { const a = vals.filter(v => v === "1" || v === "0"), ones 
 /* ---------------- Loading ---------------- */
 FS.db = () => supabaseClient;
 FS.loadBase = async (campaignId) => {
-  const db = FS.db(), B = { forms: {} };
-  const { data: c } = await db.from("campaigns").select("id, name, status, uc_id, start_date, end_date, total_days, catchup_days, campaign_type").eq("id", campaignId).single(); B.campaign = c; B.formula = await loadFormula(c && c.uc_id);
+  /* Load errors are NOT swallowed: a failed query used to render as blanks and
+     zeros on official prints, indistinguishable from real zeros. Critical
+     tables (campaign, teams, plans, forms, daily reports) throw; the rest are
+     collected on B.loadWarnings for the page to show. */
+  const db = FS.db(), B = { forms: {}, loadErrors: [], loadWarnings: [] };
+  const bad = (label, res, critical) => { if (res && res.error) (critical ? B.loadErrors : B.loadWarnings).push(`${label}: ${res.error.message || res.error}`); };
+  const cres = await db.from("campaigns").select("id, name, status, uc_id, start_date, end_date, total_days, catchup_days, campaign_type").eq("id", campaignId).single();
+  if (cres.error || !cres.data) throw new Error("Could not load the campaign" + (cres.error ? `: ${cres.error.message || cres.error}` : " (not found)"));
+  const c = cres.data; B.campaign = c; B.formula = await loadFormula(c && c.uc_id);
   B.geo = { uc: "", tehsil: "", district: "" };
-  if (c.uc_id) { const { data: uc } = await db.from("union_councils").select("name, tehsils(name, districts(name))").eq("id", c.uc_id).single(); B.geo = { uc: uc?.name || "", tehsil: uc?.tehsils?.name || "", district: uc?.tehsils?.districts?.name || "" }; }
+  if (c.uc_id) { const ures = await db.from("union_councils").select("name, tehsils(name, districts(name))").eq("id", c.uc_id).single(); bad("union council", ures, false); const uc = ures.data; B.geo = { uc: uc?.name || "", tehsil: uc?.tehsils?.name || "", district: uc?.tehsils?.districts?.name || "" }; }
   let q = db.from("staff").select("id, full_name, aic_no, area_map_path, uc_id, phone, designation").eq("designation", "aic").eq("status", "active").order("aic_no"); if (c.uc_id) q = q.eq("uc_id", c.uc_id);
-  B.aics = ((await q).data || []).sort((a, b) => FS.nat(a.aic_no, b.aic_no));
-  const um = c.uc_id ? (await db.from("staff").select("id, full_name, phone, area_map_path").eq("designation", "ucmo").eq("uc_id", c.uc_id).eq("status", "active").limit(1)).data : []; B.ucmo = (um || [])[0] || null;
+  const ares = await q; bad("Area Incharges (staff)", ares, true);
+  B.aics = (ares.data || []).sort((a, b) => FS.nat(a.aic_no, b.aic_no));
+  const umres = c.uc_id ? await db.from("staff").select("id, full_name, phone, area_map_path").eq("designation", "ucmo").eq("uc_id", c.uc_id).eq("status", "active").limit(1) : { data: [], error: null };
+  bad("UCMO (staff)", umres, false);
+  const um = umres.data || []; B.ucmo = (um || [])[0] || null;
   const ids = B.aics.map(a => a.id), none = { data: [] };
-  const tm = ids.length ? (await db.from("teams").select("id, team_no, team_type, aic_staff_id, team_members(active, member_no, member_role, staff(full_name, cnic, phone))").in("aic_staff_id", ids)).data || [] : [];
+  const tmres = ids.length ? await db.from("teams").select("id, team_no, team_type, aic_staff_id, team_members(active, member_no, member_role, staff(full_name, cnic, phone))").in("aic_staff_id", ids) : none;
+  bad("teams", tmres, true);
+  const tm = tmres.data || [];
   B.teams = tm.sort((a, b) => FS.nat(a.team_no, b.team_no)).map(t => ({ ...t, workers: (t.team_members || []).filter(m => m.active) }));
   const tids = B.teams.map(t => t.id);
   const r = await Promise.all([
     tids.length ? db.from("operational_plans").select("*").eq("campaign_id", campaignId).in("team_id", tids) : none,
     tids.length ? db.from("fixed_transit_plans").select("*").eq("campaign_id", campaignId).in("team_id", tids) : none,
     db.from("aic_microplan_figures").select("aic_staff_id, figures").eq("campaign_id", campaignId),
-    db.from("campaign_forms").select("id, aic_staff_id, form_type, data").eq("campaign_id", campaignId),
+    db.from("campaign_forms").select("id, aic_staff_id, form_type, data, updated_at").eq("campaign_id", campaignId),
     B.teams.length ? db.from("missed_children").select("team_no").eq("campaign_id", campaignId).not("carried_from_campaign_id", "is", null).in("team_no", B.teams.map(t => t.team_no)) : none,
     db.from("team_day_maps").select("team_id, campaign_day, storage_path").eq("campaign_id", campaignId),
     db.from("mmp_assignments").select("team_no").eq("campaign_id", campaignId),
     db.from("team_targets").select("team_no, campaign_day, target_households, target_children").eq("campaign_id", campaignId),
     db.from("daily_reports").select("*").eq("campaign_id", campaignId),
   ]);
+  bad("operational plans", r[0], true); bad("fixed/transit plans", r[1], true); bad("AIC figures", r[2], false);
+  bad("saved forms", r[3], true); bad("carried-over missed children", r[4], false); bad("day maps", r[5], true);
+  bad("MMP assignments", r[6], false); bad("team targets", r[7], false); bad("daily reports", r[8], true);
+  if (B.loadErrors.length) throw new Error("Some campaign data could not be loaded, so nothing was drawn from an incomplete load:\n" + B.loadErrors.join("\n"));
   B.targets = r[7].data || []; B.reports = r[8].data || [];
   B.dayMaps = r[5].data || []; B.mmpRows = r[6].data || [];
   B.plans = r[0].data || []; B.ft = r[1].data || []; B.figs = new Map((r[2].data || []).map(f => [f.aic_staff_id, f.figures || {}]));
-  B.formsErr = r[3].error; (r[3].data || []).forEach(f => { B.forms[f.form_type + "|" + (f.aic_staff_id || "")] = f; }); B.missed = r[4].data || [];
+  (r[3].data || []).forEach(f => { B.forms[f.form_type + "|" + (f.aic_staff_id || "")] = f; }); B.missed = r[4].data || [];
+  if (B.loadWarnings.length) console.warn("FS.loadBase warnings:", B.loadWarnings.join("; "));
   return B;
 };
 FS.setupAns = (B, aicId, tn) => ((((B.forms['plan_setup|' + aicId] || {}).data || {}).teams || {})[tn]) || {};
@@ -77,8 +94,17 @@ FS.draft = (B, type, aicId, fn) => { const k = type + "|" + (aicId || ""); const
 FS.getForm = (B, type, aicId) => (B.forms[type + "|" + (aicId || "")]?.data) || {};
 FS.saveForm = async (B, type, aicId, data) => {
   const db = FS.db(), key = type + "|" + (aicId || ""), ex = B.forms[key];
-  const res = (ex && ex.id) ? await db.from("campaign_forms").update({ data }).eq("id", ex.id).select("id, aic_staff_id, form_type, data").single()
-                 : await db.from("campaign_forms").insert({ campaign_id: B.campaign.id, aic_staff_id: aicId || null, form_type: type, data }).select("id, aic_staff_id, form_type, data").single();
+  let res;
+  if (ex && ex.id) {
+    let q = db.from("campaign_forms").update({ data }).eq("id", ex.id);
+    if (ex.updated_at) q = q.eq("updated_at", ex.updated_at);   // optimistic concurrency: if someone saved first, 0 rows match
+    res = await q.select("id, aic_staff_id, form_type, data, updated_at").single();
+    if (res.error && (res.error.code === "PGRST116" || /no rows|0 rows/i.test(res.error.message || ""))) {
+      throw new Error("This form was changed elsewhere since you loaded it. Reload the page, check the newer version, then save again — your edits were NOT saved.");
+    }
+  } else {
+    res = await db.from("campaign_forms").insert({ campaign_id: B.campaign.id, aic_staff_id: aicId || null, form_type: type, data }).select("id, aic_staff_id, form_type, data, updated_at").single();
+  }
   if (res.error) throw res.error; B.forms[key] = res.data; return res.data;
 };
 
@@ -113,7 +139,9 @@ FS.deskAuto = (B, aic, t) => {
   set(19, yes(capsOk)); set(20, yes(B.plans.some(p => p.team_id === t.id && p.required_doses != null)));
   set(21, yes(!!ucm.training_date)); set(25, yes(rows("meeting").length || rows("influencer").length || rows("school").length || rows("masjid").length));
   set(27, yes(rows("masjid").length)); set(28, yes(rows("school").length)); set(29, yes(rows("parental").length));
-  set(30, "1"); set(31, "1"); set(32, "1");                                     // the supervisory (tour) plan is generated from the team plan with dates, times and reasons
+  /* 30-32 (supervision plan has dates/times/venue and selection reasons) stay BLANK for the
+     reviewer: a tour plan is generated with times and a standard reason, but no venue and no
+     per-team selection reason — auto-marking them "1" inflated every desk-review score. */
   set(33, yes(!!B.ucmo?.area_map_path)); set(35, yes(!!aic.area_map_path)); set(38, yes(Array.from({ length: FS.nDays(B) }, (_, i) => i + 1).every(d => dm.has(d))));
   return A;
 };
@@ -255,7 +283,7 @@ FS.renderSm = (B, edit) => {
 };
 
 /* ---------------- Official 2A forms (campaign days and catch-up days) and the UC 2B ----------------
-   Layout follows "Daily Performance, FLW's Attendance and Vaccine Recording and Reporting" (2A). Anything not reported shows 0. */
+   Layout follows "Daily Performance, FLW's Attendance and Vaccine Recording and Reporting" (2A). A team with no report shows em-dashes (not reported), never zeros. */
 FS.AV = { k: "already_vaccinated", s: 1, l: "Already vaccinated children", av: 1 };   // asked from campaign day 2 onward (and on every catch-up day)
 FS.A_COLS = [
   { k: "hh_target", g: "Number of households", l: "Target (micro plan)", calc: "hh" }, { k: "households_visited", g: "Number of households", l: "Visited by team" },
@@ -360,8 +388,10 @@ FS.render2AOfficial = (B, aic, day, catchup, onlyTeamId) => {
   const cols = FS.colsFor(B, catchup, false, day), fcols = FS.colsFor(B, catchup, true, day), z = (v) => Number.isInteger(v) ? v : Math.round(v * 100) / 100;
   const totals = (list, cl) => cl.map(c => z(list.reduce((n, t) => n + FS.cell(B, t, day, catchup, c), 0)));
   const [h1, h2] = head2(cols, SIG), [f1, f2] = head2(fcols, SIG);
-  const mrows = mob.map(t => `<tr><td><b>${E_(t.team_no)}</b></td><td class="l">${FS.members(t)}</td>${cols.map(c => `<td>${z(FS.cell(B, t, day, catchup, c))}</td>`).join("")}<td></td><td></td></tr>`).join("") || `<tr><td colspan="${cols.length + 4}" class="fx-miss">No mobile / CBV teams</td></tr>`;
-  const frows = fx.map(t => `<tr><td><b>${E_(t.team_type === "fixed" ? "Fixed" : "Transit")} ${E_(t.team_no)}</b></td><td class="l">${FS.members(t)}</td>${fcols.map(c => `<td>${z(FS.cell(B, t, day, catchup, c))}</td>`).join("")}<td></td><td></td></tr>`).join("") || `<tr><td colspan="${fcols.length + 4}" class="fx-miss">No fixed / transit teams</td></tr>`;
+  /* A team with no report for the day shows em-dashes, never zeros: on paper, "0" must mean
+     the team reported zero, not that the report is missing. Totals still sum the real figures. */
+  const mrows = mob.map(t => { const rep = !!FS.rep(B, t.team_no, day, catchup); return `<tr${rep ? "" : ' class="notrep"'}><td><b>${E_(t.team_no)}</b>${rep ? "" : ' <span class="fx-miss">(not reported)</span>'}</td><td class="l">${FS.members(t)}</td>${cols.map(c => `<td>${rep ? z(FS.cell(B, t, day, catchup, c)) : "—"}</td>`).join("")}<td></td><td></td></tr>`; }).join("") || `<tr><td colspan="${cols.length + 4}" class="fx-miss">No mobile / CBV teams</td></tr>`;
+  const frows = fx.map(t => { const rep = !!FS.rep(B, t.team_no, day, catchup); return `<tr${rep ? "" : ' class="notrep"'}><td><b>${E_(t.team_type === "fixed" ? "Fixed" : "Transit")} ${E_(t.team_no)}</b>${rep ? "" : ' <span class="fx-miss">(not reported)</span>'}</td><td class="l">${FS.members(t)}</td>${fcols.map(c => `<td>${rep ? z(FS.cell(B, t, day, catchup, c)) : "—"}</td>`).join("")}<td></td><td></td></tr>`; }).join("") || `<tr><td colspan="${fcols.length + 4}" class="fx-miss">No fixed / transit teams</td></tr>`;
   const sum = (list, k) => list.reduce((n, t) => n + FS.rv(FS.rep(B, t.team_no, day, catchup), k), 0), typeRow = (nm, list) => { const g = sum(list, "vaccine_doses_received"), u = sum(list, "vaccine_doses_used"); return `<tr><td class="l"><b>${nm}</b></td><td>${z(g)}</td><td>${z(u)}</td><td>${z(Math.max(0, g - u))}</td><td>${sum(list, "finger_markers_received")}</td></tr>`; };
   return `<div class="fx-page fx-2a"><h1>Daily Performance, FLW's Attendance and Vaccine Recording and Reporting</h1><h2>2A Form${catchup ? " — Catch-up days" : ""}</h2>
     <div class="fx-hdr"><div>Province: <b>Punjab</b></div><div>District: <b>${E_(B.geo.district)}</b></div><div>Tehsil/Town/Taluka: <b>${E_(B.geo.tehsil)}</b></div><div>UC: <b>${E_(B.geo.uc)}</b></div><div>Name of SIA: <b>${E_(B.campaign.name)}</b></div><div>${catchup ? "Catchup Day" : "Campaign Day"}: <b>${catchup ? nd + day : day}</b></div>
@@ -371,7 +401,7 @@ FS.render2AOfficial = (B, aic, day, catchup, onlyTeamId) => {
     <div class="fx-team"><div class="fx-note" style="margin-top:6px"><b>For Fixed and Transit teams</b></div>
     <div style="display:grid;grid-template-columns:1fr 280px;gap:8px;align-items:start"><div class="fx-wrap"><table class="fx"><thead><tr><th rowspan="2">Team Type</th><th rowspan="2">Name of Team Leader and Team Member</th>${f1}</tr><tr>${f2}</tr></thead><tbody>${frows}
     <tr><td colspan="2"><b>Total</b></td>${totals(fx, fcols).map(v => `<td><b>${v}</b></td>`).join("")}<td></td><td></td></tr></tbody></table></div>
-    <div class="fx-wrap"><table class="fx"><thead><tr><th rowspan="2">Type of Teams</th><th colspan="3">Total Vaccine Record</th><th rowspan="2">Finger markers received</th></tr><tr><th>Given</th><th>Used</th><th>Returned</th></tr></thead><tbody>${typeRow("Mobile", mob)}${typeRow("Fixed", ts.filter(t => t.team_type === "fixed"))}${typeRow("Transit", ts.filter(t => t.team_type === "transit"))}${typeRow("Total", ts)}</tbody></table></div></div></div>
+    <div class="fx-wrap"><table class="fx"><thead><tr><th rowspan="2">Type of Teams</th><th colspan="3">Total Vaccine Record</th><th rowspan="2">Finger markers received</th></tr><tr><th>Given</th><th>Used</th><th>Remaining</th></tr></thead><tbody>${typeRow("Mobile", mob)}${typeRow("Fixed", ts.filter(t => t.team_type === "fixed"))}${typeRow("Transit", ts.filter(t => t.team_type === "transit"))}${typeRow("Total", ts)}</tbody></table></div></div></div>
     <div class="fx-sig"><div>Verified by signature: Area Incharge</div><div>UC in Charge</div></div></div>`;
 };
 FS.render2A = (B, t, day, aic) => FS.render2AOfficial(B, aic, day, false, t.id);
@@ -392,7 +422,7 @@ FS.render2B = (B, day, catchup) => {
   return `<div class="fx-page fx-2a"><h1>2B Form — Union Council Daily Report${catchup ? " (Catch-up days)" : ""}</h1>
     <div class="fx-hdr"><div>Campaign: <b>${E_(B.campaign.name)}</b></div><div>Union Council: <b>${E_(B.geo.uc)}</b></div><div>Tehsil: <b>${E_(B.geo.tehsil)}</b></div><div>District: <b>${E_(B.geo.district)}</b></div><div>UCMO: <b>${E_(B.ucmo?.full_name || "")}</b></div><div>${day === "all" ? "All days (cumulative)" : `${catchup ? "Catchup Day " + (nd + day) : "Campaign Day " + day} &nbsp; Date: <b>${FS.dayDate(B, catchup ? nd + day : day)}</b>`}</div></div>
     <div class="fx-wrap"><table class="fx fx-main fx-2b-t"><thead><tr><th>AIC</th><th>Area Incharge</th><th>Teams</th>${cols.map(c => `<th>${c.g ? E_(c.g) + "<br>" : ""}${E_(c.l)}</th>`).join("")}<th class="noprint-ctl">Last update</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td><b>${E_(r.a.aic_no)}</b></td><td class="l">${E_(r.a.full_name)}</td><td>${FS.teamsOf(B, r.a.id).length}</td>${cols.map(c => `<td>${z(r.tot[c.k])}</td>`).join("")}<td class="noprint-ctl">${r.n ? when(r.last) : "not reported"}</td></tr>`).join("") || `<tr><td colspan="${cols.length + 4}" class="fx-miss">No Area Incharges</td></tr>`}
+    ${rows.map(r => `<tr${r.n ? "" : ' class="notrep"'}><td><b>${E_(r.a.aic_no)}</b></td><td class="l">${E_(r.a.full_name)}${r.n ? "" : ' <span class="fx-miss">(not reported)</span>'}</td><td>${FS.teamsOf(B, r.a.id).length}</td>${cols.map(c => `<td>${r.n ? z(r.tot[c.k]) : "—"}</td>`).join("")}<td class="noprint-ctl">${r.n ? when(r.last) : "not reported"}</td></tr>`).join("") || `<tr><td colspan="${cols.length + 4}" class="fx-miss">No Area Incharges</td></tr>`}
     <tr><td colspan="2"><b>UC Total</b></td><td><b>${B.teams.length}</b></td>${cols.map(c => `<td><b>${z(all.tot[c.k])}</b></td>`).join("")}<td class="noprint-ctl"></td></tr></tbody></table></div>
     <div class="fx-note">Prepared automatically from the 2A reports entered by the Area Incharges. Figures not yet reported show 0.</div><div class="fx-sig"><div>UCMO</div><div>Received by</div></div></div>`;
 };
@@ -401,7 +431,30 @@ FS.render2B = (B, day, catchup) => {
 FS.imgData = async (bucket, path) => {
   if (!path) return null;
   try { const { data } = await supabaseClient.storage.from(bucket).createSignedUrl(path, 3600); if (!data?.signedUrl) return null;
-    const blob = await (await fetch(data.signedUrl)).blob(); return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(blob); });
+    const res = await fetch(data.signedUrl); if (!res.ok) return null;
+    const blob = await res.blob();
+    /* Downscale large photos HERE, at fetch: a combined PDF can carry a hundred
+       maps, and holding every one as a full-resolution data URL exhausts memory
+       on low-end phones. Cap the long edge at 2000px (still sharp on A4); smaller
+       pictures keep their original bytes untouched. */
+    try {
+      if (typeof document !== "undefined" && typeof createImageBitmap === "function") {
+        let bmp = null;
+        try { bmp = await createImageBitmap(blob, { imageOrientation: "from-image" }); } catch (e) { bmp = await createImageBitmap(blob); }
+        if (bmp) {
+          const long = Math.max(bmp.width || 0, bmp.height || 0), MAXPX = 2000;
+          if (long > MAXPX) {
+            const k = MAXPX / long, c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+            const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+            if (bmp.close) bmp.close();
+            return c.toDataURL("image/jpeg", 0.88);
+          }
+          if (bmp.close) bmp.close();
+        }
+      }
+    } catch (e) { /* fall through to the original bytes */ }
+    return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(blob); });
   } catch (e) { return null; }
 };
 FS.mapPage = (B, code, title, urdu, img, extra = "") => `<div class="fx-page fx-map"><h1>${E_(title)} <small>(${code})</small> <span class="fx-ur" style="font-size:15px">${urdu}</span></h1>${hdrBlock(B, null, extra)}<div class="fx-pic">${img ? `<img src="${img}" alt="${E_(title)}">` : `<span class="fx-miss">Map picture not uploaded yet</span>`}</div><div class="fx-sig"><div>Prepared by</div><div>Signature / Date</div></div></div>`;
