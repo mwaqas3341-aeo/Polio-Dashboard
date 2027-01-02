@@ -262,6 +262,50 @@ test("imageToCanvas turns a tainted-canvas getImageData failure into a clear err
   }
 });
 
+test("fromImage refetches a tainted <img> as a same-origin blob and reads that instead", async () => {
+  // Regression: even with crossorigin="anonymous" on the displayed <img>, a
+  // Supabase signed-URL photo could still taint the canvas (cache/redirect/
+  // expiry), and auto-convert failed at getImageData. fromImage must fall
+  // back to fetching the photo URL as a blob — same-origin, never tainted —
+  // and convert from that.
+  const saved = { document: global.document, fetch: global.fetch, createImageBitmap: global.createImageBitmap };
+  const restore = (k) => { if (saved[k] === undefined) delete global[k]; else global[k] = saved[k]; };
+  let fetched = null;
+  global.document = {
+    createElement: () => {
+      const ctx = {
+        _src: null,
+        drawImage(src) { this._src = src; },
+        getImageData(_x, _y, w, h) {
+          if (this._src && this._src.__tainted) {
+            const e = new Error("Failed to execute 'getImageData' on 'CanvasRenderingContext2D': The canvas has been tainted by cross-origin data.");
+            e.name = "SecurityError";
+            throw e;
+          }
+          return { data: new Uint8ClampedArray(w * h * 4).fill(255) };   // blank paper
+        },
+      };
+      return { width: 0, height: 0, getContext: () => ctx };
+    },
+  };
+  global.fetch = async (url) => { fetched = url; return { ok: true, status: 200, blob: async () => ({ type: "image/jpeg" }) }; };
+  global.createImageBitmap = async () => ({ width: 20, height: 10 });
+  const taintedImg = {
+    naturalWidth: 20, naturalHeight: 10, width: 20, height: 10, __tainted: true,
+    currentSrc: "https://example.test/map.jpg?token=stale", src: "https://example.test/map.jpg?token=stale",
+  };
+  try {
+    const result = await AC.fromImage(taintedImg, { src: "https://example.test/map.jpg?token=fresh" });
+    assert.equal(fetched, "https://example.test/map.jpg?token=fresh",
+      "the fallback must fetch the fresh photo URL passed in opts.src, not the tainted <img>'s stale one");
+    assert.equal(result.method, "ai_assist");
+    assert.equal(result.canvas.width, 20);
+    assert.equal(result.canvas.height, 10);
+  } finally {
+    restore("document"); restore("fetch"); restore("createImageBitmap");
+  }
+});
+
 test("the digitize page wires the automatic conversion end to end (static)", () => {
   const fs = require("node:fs");
   const html = fs.readFileSync(path.join(ROOT, "pages/digitize-map.html"), "utf8");

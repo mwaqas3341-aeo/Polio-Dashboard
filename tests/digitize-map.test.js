@@ -106,6 +106,14 @@ test("the uploaded photo loads in CORS mode, before src, so Auto-convert can rea
   const readPixels = ac.indexOf("ctx.getImageData(0, 0, w, h)");
   assert.ok(readPixels > ac.indexOf("let rgba;") && readPixels < ac.indexOf("return { canvas, ctx, w, h, rgba };"),
     "getImageData must stay inside the guarded read in imageToCanvas");
+  // Belt and braces (the reported recurrence): if the displayed <img> still
+  // taints the canvas, fromImage refetches the photo as a same-origin blob
+  // (createImageBitmap / blob:) and reads that — and the page hands it a
+  // freshly signed URL, since the <img>'s own URL may have expired.
+  assert.ok(ac.includes("readableSourceFromUrl") && ac.includes("createImageBitmap") && ac.includes("fetch(url)"),
+    "fromImage must fall back to a blob copy of the photo when the <img> canvas is tainted");
+  assert.ok(html.includes("await signedUrl(photoPath)") && html.includes("src: freshUrl"),
+    "runAutoConvert must pass a freshly signed URL for the blob fallback");
 });
 
 test("operational plan, maps sheet and nav all lead to the computerized map", () => {
