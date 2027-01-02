@@ -1,0 +1,247 @@
+// Automatic (no-tracing) conversion of an uploaded hand-drawn team day map:
+// assets/js/autoconvert.js. The module works on plain typed arrays, so the whole
+// CV pipeline runs in node — synthetic maps are drawn into Uint8Array masks.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { ROOT } = require("./helpers");
+const AC = require("../assets/js/autoconvert.js");
+const CM = require("../assets/js/computermap.js");
+
+/* ---------------- synthetic raster helpers ---------------- */
+const mk = (w, h) => new Uint8Array(w * h);
+function line(mask, w, h, x0, y0, x1, y1, t = 1) {
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy, x = x0, y = y0;
+  for (;;) {
+    for (let oy = -t; oy <= t; oy++) for (let ox = -t; ox <= t; ox++) {
+      const px = x + ox, py = y + oy;
+      if (px >= 0 && py >= 0 && px < w && py < h) mask[py * w + px] = 1;
+    }
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x += sx; }
+    if (e2 < dx) { err += dx; y += sy; }
+  }
+}
+function ring(mask, w, h, x0, y0, x1, y1, t = 2) {
+  line(mask, w, h, x0, y0, x1, y0, t); line(mask, w, h, x1, y0, x1, y1, t);
+  line(mask, w, h, x1, y1, x0, y1, t); line(mask, w, h, x0, y1, x0, y0, t);
+}
+function disc(mask, w, h, cx, cy, r) {
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    if (x * x + y * y <= r * r) { const px = cx + x, py = cy + y; if (px >= 0 && py >= 0 && px < w && py < h) mask[py * w + px] = 1; }
+  }
+}
+function fillRect(mask, w, h, x0, y0, x1, y1) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < w && y < h) mask[y * w + x] = 1;
+}
+/* a hand-drawn-looking map: boundary ring, a two-segment route, a landmark disc
+   and a line of "writing" (three small letter-like bars). */
+function syntheticMap() {
+  const w = 600, h = 450, mask = mk(w, h);
+  ring(mask, w, h, 40, 40, 560, 400, 2);
+  line(mask, w, h, 120, 340, 300, 250, 3);
+  line(mask, w, h, 300, 250, 480, 120, 3);
+  disc(mask, w, h, 300, 215, 6);
+  for (let i = 0; i < 3; i++) fillRect(mask, w, h, 268 + i * 12, 168, 272 + i * 12, 182);
+  return { mask, w, h };
+}
+
+/* ---------------- preprocessing ---------------- */
+test("adaptiveThreshold sees dark pen on white paper and ignores light paper", () => {
+  const w = 60, h = 40;
+  const rgba = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (let x = 20; x < 40; x++) for (let y = 10; y < 30; y++) { const i = (y * w + x) * 4; rgba[i] = 20; rgba[i + 1] = 20; rgba[i + 2] = 20; }
+  const lum = AC.luminance(rgba, w, h);
+  const mask = AC.adaptiveThreshold(lum, w, h, { windowRatio: 0.2, contrast: 16 });
+  assert.ok(mask[15 * w + 30] === 1, "dark square is ink");
+  assert.ok(mask[2 * w + 2] === 0, "white paper is not ink");
+  // a light-grey shadow must not become ink
+  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { const i = (y * w + x) * 4; if (mask[y * w + x]) continue; rgba[i] = rgba[i + 1] = rgba[i + 2] = 235; }
+  const mask2 = AC.adaptiveThreshold(AC.luminance(rgba, w, h), w, h, { windowRatio: 0.2, contrast: 16 });
+  assert.equal(mask2[2 * w + 2], 0, "light paper stays clean");
+});
+
+test("colorMasks separates the pen colours a hand map is drawn with", () => {
+  const w = 12, h = 3;
+  const rgba = new Uint8ClampedArray(w * h * 4).fill(255);
+  const put = (x, y, r, g, b) => { const i = (y * w + x) * 4; rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; };
+  put(1, 1, 200, 20, 20); put(4, 1, 20, 20, 200); put(7, 1, 20, 160, 20); put(10, 1, 30, 30, 30);
+  const c = AC.colorMasks(rgba, w, h, {});
+  assert.equal(c.red[1 * w + 1], 1);
+  assert.equal(c.blue[1 * w + 4], 1);
+  assert.equal(c.green[1 * w + 7], 1);
+  assert.equal(c.black[1 * w + 10], 1);
+  assert.equal(c.red[1 * w + 4], 0);
+});
+
+test("closeGaps bridges a one-pixel pen lift", () => {
+  const w = 40, h = 10, mask = mk(w, h);
+  line(mask, w, h, 2, 5, 17, 5, 1);
+  line(mask, w, h, 22, 5, 38, 5, 1);          // a real 2px gap at x=19,20
+  const { comps } = AC.connectedComponents(mask, w, h);
+  assert.equal(comps.length, 2, "two pieces before closing");
+  const closed = AC.closeGaps(mask, w, h, 2);
+  assert.equal(AC.connectedComponents(closed, w, h).comps.length, 1, "one stroke after closing");
+});
+
+/* ---------------- components / contours ---------------- */
+test("connectedComponents counts and boxes separate blobs", () => {
+  const w = 50, h = 50, mask = mk(w, h);
+  disc(mask, w, h, 10, 10, 3);
+  fillRect(mask, w, h, 30, 30, 36, 38);
+  const { labels, comps } = AC.connectedComponents(mask, w, h);
+  assert.equal(comps.length, 2);
+  const box = comps.find((c) => c.minX === 30);
+  assert.equal(box.maxX, 36);
+  assert.equal(box.maxY, 38);
+  assert.ok(labels[10 * w + 10] >= 0 && labels[10 * w + 10] !== labels[30 * w + 30]);
+});
+
+test("traceContour walks a closed ring and its area matches the drawn rectangle", () => {
+  const w = 100, h = 80, mask = mk(w, h);
+  ring(mask, w, h, 10, 10, 80, 60, 1);
+  const { labels, comps } = AC.connectedComponents(mask, w, h);
+  const c = AC.componentContour(mask, labels, comps[0], w, h);
+  assert.ok(c.length > 20, "a real outline");
+  const closed = c[0][0] === c[c.length - 1][0] && c[0][1] === c[c.length - 1][1];
+  assert.ok(closed || Math.hypot(c[0][0] - c[c.length - 1][0], c[0][1] - c[c.length - 1][1]) <= 1.5, "ring closes");
+  const area = AC.polygonArea(c);
+  assert.ok(area > 70 * 45 * 0.8 && area < 70 * 45 * 1.2, `area ${area} near 3150`);
+});
+
+test("douglasPeucker keeps corners and drops collinear points", () => {
+  const straight = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]];
+  assert.equal(AC.douglasPeucker(straight, 0.5).length, 2);
+  const ell = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [2, 3]];
+  const kept = AC.douglasPeucker(ell, 0.5);
+  assert.equal(kept.length, 3);
+  assert.ok(kept.some((p) => p[0] === 2 && p[1] === 0), "the corner survives");
+});
+
+/* ---------------- skeleton / route ---------------- */
+test("skeletonize thins a stroke and longestPath recovers its two ends", () => {
+  const w = 200, h = 60, mask = mk(w, h);
+  line(mask, w, h, 10, 40, 100, 20, 5);
+  line(mask, w, h, 100, 20, 190, 45, 5);
+  const sk = AC.skeletonize(mask, w, h);
+  let wide = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    if (!sk[y * w + x]) continue;
+    let d = 0;
+    for (const [dx, dy] of AC.D8) if (sk[(y + dy) * w + x + dx]) d++;
+    if (d > 2) wide++;
+  }
+  assert.equal(wide, 0, "skeleton is one pixel wide (no junctions on a simple line)");
+  const g = AC.skeletonGraph(sk, w, h);
+  const path = AC.longestPath(g.edges, g.nodes);
+  assert.ok(path.length > 100, `path follows the stroke (${path.length} pts)`);
+  const ends = [path[0], path[path.length - 1]];
+  const near = (p, x, y) => Math.hypot(p[0] - x, p[1] - y) < 12;
+  assert.ok(ends.some((p) => near(p, 10, 40)), "one end at the route start");
+  assert.ok(ends.some((p) => near(p, 190, 45)), "the other end at the route finish");
+});
+
+/* ---------------- vocabulary ---------------- */
+test("keywordToLandmarkType reads the English labels used on the sheets", () => {
+  assert.equal(AC.keywordToLandmarkType("Jamia Masjid"), "mosque");
+  assert.equal(AC.keywordToLandmarkType("Govt. High School"), "school");
+  assert.equal(AC.keywordToLandmarkType("main bazaar"), "market");
+  assert.equal(AC.keywordToLandmarkType("Basic Health Unit"), "health_facility");
+  assert.equal(AC.keywordToLandmarkType("bus stop"), "transit_point");
+  assert.equal(AC.keywordToLandmarkType("Chak No. 107"), null);
+  assert.equal(AC.keywordToLandmarkType(""), null);
+  assert.equal(AC.keywordToLandmarkType(null), null);
+});
+
+test("normalizeRing closes and clamps; normalizeLine clamps to the photo", () => {
+  const ring = AC.normalizeRing([[10, 10], [90, 10], [90, 70], [10, 70]], 100, 80, 1);
+  assert.equal(ring[0][0], ring[ring.length - 1][0]);
+  assert.equal(ring[0][1], ring[ring.length - 1][1]);
+  assert.ok(ring.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1));
+  const lineN = AC.normalizeLine([[-5, 200], [120, 200]], 100, 100, 0.5);
+  assert.deepEqual(lineN, [[0, 1], [1, 1]]);
+});
+
+/* ---------------- the whole automatic conversion ---------------- */
+test("autoConvert turns a synthetic hand map into an approvable computerized map, with no tracing", async () => {
+  const { mask, w, h } = syntheticMap();
+  const result = await AC.autoConvert(
+    { mask, w, h, colors: null, seed: { areaName: "Ward No. 6 Ahsan Colony", startName: "MMP population", endName: "Arif Jutt" } },
+    {
+      simplifyRatio: 0.004,
+      // stand-in for tesseract.js: the first text line reads "Jamia Masjid"
+      recognize: async (lines) => lines.map((l, i) => ({ text: i === 0 ? "Jamia Masjid" : "", confidence: 92 })),
+    }
+  );
+  assert.equal(result.method, "ai_assist", "automatic conversion is recorded as ai_assist");
+  const kinds = result.features.map((f) => f.kind);
+  for (const k of ["coverage_boundary", "route", "route_stop", "landmark"]) assert.ok(kinds.includes(k), `missing ${k}`);
+  assert.ok(result.features.some((f) => f.route_role === "start"), "start stop");
+  assert.ok(result.features.some((f) => f.route_role === "end"), "end stop");
+  const lm = result.features.find((f) => f.kind === "landmark");
+  assert.equal(lm.landmark_type, "mosque");
+  assert.equal(lm.name_en, "Jamia Masjid");
+  assert.equal(lm.confidence, "clear", "a read label is clear");
+  const boundary = result.features.find((f) => f.kind === "coverage_boundary");
+  assert.equal(boundary.name_en, "Ward No. 6 Ahsan Colony", "area name comes from the operational plan");
+  assert.equal(boundary.coords[0][0], boundary.coords[boundary.coords.length - 1][0], "ring closed");
+  for (const f of result.features) {
+    const pts = f.geom_type === "point" ? f.coords : f.coords;
+    for (const [x, y] of pts) assert.ok(x >= 0 && x <= 1 && y >= 0 && y <= 1, `${f.kind} coordinate in range`);
+  }
+  // the migration's approval rule is satisfied by the automatic draft
+  const s = CM.summarize(result.features);
+  assert.equal(s.readyToApprove, true);
+  assert.equal(result.report.landmarks, 1);
+  assert.equal(result.report.textLines, 2);
+  assert.deepEqual(result.report.warnings, []);
+});
+
+test("autoConvert is honest: without OCR it converts the geometry but cannot name a landmark", async () => {
+  const { mask, w, h } = syntheticMap();
+  const result = await AC.autoConvert({ mask, w, h, colors: null, seed: {} }, { simplifyRatio: 0.004 });
+  assert.equal(result.method, "ai_assist");
+  assert.ok(result.features.some((f) => f.kind === "coverage_boundary"), "boundary still found");
+  assert.ok(result.features.some((f) => f.kind === "route"), "route still found");
+  assert.equal(result.features.some((f) => f.kind === "landmark"), false, "no landmark is invented");
+  assert.ok(result.report.warnings.some((x) => /landmark/.test(x)), "the gap is reported");
+  assert.equal(CM.summarize(result.features).readyToApprove, false, "and it cannot be approved yet");
+});
+
+test("autoConvert survives a photo with no boundary and says so", async () => {
+  const w = 300, h = 200, mask = mk(w, h);
+  line(mask, w, h, 30, 150, 260, 60, 3);
+  const result = await AC.autoConvert({ mask, w, h, colors: null, seed: {} }, {});
+  assert.ok(result.report.warnings.some((x) => /boundary/.test(x)));
+  assert.ok(!result.report.boundary);
+  assert.ok(result.report.routePoints >= 2, "the route is still converted");
+});
+
+test("autoConvert picks a red shaded area as a high-risk area, not as the route", async () => {
+  const { mask, w, h } = syntheticMap();
+  const red = mk(w, h);
+  fillRect(red, w, h, 430, 300, 500, 360);       // a shaded block
+  const result = await AC.autoConvert(
+    { mask, w, h, colors: { red, blue: mk(w, h), green: mk(w, h), black: mask }, seed: {} },
+    { simplifyRatio: 0.004, recognize: async () => [] }
+  );
+  const hrp = result.features.filter((f) => f.kind === "high_risk_area");
+  assert.equal(hrp.length, 1);
+  assert.equal(hrp[0].geom_type, "polygon");
+  assert.ok(result.report.highRisk >= 1);
+});
+
+test("the digitize page wires the automatic conversion end to end (static)", () => {
+  const fs = require("node:fs");
+  const html = fs.readFileSync(path.join(ROOT, "pages/digitize-map.html"), "utf8");
+  for (const needle of ["autoconvert.js", "AutoConvert.fromImage", "autoBtn", "autoOcr", "ai_assist", "tesseract"]) {
+    assert.ok(html.includes(needle), `digitize-map.html missing ${needle}`);
+  }
+  const op = fs.readFileSync(path.join(ROOT, "pages/operational-plan.html"), "utf8");
+  assert.ok(op.includes("digitize-map.html") && /auto:\s*1/.test(op),
+    "the plan's day-map tab offers one-click auto conversion");
+  const ctx = fs.readFileSync(path.join(ROOT, "assets/js/context.js"), "utf8");
+  assert.ok(ctx.includes("page-specific parameters"), "PDC.query passes page params (team, auto) through");
+});

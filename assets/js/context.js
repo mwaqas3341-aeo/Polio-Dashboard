@@ -158,6 +158,14 @@ const PDC = (() => {
     if (merged.ucId) q.set("uc", merged.ucId);
     if (merged.day) q.set("day", merged.day);
     if (merged.catchup) q.set("catchup", "1");
+    /* page-specific parameters (team, auto, …) are passed through untouched —
+       otherwise a link such as digitize-map.html?team=…&auto=1 silently lost
+       the team and the page opened on the wrong record. */
+    for (const [k, v] of Object.entries(extra)) {
+      if (k === "campaignId" || k === "ucId" || k === "day" || k === "catchup") continue;
+      if (v === null || v === undefined || v === "" || v === false) continue;
+      q.set(k, String(v));
+    }
     return q.toString();
   }
 

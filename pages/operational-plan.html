@@ -143,13 +143,13 @@ async function saveTeamMap() {
 }
 function tabMap() {
   const { t, day } = ed, has = teamMaps[t.id + "|" + day], ro = locked(), ds = digStatus[t.id + "|" + day] || "not_started";
-  const dsTxt = { not_started: "Photo only — trace it in Computerize map", draft: "Computerized draft — continue tracing", in_review: "Computerized map in review", approved: "Computerized ✓ approved", rejected: "Computerized map rejected — fix and re-save", needs_redigitize: "Photo changed — computerize again" }[ds] || ds;
+  const dsTxt = { not_started: "Photo only — not computerized yet", draft: "Computerized draft — check and finish it", in_review: "Computerized map in review", approved: "Computerized ✓ approved", rejected: "Computerized map rejected — fix and re-save", needs_redigitize: "Photo changed — computerize again" }[ds] || ds;
   $("pBody").innerHTML = `    <div class="slot"><b>Team ${esc(t.team_no)} — Day ${day} map</b> ${pendingMap ? '<span class="tag warn">Not saved yet</span>' : has ? '<span class="tag ok">Uploaded ✓</span>' : '<span class="tag bad">Not uploaded</span>'}<div id="mapPv" style="margin:.5rem 0"></div>
       <input type="file" id="mapFile" accept="image/*" style="display:none" onchange="chooseTeamMap(this.files[0]); this.value=''">
       ${ro ? "" : `<button class="btn small" onclick="$('mapFile').click()">${has || pendingMap ? "Choose another picture" : "Choose picture"}</button>
         ${pendingMap ? `<button class="btn small" style="background:#14633f" onclick="saveTeamMap()">Save map</button>` : ""}
         ${has || pendingMap ? `<button class="btn small ghost" onclick="rotateTeamMap()">&#10227; Rotate</button>` : ""}`}
-      ${has && !pendingMap ? `<div style="margin-top:.5rem"><span class="tag ${ds === "approved" ? "ok" : ds === "not_started" ? "" : "warn"}">${esc(dsTxt)}</span> <a class="btn small" href="${PDC.href("digitize-map.html", { team: t.id, day })}">${ds === "not_started" ? "Computerize map →" : "Open computerized map →"}</a></div>` : ""}
+      ${has && !pendingMap ? `<div style="margin-top:.5rem"><span class="tag ${ds === "approved" ? "ok" : ds === "not_started" ? "" : "warn"}">${esc(dsTxt)}</span> <a class="btn small" href="${PDC.href("digitize-map.html", ds === "not_started" ? { team: t.id, day, auto: 1 } : { team: t.id, day })}">${ds === "not_started" ? "Auto-computerize →" : "Open computerized map →"}</a></div>` : ""}
       <div id="mapErr" style="display:none;margin-top:.4rem;font-weight:600"></div></div>`;
   if (pendingMap) showPendingMap(); else showStoredMap();
 }

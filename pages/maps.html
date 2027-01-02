@@ -118,17 +118,17 @@ async function render() {
     /* computerized tracings (migration 0051) for these teams: the right-hand half of each route sheet */
     const compBy = {};
     if ((ts || []).length) {
-      const { data: dg } = await supabaseClient.from("team_day_map_digitizations").select("id, team_id, campaign_day, status").eq("campaign_id", campaign.id).eq("is_current", true).in("team_id", ts.map(t => t.id));
+      const { data: dg } = await supabaseClient.from("team_day_map_digitizations").select("id, team_id, campaign_day, status, method").eq("campaign_id", campaign.id).eq("is_current", true).in("team_id", ts.map(t => t.id));
       if ((dg || []).length) {
         const { data: ft } = await supabaseClient.from("team_day_map_features").select("digitization_id, kind, landmark_type, geom_type, coords, seq, route_role, name_en, name_ur, household_count, child_count, school_id, confidence, style").in("digitization_id", dg.map(x => x.id));
         const dgById = Object.fromEntries(dg.map(x => [x.id, x]));
-        for (const f of ft || []) { const dgx = dgById[f.digitization_id]; if (dgx) { const kk = dgx.team_id + "|" + dgx.campaign_day; (compBy[kk] = compBy[kk] || { status: dgx.status, features: [] }).features.push(f); } }
+        for (const f of ft || []) { const dgx = dgById[f.digitization_id]; if (dgx) { const kk = dgx.team_id + "|" + dgx.campaign_day; (compBy[kk] = compBy[kk] || { status: dgx.status, method: dgx.method, features: [] }).features.push(f); } }
       }
     }
     const who = `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div>`;
     html += sheet("8MP", "AIC Area Map (all teams, coloured)", "ایریا انچارج کا نقشہ", await url("staff-documents", a.area_map_path), who);   // one per AIC
     for (const t of ts || []) for (let d = 1; d <= nd; d++) {
-      const ck = compBy[t.id + "|" + d], meta = `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div><div>Team ${t.team_no} — Day ${d}</div>` + (ck ? `<div>Computerized: ${esc(ck.status)} (${ck.features.length} items)</div>` : "");
+      const ck = compBy[t.id + "|" + d], meta = `<div>Area Incharge: AIC ${a.aic_no} — ${esc(a.full_name)}</div><div>Team ${t.team_no} — Day ${d}</div>` + (ck ? `<div>Computerized: ${esc(ck.status)} (${ck.features.length} items)${ck.method === "ai_assist" ? " · auto-converted" : ""}</div>` : "");
       html += (ck && ck.features.length)
         ? sheetSplit("7MP", `Team ${t.team_no} Route Map — Day ${d}`, `ٹیم ${t.team_no} روٹ نقشہ — دن ${d}`, await url("operational-plans", by[t.id + "|" + d]), ComputerMap.svgScene(ck.features, { w: 1000, h: 760, title: `Team ${t.team_no} computerized route map day ${d}` }), meta)
         : sheet("7MP", `Team ${t.team_no} Route Map — Day ${d}`, `ٹیم ${t.team_no} روٹ نقشہ — دن ${d}`, await url("operational-plans", by[t.id + "|" + d]), meta);
