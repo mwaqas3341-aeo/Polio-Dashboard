@@ -380,3 +380,131 @@ test("the digitize page wires the automatic conversion end to end (static)", () 
   const ctx = fs.readFileSync(path.join(ROOT, "assets/js/context.js"), "utf8");
   assert.ok(ctx.includes("page-specific parameters"), "PDC.query passes page params (team, auto) through");
 });
+
+/* ---------------- house numbers: the printed walking order ---------------- */
+test("parseHouseNumber accepts a bare number and rejects labels that merely contain digits", () => {
+  assert.equal(AC.parseHouseNumber("12"), 12);
+  assert.equal(AC.parseHouseNumber(" 7 "), 7);
+  assert.equal(AC.parseHouseNumber("102"), 102);
+  assert.equal(AC.parseHouseNumber("Ward No. 6"), null, "a ward label is not house 6");
+  assert.equal(AC.parseHouseNumber("Plot"), null);
+  assert.equal(AC.parseHouseNumber(""), null);
+  assert.equal(AC.parseHouseNumber(null), null);
+  assert.equal(AC.parseHouseNumber("1024"), null, "house numbers on these sheets are at most 3 digits");
+});
+
+const fakeBlock = (x, y, w = 40, h = 30) => ({
+  ring: [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]],
+  cx: x + w / 2, cy: y + h / 2, minX: x, maxX: x + w, minY: y, maxY: y + h, size: w * h,
+});
+
+test("assignHouseNumbers puts each read in the box it was written in; a duplicated number goes to the surer read", () => {
+  const blocks = [fakeBlock(0, 0), fakeBlock(100, 0), fakeBlock(200, 0)];
+  const reads = [
+    { text: "2", cx: 120, cy: 15, conf: 90 },   // middle box
+    { text: "1", cx: 20, cy: 15, conf: 95 },    // first box
+    { text: "1", cx: 220, cy: 15, conf: 40 },   // third box claims "1" too, but worse
+  ];
+  const a = AC.assignHouseNumbers(blocks, reads);
+  assert.equal(a.byBlock.size, 2);
+  assert.equal(a.byBlock.get(0).num, 1);
+  assert.equal(a.byBlock.get(1).num, 2);
+  assert.equal(a.byBlock.has(2), false, "the weaker duplicate read leaves the box unnumbered, not renumbered");
+  assert.equal(a.usedReads.size, 2);
+});
+
+test("routeFromHouseNumbers orders centroids by number and rejects incredible sequences", () => {
+  const blocks = [fakeBlock(0, 0), fakeBlock(100, 50), fakeBlock(200, 0), fakeBlock(300, 50),
+    fakeBlock(0, 100), fakeBlock(100, 150), fakeBlock(200, 100), fakeBlock(300, 150)];
+  const mkReads = (nums) => nums.map((n, i) => ({ text: String(n), cx: blocks[i].cx, cy: blocks[i].cy, conf: 90 }));
+  // boxes are stored out of walk order: their numbers are 5,3,7,1,8,2,6,4
+  const order = [5, 3, 7, 1, 8, 2, 6, 4];
+  const good = AC.routeFromHouseNumbers(blocks, AC.assignHouseNumbers(blocks, mkReads(order)));
+  assert.ok(good, "a complete 1..8 sequence is credible");
+  assert.deepEqual(good.numbers, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(good.pts[0], [blocks[3].cx, blocks[3].cy], "route starts at house 1's box");
+  assert.deepEqual(good.pts[7], [blocks[4].cx, blocks[4].cy], "route ends at house 8's box");
+  const sparse = AC.routeFromHouseNumbers(blocks, AC.assignHouseNumbers(blocks, mkReads([1, 2, 3, 40, 41, 42, 43, 44])));
+  assert.equal(sparse, null, "two far-apart clusters are not one walking sequence");
+  const few = AC.routeFromHouseNumbers(blocks, AC.assignHouseNumbers(blocks, mkReads([1, 2, 3, 0, 0, 0, 0, 0].map((n, i) => n || 90 + i))));
+  assert.equal(few, null, "fewer than 8 numbered houses is not enough to trust");
+});
+
+test("detectHouseholdBlocks excludes legend cells outside the boundary, and falls back to the bounding box when the ring is not rectangular", () => {
+  // Real sheets: the detected boundary is sometimes the wavy wash outline
+  // (a diamond-ish ring here), whose interior excludes whole streets of
+  // real houses. The filter must then use the ring's bounding box — the
+  // legend column is still outside it — instead of trusting the ring.
+  const w = 600, h = 450, mask = mk(w, h);
+  ring(mask, w, h, 30, 30, 570, 420, 2);                          // coverage boundary (area arg)
+  for (const [x, y] of [[230, 90], [450, 90], [230, 300], [450, 300]]) ring(mask, w, h, x, y, x + 60, y + 50, 1);  // houses
+  ring(mask, w, h, 40, 300, 100, 350, 1);                         // legend cell, far left
+  const diamond = [[390, 20], [580, 225], [390, 430], [200, 225], [390, 20]];
+  const blocks = AC.detectHouseholdBlocks(mask, w, h, { boundaryRing: diamond }, 540 * 390);
+  assert.equal(blocks.length, 4, `expected the 4 houses (legend excluded via bounding box), got ${blocks.length}`);
+  for (const b of blocks) assert.ok(b.cx >= 182, "no block from the legend strip survives");
+});
+
+/* A sheet in the real template style: boundary, a legend column OUTSIDE the
+   boundary, and numbered household boxes in boustrophedon (snake) order. */
+function numberedMap() {
+  const w = 900, h = 520, mask = mk(w, h);
+  ring(mask, w, h, 110, 40, 885, 480, 2);                       // coverage boundary
+  for (let i = 0; i < 3; i++) ring(mask, w, h, 25, 90 + i * 100, 100, 160 + i * 100, 2);  // legend cells (outside)
+  const boxes = [];
+  const xs = [160, 300, 440, 580, 720];
+  xs.forEach((x, i) => boxes.push({ x, y: 90, num: i + 1 }));   // row 1: 1..5 left→right
+  xs.forEach((x, i) => boxes.push({ x, y: 210, num: 10 - i })); // row 2: 6..10 right→left (snake)
+  for (const b of boxes) {
+    ring(mask, w, h, b.x, b.y, b.x + 110, b.y + 70, 2);
+    b.cx = b.x + 55; b.cy = b.y + 35;
+    fillRect(mask, w, h, b.cx - 10, b.cy - 6, b.cx - 6, b.cy + 6);   // the written number (digit-like bars)
+    fillRect(mask, w, h, b.cx + 4, b.cy - 6, b.cx + 8, b.cy + 6);
+  }
+  return { mask, w, h, boxes };
+}
+const readsByBox = (boxes, pick) => async (lines) => lines.map((l) => {
+  const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+  const b = boxes.find((b) => cx >= b.x && cx <= b.x + 110 && cy >= b.y && cy <= b.y + 70);
+  return { text: b ? pick(b) : "", confidence: 92 };
+});
+
+test("autoConvert walks the route in printed house-number order (snake rows), and legend cells are not households", async () => {
+  const { mask, w, h, boxes } = numberedMap();
+  const result = await AC.autoConvert({ mask, w, h, colors: null, seed: { startName: "First house", endName: "Last house" } },
+    { simplifyRatio: 0.004, recognize: readsByBox(boxes, (b) => String(b.num)) });
+  assert.equal(result.report.routeSource, "house_numbers", "the numbers, not the ink skeleton, give the route");
+  assert.equal(result.report.houseNumbersRead, 10);
+  assert.equal(result.report.houseNumberMax, 10);
+  assert.equal(result.report.householdBlocks, 10, "only the boxes inside the boundary count (3 legend cells excluded)");
+
+  const route = result.features.find((f) => f.kind === "route");
+  const nearPt = (p, bx, by) => Math.abs(p[0] - bx / w) < 0.01 && Math.abs(p[1] - by / h) < 0.01;
+  const b1 = boxes.find((b) => b.num === 1), b10 = boxes.find((b) => b.num === 10);
+  assert.ok(nearPt(route.coords[0], b1.cx, b1.cy), "route starts at house 1 (top-left)");
+  assert.ok(nearPt(route.coords[route.coords.length - 1], b10.cx, b10.cy), "route ends at house 10 (snake back to the left)");
+  const start = result.features.find((f) => f.route_role === "start"), end = result.features.find((f) => f.route_role === "end");
+  assert.equal(start.name_en, "First house");
+  assert.equal(end.name_en, "Last house");
+  assert.ok(nearPt(start.coords[0], b1.cx, b1.cy) && nearPt(end.coords[0], b10.cx, b10.cy), "stops sit on the first/last numbered houses");
+
+  const numbered = result.features.filter((f) => f.kind === "household_block" && f.style && f.style.house_number != null);
+  assert.equal(numbered.length, 10, "every box carries the number read from it");
+  assert.deepEqual(numbered.map((f) => f.style.house_number).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  for (const f of numbered) {
+    const [cx, cy] = AC.ringCentroid(f.coords);
+    const b = boxes.find((b) => b.num === f.style.house_number);
+    assert.ok(Math.abs(cx - b.cx / w) < 0.02 && Math.abs(cy - b.cy / h) < 0.02, `house ${f.style.house_number}'s number sits on its own box`);
+  }
+});
+
+test("autoConvert falls back to the drawn ink route when the house numbers are only partly read", async () => {
+  const { mask, w, h, boxes } = numberedMap();
+  line(mask, w, h, 170, 440, 760, 405, 3);    // a drawn route line below the boxes
+  const result = await AC.autoConvert({ mask, w, h, colors: null, seed: {} },
+    { simplifyRatio: 0.004, recognize: readsByBox(boxes, (b) => ([1, 2, 10].includes(b.num) ? String(b.num) : "")) });
+  assert.equal(result.report.houseNumbersRead, 3);
+  assert.equal(result.report.routeSource, "ink_lines", "3 numbers are not a walking sequence — draw the route from ink");
+  assert.ok(result.report.warnings.some((x) => /not as a complete sequence/.test(x)), "the fallback is reported, not silent");
+  assert.ok(result.features.some((f) => f.route_role === "start") && result.features.some((f) => f.route_role === "end"));
+});

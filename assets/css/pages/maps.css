@@ -15,13 +15,21 @@
 .bar { display:flex; gap:.6rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem; }
 .bar label { display:block; font-weight:600; font-size:.85rem; }
 @media print {
-  @page { size: A4 portrait; margin: 8mm; }
+  /* One map per LANDSCAPE page, filling the whole printable area
+     (297 x 210 mm minus 8 mm margins = 281 x 194 mm). The picture flexes
+     to fill what is left under the heading and is letter-boxed by
+     object-fit:contain — as large as the page allows, never stretched. */
+  @page { size: A4 landscape; margin: 8mm; }
   .sidebar, .topbar, .bar, .noprint, .muted { display:none !important; }
   .app-shell { display:block !important; } .main { padding:0 !important; margin:0 !important; }
-  .sheet { page-break-after:always; break-after:page; border-width:2px; margin:0; padding:4mm; height:196mm; display:flex; flex-direction:column; }
+  .sheet { page-break-after:always; break-after:page; border-width:2px; margin:0; padding:4mm; height:193mm; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; }
   .sheet:last-child { page-break-after:auto; break-after:auto; }
   .sheet h2 { font-size:18pt; } .sheet .meta { font-size:12pt; }
-  .sheet .pic { flex:1; height:auto; border:none; background:#fff; }
+  .sheet .pic { flex:1; min-height:0; height:auto; border:none; background:#fff; }
+  .sheet .pic img { width:100%; height:100%; min-height:0; object-fit:contain; }
+  .sheet .pic.split { flex:1; min-height:0; }
+  .sheet .pic .half { min-height:0; }
+  .sheet .pic .half img, .sheet .pic .half svg { min-height:0; }
   .sheet .sign { font-size:12pt; }
   .sheet.hide { display:none !important; }
 }
