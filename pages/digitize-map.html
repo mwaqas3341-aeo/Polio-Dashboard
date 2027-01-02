@@ -52,7 +52,7 @@
         <div class="dm-pane-head"><span>Uploaded hand-drawn map</span>
           <label class="sub" style="cursor:pointer"><input type="checkbox" id="enhanceChk"> Enhance sketch contrast</label></div>
         <div class="dm-stage" id="photoStage">
-          <img class="photo" id="photoImg" alt="Uploaded team day map" style="display:none">
+          <img class="photo" id="photoImg" alt="Uploaded team day map" crossorigin="anonymous" style="display:none">
           <svg class="overlay" id="overlaySvg" preserveAspectRatio="none" aria-label="Tracing over the uploaded map"></svg>
           <div class="dm-empty" id="noPhoto" style="display:none">No hand-drawn map uploaded for this team and day yet.<br>
             <a href="operational-plan.html">Upload it in Operational plan → Day map</a> first.</div>
@@ -275,7 +275,11 @@ async function loadSelection() {
   if (!photoPath) { photoW = 1000; photoH = 1000; renderAll(); updateStatusUI(); return; }
   const url = await signedUrl(photoPath);
   if (!url) { $("loadingPhoto").textContent = "The uploaded map could not be loaded."; return; }
-  const img = $("photoImg"); img.src = url; img.style.display = "block";
+  const img = $("photoImg");
+  // Supabase Storage is cross-origin: load in CORS mode (before src) or the
+  // canvas AutoConvert.fromImage draws into is tainted and getImageData throws.
+  img.crossOrigin = "anonymous";
+  img.src = url; img.style.display = "block";
   await new Promise(res => { img.onload = res; img.onerror = res; });
   photoW = img.naturalWidth || 1000; photoH = img.naturalHeight || 1000;
   $("loadingPhoto").style.display = "none";
@@ -545,7 +549,10 @@ async function runAutoConvert() {
     msg("Automatic conversion saved as a draft — review it, then send for review.", true);
   } catch (e) {
     st.textContent = "";
-    msg("Automatic conversion failed: " + (e.message || e), false);
+    const unreadable = e && (e.name === "SecurityError" || /getImageData|taint|could not be read|cross-origin/i.test(e.message || ""));
+    msg(unreadable
+      ? "Automatic conversion failed: the photo could not be read (the browser blocked reading its pixels). Reload the page and try Auto-convert again — if it keeps failing, trace the map by hand."
+      : "Automatic conversion failed: " + (e.message || e), false);
   } finally {
     btn.disabled = false;
   }

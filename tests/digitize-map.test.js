@@ -82,6 +82,32 @@ test("the digitize page is side-by-side: uploaded photo left, computerized map r
   }
 });
 
+test("the uploaded photo loads in CORS mode, before src, so Auto-convert can read its pixels", () => {
+  // Photos come from Supabase Storage (cross-origin). Without CORS mode the
+  // canvas AutoConvert.fromImage draws into is tainted and getImageData()
+  // throws "Failed to execute 'getImageData'…" — the auto-convert failure.
+  // crossOrigin must be set on #photoImg BEFORE its src is assigned.
+  const html = read("pages/digitize-map.html");
+  const cors = html.indexOf('img.crossOrigin = "anonymous"');
+  assert.ok(cors >= 0, 'photo loading must set img.crossOrigin = "anonymous"');
+  const src = html.indexOf("img.src = url", cors);
+  assert.ok(src > cors, "img.crossOrigin must be set before img.src = url (setting it after src is too late)");
+  assert.ok(/id="photoImg"[^>]*crossorigin="anonymous"/.test(html),
+    "#photoImg markup must also carry crossorigin=\"anonymous\"");
+  // If the canvas is still unreadable (tainted), the user gets a clear message,
+  // not the browser's raw SecurityError: pinned in the page catch and in
+  // autoconvert.js's imageToCanvas, which wraps getImageData.
+  assert.ok(html.includes("the photo could not be read (the browser blocked reading its pixels)"),
+    "runAutoConvert must explain an unreadable (tainted) canvas");
+  assert.ok(/e\.name === "SecurityError"/.test(html), "runAutoConvert must detect the tainted-canvas SecurityError");
+  const ac = read("assets/js/autoconvert.js");
+  assert.ok(ac.includes("could not be read for auto-conversion") && ac.includes("tainted"),
+    "AutoConvert.imageToCanvas must turn a getImageData SecurityError into a clear error");
+  const readPixels = ac.indexOf("ctx.getImageData(0, 0, w, h)");
+  assert.ok(readPixels > ac.indexOf("let rgba;") && readPixels < ac.indexOf("return { canvas, ctx, w, h, rgba };"),
+    "getImageData must stay inside the guarded read in imageToCanvas");
+});
+
 test("operational plan, maps sheet and nav all lead to the computerized map", () => {
   const op = read("pages/operational-plan.html");
   assert.ok(op.includes("digitize-map.html"), "operational-plan Day-map tab must link to the digitizer");
