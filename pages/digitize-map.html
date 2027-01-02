@@ -16,7 +16,7 @@
     <div class="ds-pagehead">
       <div class="ds-titles">
         <h1>Computerize team map</h1>
-        <p class="ds-sub">Left: the uploaded hand-drawn map. Right: the computerized map, coloured and rebuilt automatically as you trace. Click on either side to draw.</p>
+        <p class="ds-sub">Left: the uploaded hand-drawn map. Right: the computerized map. Press <b>Auto-convert</b> and the map is built from the photo itself — no tracing — or click to refine it by hand.</p>
       </div>
       <div class="ds-actions">
         <button class="ds-btn ds-btn--primary noprint" id="printBtn"><i class="bi bi-printer"></i> Print both sides</button>
@@ -31,6 +31,21 @@
     </div>
     <div class="ds-contextline" id="crumb"></div>
     <div id="warnBar" class="error-text" style="display:none;font-weight:700;margin-bottom:.6rem;"></div>
+
+    <section class="dm-auto noprint" id="autoBox" aria-label="Automatic conversion">
+      <div class="dm-auto-head">
+        <div>
+          <h3>Automatic conversion</h3>
+          <p class="sub">Reads the uploaded photo and builds the computerized map itself — boundary, route, start/end, landmarks and labels — so nobody has to trace. The result is always a <b>draft</b>: check it against the sheet, then send it for review.</p>
+        </div>
+        <div class="dm-auto-row">
+          <button class="btn small" id="autoBtn" style="background:#14633f">&#9889; Auto-convert from photo</button>
+          <label class="sub" for="autoOcr"><input type="checkbox" id="autoOcr" checked> Read labels (OCR)</label>
+        </div>
+      </div>
+      <div class="dm-auto-status" id="autoStatus" role="status" aria-live="polite"></div>
+      <div class="dm-auto-report" id="autoReport"></div>
+    </section>
 
     <div class="dm-split">
       <section class="dm-pane">
@@ -135,6 +150,8 @@
   <script src="../assets/js/kit.js?v=20261232e"></script>
   <script src="../assets/js/context.js?v=20261232e"></script>
   <script src="../assets/js/computermap.js?v=20261232e"></script>
+  <script src="../assets/js/autoconvert.js?v=20261232e"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -143,6 +160,7 @@ let me = null, camps = [], campaign = null, ucName = "", aics = [], teams = [], 
 let sel = { aicId: Q.get("aic") || null, teamId: Q.get("team") || null, day: Q.get("day") ? Number(Q.get("day")) : 1 };
 let photoPath = null, photoW = 1000, photoH = 1000, photoHash = null;
 let dig = null, features = [], seed = {}, stale = false, dirty = false;
+let digMethod = "manual_trace", autoRan = false;
 let tool = "boundary", draftPts = [], selectedId = null;
 const MANAGER = () => ["admin", "district_coordinator", "ucmo"].includes(me?.role);
 const canEdit = () => !dig || dig.status !== "approved";
@@ -179,6 +197,7 @@ const r4 = (n) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
   $("rejectBtn").onclick = reject;
   $("reopenBtn").onclick = () => setStatus("draft");
   $("geoBtn").onclick = downloadGeo;
+  $("autoBtn").onclick = runAutoConvert;
   PDC.onChange(loadCampaign);
   const st0 = await PDC.ready();
   if (st0.campaignId) await loadCampaign(); else $("compStage").innerHTML = `<div class="dm-empty">No campaign yet — create one first.</div>`;
@@ -265,6 +284,7 @@ async function loadSelection() {
     .eq("campaign_id", campaign.id).eq("team_id", sel.teamId).eq("campaign_day", sel.day).eq("is_current", true).maybeSingle();
   dig = dg || null;
   if (dig) {
+    digMethod = dig.method || "manual_trace";
     const { data: ft } = await supabaseClient.from("team_day_map_features").select("*")
       .eq("digitization_id", dig.id).order("seq", { ascending: true, nullsFirst: true }).order("created_at");
     features = ft || [];
@@ -272,6 +292,8 @@ async function loadSelection() {
     if (stale) { const w = $("warnBar"); w.textContent = "The uploaded photo changed since this tracing was made. The old tracing is shown for reference — check it against the new photo, fix or re-trace, then Save (a new version is opened)."; w.style.display = "block"; }
   }
   renderAll(); updateStatusUI();
+  /* digitize-map.html?auto=1 — one-click conversion straight from the Day-map tab */
+  if (Q.get("auto") === "1" && !autoRan && photoPath && canEdit()) { autoRan = true; runAutoConvert(); }
 }
 
 function tempFeature() {
@@ -302,8 +324,8 @@ function renderList() {
     const c = ComputerMap.colorOf(f).stroke;
     const nm = f.name_en || f.name_ur || (f.kind === "landmark" ? f.landmark_type : "") || "—";
     const extra = f.kind === "route_stop" ? ` · ${f.route_role}${f.seq ? " #" + f.seq : ""}` : f.kind === "landmark" ? ` · ${f.landmark_type}` : f.household_count != null ? ` · ${f.household_count} households` : "";
-    return `<div class="dm-feat ${f.id === selectedId ? "sel" : ""}" data-fid="${esc(f.id)}"><span class="dot" style="background:${c}"></span><span class="kind">${names[f.kind] || f.kind}${extra}</span><span class="nm">${esc(nm)}</span>${f.confidence && f.confidence !== "clear" ? `<span class="tag warn">${f.confidence}</span>` : ""}${canEdit() ? `<button type="button" class="btn small ghost del noprint" title="Delete">✕</button>` : ""}</div>`;
-  }).join("") || `<p class="muted">Nothing traced yet. Pick Boundary above and click around the day's area on the photo.</p>`;
+    return `<div class="dm-feat ${f.id === selectedId ? "sel" : ""}" data-fid="${esc(f.id)}"><span class="dot" style="background:${c}"></span><span class="kind">${names[f.kind] || f.kind}${extra}</span><span class="nm">${esc(nm)}</span>${f.confidence && f.confidence !== "clear" ? `<span class="tag warn">${f.confidence}</span>` : ""}${f.auto ? `<span class="tag">auto</span>` : ""}${canEdit() ? `<button type="button" class="btn small ghost del noprint" title="Delete">✕</button>` : ""}</div>`;
+  }).join("") || `<p class="muted">Nothing here yet. Press <b>Auto-convert from photo</b> above — the map is built from the photo, no tracing — or pick Boundary and click around the day's area by hand.</p>`;
   const s = ComputerMap.summarize(features), rt = $("readyTxt");
   if (!features.length) { rt.textContent = ""; rt.className = "dm-ready no"; }
   else if (s.readyToApprove) { rt.textContent = "Ready to approve: boundary ✓ route ✓ start ✓ end ✓ landmark ✓"; rt.className = "dm-ready ok"; }
@@ -428,7 +450,7 @@ async function saveFeaturesOnly() {
     source_content_hash: photoHash || dig.source_content_hash,
     source_storage_path: photoPath,
     transcribed_title: seed.areaName || dig.transcribed_title || null,
-    method: "manual_trace",
+    method: digMethod,
   }).eq("id", dig.id);
   if (upErr) throw upErr;
   const { data: row } = await supabaseClient.from("team_day_map_digitizations").select("*").eq("id", dig.id).single();
@@ -479,6 +501,55 @@ function downloadGeo() {
   a.href = URL.createObjectURL(blob); a.download = `team-map-campaign-${campaign?.id || ""}-day${sel.day}.geojson`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+/* -------- fully automatic conversion: the photo is read, nobody traces -------- */
+async function runAutoConvert() {
+  if (!photoPath) return msg("Upload the hand-drawn map first (Operational plan → Day map).", false);
+  if (!canEdit()) return msg("This computerized map is approved — a UCMO must reopen it before editing.");
+  if (features.length && !await UI.confirm("Replace the items on this computerized map with an automatic conversion of the uploaded photo?")) return;
+  const btn = $("autoBtn"), st = $("autoStatus"), rp = $("autoReport");
+  btn.disabled = true; rp.innerHTML = ""; st.textContent = "Reading the photo…";
+  try {
+    const img = $("photoImg");
+    if (!img.complete || !img.naturalWidth) {
+      st.textContent = "Loading the photo…";
+      await new Promise((res) => { img.onload = res; img.onerror = res; });
+    }
+    const useOcr = $("autoOcr").checked;
+    const result = await AutoConvert.fromImage(img, {
+      seed,
+      maxDim: 1200,
+      closeGaps: 2,
+      recognize: useOcr ? (lines, cx) => AutoConvert.tesseractRecognizer(lines, cx) : null,
+      onProgress: (t) => { st.textContent = t || ""; },
+    });
+    features = result.features.map((f) => ({ ...f, id: uid() }));
+    digMethod = result.method || "ai_assist";
+    selectedId = null; dirty = true;
+    renderAll(); updateStatusUI();
+    const r = result.report;
+    const chips = [
+      `<span class="tag ${r.boundary ? "ok" : "bad"}">Boundary ${r.boundary ? "✓" : "✗"}</span>`,
+      `<span class="tag ${r.routePoints >= 2 ? "ok" : "bad"}">Route ${r.routePoints >= 2 ? "✓ (" + r.routePoints + " pts)" : "✗"}</span>`,
+      `<span class="tag ${r.start && r.end ? "ok" : "bad"}">Start / end ${r.start && r.end ? "✓" : "✗"}</span>`,
+      `<span class="tag ${r.landmarks ? "ok" : "bad"}">Landmarks ${r.landmarks}</span>`,
+      `<span class="tag">Labels ${r.labels}</span>`,
+    ];
+    if (r.highRisk) chips.push(`<span class="tag warn">High-risk ${r.highRisk}</span>`);
+    if (r.waypoints) chips.push(`<span class="tag">Waypoints ${r.waypoints}</span>`);
+    rp.innerHTML = `<div class="dm-chips">${chips.join("")}</div>` +
+      (r.warnings.length ? `<ul class="dm-warn">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "") +
+      `<p class="muted" style="margin:.4rem 0 0">Automatic draft — check it against the sheet, fix what the machine inferred, then Save / Send for review. A UCMO approves it; the computer never does.</p>`;
+    st.textContent = "";
+    await saveDraft("draft");
+    msg("Automatic conversion saved as a draft — review it, then send for review.", true);
+  } catch (e) {
+    st.textContent = "";
+    msg("Automatic conversion failed: " + (e.message || e), false);
+  } finally {
+    btn.disabled = false;
+  }
+}
 function updateStatusUI() {
   const st = dig?.status || digStatus[key()] || "not_started";
   const lab = { not_started: "Photo only — not computerized yet", draft: "Computerized draft", in_review: "In review (UCMO)", approved: "Computerized ✓ approved", rejected: "Rejected — reopen & fix", needs_redigitize: "Photo changed — re-trace" };
@@ -488,7 +559,9 @@ function updateStatusUI() {
   $("approveBtn").style.display = MANAGER() && dig && dig.status !== "approved" ? "" : "none";
   $("rejectBtn").style.display = MANAGER() && dig && dig.status !== "approved" ? "" : "none";
   $("reopenBtn").style.display = MANAGER() && dig && dig.status === "approved" ? "" : "none";
-  $("compSub").textContent = dig ? `v${dig.version} · ${dig.status} · auto-coloured` : "auto-coloured from your tracing";
+  $("compSub").textContent = dig
+    ? `v${dig.version} · ${dig.status} · ${digMethod === "ai_assist" ? "auto-converted" : "traced"}`
+    : "built automatically from the photo, or by hand";
 }
 </script>
 </body>

@@ -74,7 +74,7 @@ pages/
   logistics.html               Logistic plan, driven by the team targets
   microplan.html               Official "New Polio Microplan format 2026" sheets (Urdu, A4 landscape)
   maps.html                    UC map, AIC area maps and route maps for printing
-  digitize-map.html            Computerize a hand-drawn team map: uploaded photo (left) beside the coloured computerized map (right), traced/transcribed per team-day
+  digitize-map.html            Computerize a hand-drawn team map: uploaded photo (left) beside the coloured computerized map (right). Auto-convert builds the whole map from the photo — no tracing — with click-to-refine kept for fixes
   download-micro-plan.html     Pre-campaign downloads (AIC summary, maps, micro plans)
   supervision-forms.html       Desk review, field validation, tour plan + supervision visits (4 tabs)
   uc-forms.html                UC summary and social mobilisation plan
@@ -103,6 +103,9 @@ assets/
   js/pdfx.js                   PDF helpers (html2pdf, jsPDF)
   js/export.js                 Shared Excel export (SheetJS)
   js/cnicpdf.js                CNIC PDF layout (A4, cards at 85.6x54 mm; two teams of two fit one page)
+  js/autoconvert.js            AutoConvert — reads a hand-drawn team-map photo (threshold, colour masks, morphology,
+                               contours, skeleton/Dijkstra route, OCR via tesseract.js) and emits the
+                               team_day_map_features rows itself, as an `ai_assist` draft; no manual tracing required
 supabase/migrations/           Schema, applied in order (0001 … 0046)
 tests/                         node --test (glob unquoted — Node 20 cannot expand a quoted --test glob)
 ```
