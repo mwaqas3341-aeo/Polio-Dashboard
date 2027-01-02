@@ -1,0 +1,23 @@
+body { font: 13px/1.4 system-ui, sans-serif; width: 380px; margin: 0; padding: 12px; color: #1d2733; }
+h1 { font-size: 16px; margin: 0 0 8px; }
+h2 { font-size: 13px; margin: 12px 0 6px; color: #0b5cab; }
+section { border-top: 1px solid #e3e8ef; padding-top: 4px; }
+label { display: block; margin: 6px 0; font-weight: 600; }
+.opt { font-weight: 400; color: #6b7785; font-size: 11px; }
+.hint { color: #6b7785; margin: 2px 0 6px; font-size: 12px; }
+input, select { width: 100%; box-sizing: border-box; padding: 5px; margin-top: 2px; font: inherit; }
+.check { font-weight: 400; }
+.check input { width: auto; margin-right: 4px; }
+button { font: inherit; padding: 5px 9px; margin: 3px 3px 3px 0; cursor: pointer; border: 1px solid #b9c3cf; background: #f6f8fb; border-radius: 4px; }
+button.primary { background: #0b5cab; color: #fff; border-color: #0b5cab; }
+button.danger { color: #a3261c; }
+button.small { padding: 3px 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+.row select { flex: 1; }
+.candidates { margin-top: 6px; }
+.cand { border: 1px solid #d5dde7; border-radius: 4px; padding: 5px; margin: 4px 0; font-weight: 400; }
+.cand small { color: #6b7785; display: block; }
+.status { margin-top: 8px; padding: 6px; background: #f1f5fa; border-radius: 4px; min-height: 18px; }
+.status.warn { background: #fff4e0; }
+.status.err { background: #fde7e5; }
+.count { margin-top: 4px; color: #1d2733; font-weight: 600; }

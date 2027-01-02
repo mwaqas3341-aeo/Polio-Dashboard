@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Universal Table Scraper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Universal Table Scraper</h1>
+
+  <section>
+    <h2>1. Open the site, then detect tables</h2>
+    <p class="hint">Log in on the site first if it needs it. Then click Detect.</p>
+    <button id="detect">Detect tables on this tab</button>
+    <div id="candidates" class="candidates"></div>
+  </section>
+
+  <section>
+    <h2>2. Recipe</h2>
+    <label>Saved recipes
+      <div class="row">
+        <select id="recipe-select"><option value="">— new recipe —</option></select>
+        <button id="recipe-delete" class="small danger">Delete</button>
+      </div>
+    </label>
+    <label>Recipe name <input id="name" placeholder="e.g. SIS staff table"></label>
+    <label>Table selector <input id="tableSelector" placeholder="picked from Detect, or type one"></label>
+    <label>Next-page selector <span class="opt">(optional — blank = auto-find “Next”)</span>
+      <input id="nextSelector" placeholder="e.g. a.next"></label>
+    <label>Login marker selector <span class="opt">(optional — element that only appears when logged in)</span>
+      <input id="loginCheckSelector" placeholder="e.g. #logout-link"></label>
+    <label>Login page URL pattern <span class="opt">(optional — regex, e.g. login)</span>
+      <input id="loginUrlPattern" placeholder="e.g. /login"></label>
+    <label>Delay between pages (ms)
+      <input id="delayMs" type="number" min="0" max="60000" step="100" value="1500"></label>
+    <label class="check"><input id="keepExisting" type="checkbox"> Keep rows from previous runs of this recipe</label>
+    <div class="row">
+      <button id="save">Save recipe</button>
+      <button id="start" class="primary">Start collecting</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Control</h2>
+    <div class="row">
+      <button id="pause">Pause</button>
+      <button id="resume">Resume</button>
+      <button id="export">Export Excel</button>
+      <button id="clear" class="danger">Clear rows</button>
+    </div>
+    <div id="status" class="status">Idle.</div>
+    <div id="count" class="count"></div>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>
